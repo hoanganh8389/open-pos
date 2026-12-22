@@ -3,7 +3,7 @@
 // - Logo + website / Facebook chung cả công ty khai ở BH17 kế toán (bootstrap `receipt`): CHỈ dùng khi đã điền. Trống (mặc định,
 //   TGS) → bill như cũ: không logo, hotline / website mặc định, QR xem hoá đơn (NT-BH-078) giữ nguyên.
 import type { Bootstrap } from '@/api/types'
-import type { ReceiptStore } from '@/core/receipt'
+import type { ReceiptStore } from '@/features/receipt/receipt'
 
 export function receiptStore(boot: Pick<Bootstrap, 'branch' | 'receipt'>): ReceiptStore {
   const logoUrl = boot.receipt?.logoUrl?.trim() ?? ''

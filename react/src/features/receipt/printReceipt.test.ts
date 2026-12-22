@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ReceiptModel } from '@/core/receipt'
+import type { ReceiptModel } from '@/features/receipt/receipt'
 import { receiptDocumentHtml, receiptPageCss } from './printReceipt'
 
 const model: ReceiptModel = {

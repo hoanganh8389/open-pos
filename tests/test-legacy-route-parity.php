@@ -8,6 +8,7 @@ require TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-react-shell.php';
 
 function add_action(...$args) {}
 function add_filter(...$args) {}
+function is_page($slug) { return false; }
 function get_query_var($key) { return ''; }
 function home_url($path) { return 'https://shop.example.test/branch' . $path; }
 function wp_normalize_path($path) { return str_replace('\\', '/', $path); }
@@ -82,4 +83,10 @@ foreach ($retired as $asset) {
     expect(!str_contains($loader, $asset) && !is_file(TMDPOS_PLUGIN_PATH . $asset),
         "retired report asset is absent from loader and release source: $asset");
 }
-echo "32 PASS, 0 FAIL\n";
+$sale = simulate('pos-layout-tailwind.php', '');
+expect(trim($sale) === "status=302\n" . rtrim($base, '/') . '/', 'old checkout layout opens the React entry point');
+$embedded = simulate('pos-layout-tailwind.php', '', 'iframe');
+expect(str_starts_with($embedded, "status=410\n") && str_contains($embedded, 'href="' . esc_url($base) . '" target="_top"'),
+    'embedded old checkout layout links to the top-level React entry point');
+expect(!is_dir(TMDPOS_PLUGIN_PATH . 'templates/front/partials/mobile-v2'), 'retired checkout templates are absent from release source');
+echo "35 PASS, 0 FAIL\n";

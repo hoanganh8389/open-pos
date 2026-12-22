@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { VerifyLineResult } from '@tgs/pos-core'
 import type { ManualDiscount, OrderDraft, Product } from '@/api/types'
-import { posDb } from '@/core/db'
+import { posDb } from '@/infrastructure/posDb'
 import * as cart from './cartLogic'
 import type { ShopVoucher } from '@/features/voucher/shopVoucher'
 import type { PricedTab } from '@/features/promotions/pricing'

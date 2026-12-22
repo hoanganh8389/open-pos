@@ -1,6 +1,6 @@
-import { RECEIPT_CSS, renderReceiptHtml, type ReceiptModel } from '@/core/receipt'
+import { RECEIPT_CSS, renderReceiptHtml, type ReceiptModel } from '@/features/receipt/receipt'
 
-// Xem trước bill: cùng HTML + CSS với bản in (core/receipt.ts), nên xem thấy gì thì in ra đúng như vậy.
+// Xem trước bill: cùng HTML + CSS với bản in (features/receipt/receipt.ts), nên xem thấy gì thì in ra đúng như vậy.
 // Nội dung đã được thoát ký tự trong renderReceiptHtml.
 
 export function ReceiptPreview({ model }: { model: ReceiptModel }) {

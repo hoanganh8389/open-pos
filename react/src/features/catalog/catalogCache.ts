@@ -1,5 +1,5 @@
 import type { CatalogSnapshot } from '@/api/types'
-import type { PosDb } from '@/core/db'
+import type { PosDb } from '@/infrastructure/posDb'
 
 // Danh mục lưu trên máy (docs 07 §3, D5): mở màn bán hàng là có danh mục ngay, mất mạng / kế toán hỏng vẫn
 // tìm được hàng (chế độ dự phòng, docs 16 §3.3). Chỉ tải lại khi phiên bản bootstrap báo khác bản đang lưu.
