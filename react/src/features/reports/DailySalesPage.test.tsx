@@ -8,7 +8,7 @@ import { resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import DailySalesPage from './DailySalesPage'
-import { GROUP_B, SKU_A, SKU_B, line, order, renderPage, ret, seed } from './testFixtures'
+import { GROUP_B, SKU_A, SKU_B, line, order, renderPage, ret, seed, trimCatalog } from './testFixtures'
 
 // Doanh số theo ngày: lọc khoảng Từ – Đến (mặc định đầu tháng → hôm nay) + nút nhanh, mỗi ngày một dòng, tỉ trọng, danh mục ở cột trái.
 
@@ -19,6 +19,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 beforeEach(async () => {
   resetDb()
+  trimCatalog()
   setScenarios([])
   setLatency(0)
   await exchangeTicket('test-ticket')

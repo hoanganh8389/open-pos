@@ -48,6 +48,17 @@ export function ret(id: string, r: { code: string; date: string; orderId: string
   }
 }
 
+/**
+ * Thu danh mục giả (~7.600 mã, ~577 nhóm) về các mã test dùng: cây nhóm còn 3 nút (Ngành 1xx → Nhóm 184, Nhóm 185).
+ * Cột trái "Danh mục" vẽ mỗi nhóm một ô chọn; để nguyên danh mục thì mỗi lần render / tìm ô chọn theo tên phải duyệt ~600 phần tử,
+ * cả bộ test chạy song song có lúc chạm mốc 5 giây. Kết quả các báo cáo không đổi vì đơn mẫu chỉ có các mã này.
+ */
+export function trimCatalog(skus: readonly string[] = [SKU_A, SKU_B]) {
+  const keep = new Set(skus)
+  db.products = db.products.filter((p) => keep.has(p.sku))
+  db.productsBySku = new Map(db.products.map((p) => [p.sku, p]))
+}
+
 export function seed(orders: Order[], returns: ReturnOrder[] = []) {
   for (const o of orders) db.orders.set(o.id, o)
   for (const r of returns) db.returns.set(r.id, r)
