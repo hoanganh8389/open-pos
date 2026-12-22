@@ -1,7 +1,7 @@
 import { CheckCircle2, Printer } from 'lucide-react'
 import { formatVnd } from '@tgs/pos-core'
 import type { SubmitOrderResult } from '@/api/orders'
-import type { ReceiptModel } from '@/core/receipt'
+import type { ReceiptModel } from '@/features/receipt/receipt'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'

@@ -284,3 +284,23 @@ Nguồn 2b106dbb9c0dd0802c63bde999d9299edd6b880b. Link có edit_ct_id mở tab �
 ## Bộ lọc và tệp Excel báo cáo điều chuyển · 21/12/2026
 
 Nguồn 836392f354bd7ee4fe774cd5b3f2e571fd5d4e9e. Link báo cáo khôi phục kỳ, hướng và trạng thái trong URL màn độc lập và khi mở tab. Hai ca targeted xác nhận đúng phiếu, chi nhánh đối ứng, trạng thái và thành tiền. Playwright mở workbook tải về và kiểm tra dữ liệu khớp bảng. Vitest 1275/1275, React E2E 68/68, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt.
+
+## Loại tài nguyên báo cáo legacy · 21/12/2026
+
+Nguồn 88026e7025d10073d7774019a3ce40ad0fa0b679. Ba script ứng viên cùng CSS dùng chung được gỡ sau khi xác minh mẫu PHP cũ đã được thay bằng React và các enqueue là consumer duy nhất được theo dõi. Chuyển hướng và tham số vẫn hoạt động. PHP route 32/32, Vitest 1275/1275, React E2E 68/68, WordPress E2E 2/2, REST 268/268, ZIP và rollback đạt. ARCH-4 tăng 0.3/10 theo 3/103 ứng viên đã loại và xác minh, làm tròn một chữ số thập phân.
+
+## Ranh giới core và lớp lưu trữ · 21/12/2026
+
+Nguồn 7fea43bae7b75e144b9d797eefd67fdac623edc5. Bộ trình bày phiếu chuyển sang feature receipt, IndexedDB sang infrastructure giữ nguyên tên, schema và version. Cổng kiến trúc kiểm tra import runtime và type-only, xác nhận 318 module, 0 vòng và 124 thao tác API baseline. Canary import type sai layer thất bại đúng yêu cầu. Targeted 33 ca persistence và 30 ca receipt/voucher đạt. Vitest 1275, Playwright 68, WordPress E2E 2, REST 268, ZIP và rollback đạt. ARCH-1 tăng 9 lên 10 nhờ khép được ranh giới import tĩnh.
+
+## Đăng ký WordPress REST đối chiếu OpenAPI · 21/12/2026
+
+Nguồn c361619029e117878f31825e4324f2f0eb16bedb. Cổng mới chạy trực tiếp các hàm đăng ký PHP, kiểm 84/84 thao tác WordPress và 88 đăng ký cụ thể, gồm năm biến thể điều chuyển. Canary đổi route notes trả lỗi đúng mục bị thiếu. CI khai báo bước kiểm tra mới, runner từ xa còn bị chặn. Full local Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, ZIP và rollback. ARCH-5 tăng 12 lên 13 nhờ kiểm hợp đồng phương thức và đường dẫn qua đăng ký thực.
+
+## Đối chiếu đăng ký WordPress REST · 2026-12-22
+
+Nguồn c361619029e117878f31825e4324f2f0eb16bedb. Chạy các hàm đăng ký PHP với bộ thu CLI, xác minh 84 thao tác WordPress trong OpenAPI tương ứng 88 đăng ký cụ thể. Canary mất route notes thất bại đúng lý do. Full local Vitest 1275, Playwright React 68, WordPress E2E 2, REST multisite 268, trace 8, ZIP và rollback đạt. ARCH-5 tăng 12 lên 13. GitHub Actions còn chặn do billing.
+
+## Retire the unreachable PHP touch checkout renderer · 2026-12-22
+
+Nguồn 675be92753a3373deba77fdd1908a5389936b898. Remove 20 PHP templates after the only root caller was removed. Keep mobile settings, theme hooks and the React checkout. PHP route parity passed 35/35 including direct and embedded checkout navigation. Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
