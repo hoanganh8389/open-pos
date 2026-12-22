@@ -17,6 +17,7 @@ import { ResendReviewDialog } from './ResendReviewDialog'
 import { ReturnAdjustmentDialog } from './ReturnAdjustmentDialog'
 import { CqtLogDialog, InvoiceDateDialog, RecoverNoDialog, ReplacementDialog } from './TaxActionDialogs'
 import { cleanEmails, detailActions, friendlyError, isPromoOnlyRow, promoBlockMessage, returnActionLabel, rowNote, rowTime, stateLabel, stateTone, TONE_CLASS } from './taxStatus'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 
 // Như hộp "Chi tiết chứng từ" của trang cũ (pos-viettel-tax.php): bấm dòng → tải bill phiếu bán / chi tiết phiếu hoàn, nút theo
 // trạng thái (detailActions — cùng điều kiện x-show của trang cũ): PDF xem nhanh · Gửi email · Nhập HĐ thay thế · Cập nhật ngày HĐ
@@ -81,7 +82,7 @@ export function TaxStatusDetailDialog({ item, onClose }: { item: EinvoiceStatusR
   return (
     <>
       <Dialog open onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent restoreFocus className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
               {isReturn ? 'Chi tiết phiếu hoàn' : 'Chi tiết phiếu bán hàng'} · {i.local_ledger_code || '-'}
@@ -194,23 +195,28 @@ function EmailPortalDialog({ item, onClose }: { item: EinvoiceStatusRow; onClose
   const [emails, setEmails] = useState<string[]>([''])
   const [error, setError] = useState('')
   const send = useEinvoiceEmailPortal()
+  // Khoá đồng bộ: bấm "Gửi email" hai lần liền chỉ gửi một lần.
+  const lock = useSubmitGuard()
 
   async function submit() {
+    if (lock.isPending()) return
     const c = cleanEmails(emails)
     if (c.error) return setError(c.error)
     setError('')
-    try {
-      const res = await send.mutateAsync({ saleLedgerId: Number(item.sale_ledger_id ?? 0), emails: c.emails })
-      toast.success(res.message || 'Đã gửi email hóa đơn thành công.')
-      onClose()
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không thể gửi email.')
-    }
+    await lock.run(async () => {
+      try {
+        const res = await send.mutateAsync({ saleLedgerId: Number(item.sale_ledger_id ?? 0), emails: c.emails })
+        toast.success(res.message || 'Đã gửi email hóa đơn thành công.')
+        onClose()
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : 'Không thể gửi email.')
+      }
+    })
   }
 
   return (
     <Dialog open onOpenChange={(o) => !o && !send.isPending && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent restoreFocus className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Gửi email hóa đơn · {item.local_ledger_code}</DialogTitle>
           <DialogDescription>Gửi qua portal Viettel tới một hoặc nhiều địa chỉ.</DialogDescription>

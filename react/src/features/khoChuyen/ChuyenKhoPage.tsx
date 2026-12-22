@@ -18,7 +18,8 @@ import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } f
 import { cn } from '@/lib/utils'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, EmptyRow, PageShell, Section } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { FLOW_FILTERS, buildFlow, filterFlow, flowCounts, flowSheetRows, needsAction, qtyText, type FlowFilter, type FlowRow } from './flow'
@@ -94,13 +95,9 @@ export default function ChuyenKhoPage() {
     setPage(1)
   }
 
+  // Xuất Excel qua ExcelExportButton: khoá bấm lặp trong lúc tạo tệp, báo khi không có dòng, báo lỗi chung khi hỏng.
   async function exportAll() {
-    if (!rows.length) return void toast.info('Không có dòng nào để xuất.')
-    try {
-      await downloadXlsx(`chuyen-kho-${fileStamp()}.xlsx`, 'Chuyển kho', flowSheetRows(rows), [6, 18, 18, 28, 28, 12, 9, 10, 22])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`chuyen-kho-${fileStamp()}.xlsx`, 'Chuyển kho', flowSheetRows(rows), [6, 18, 18, 28, 28, 12, 9, 10, 22])
   }
 
   const formDialog = form && <TransferRequestFormDialog key={form.editId} editId={form.editId} code={form.code} onClose={() => setForm(null)} />
@@ -127,7 +124,7 @@ export default function ChuyenKhoPage() {
             <Plus /> Tạo đề nghị
           </Button>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
-          <ExportButton onClick={() => void exportAll()} />
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có dòng nào để xuất." download={exportAll} />
           {!kt && <TransferLogButton />}
           {/* Đề nghị ở kế toán không xoá hàng loạt — nút chỉ có ở shop chưa nối kế toán, như màn Đề nghị chuyển kho cũ. */}
           {!deNghiReady() && (

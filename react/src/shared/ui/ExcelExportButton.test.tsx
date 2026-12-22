@@ -35,3 +35,10 @@ it('shows the empty message without writing a workbook', () => {
   expect(toast.info).toHaveBeenCalledExactlyOnceWith('Không có dữ liệu.')
   expect(download).not.toHaveBeenCalled()
 })
+
+it('shows a custom label when the screen names the export', async () => {
+  const download = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+  render(<ExcelExportButton hasRows emptyMessage="Không có dữ liệu." download={download}>Xuất đầy đủ</ExcelExportButton>)
+  fireEvent.click(screen.getByRole('button', { name: 'Xuất đầy đủ' }))
+  await waitFor(() => expect(download).toHaveBeenCalledTimes(1))
+})

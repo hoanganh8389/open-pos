@@ -99,7 +99,7 @@ export function TransferRequestImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-6xl">
+      <DialogContent restoreFocus className="max-h-[90vh] overflow-y-auto sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle>Nhập sản phẩm từ Excel</DialogTitle>
           <DialogDescription>Chỉ nhận dòng có Mã hàng và Số lượng. Đơn vị, đơn giá, CK và thuế lấy theo danh mục hiện tại.</DialogDescription>

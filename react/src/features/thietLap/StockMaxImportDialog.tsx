@@ -93,7 +93,7 @@ export function StockMaxImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+      <DialogContent restoreFocus className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Nhập từ Excel</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

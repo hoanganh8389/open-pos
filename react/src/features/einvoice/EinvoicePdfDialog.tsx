@@ -43,7 +43,7 @@ export function EinvoicePdfDialog({ title, fileName, load, onClose }: { title: s
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-4xl">
+      <DialogContent restoreFocus className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>Bản PDF hoá đơn đã phát hành trên Viettel.</DialogDescription>

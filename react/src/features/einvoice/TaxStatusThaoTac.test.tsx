@@ -1,5 +1,5 @@
 // [2026-11-25 Võ Hoàng] Thao tác của màn "Kiểm tra gửi thuế" trên REST giả (wpEinvoiceThaoTac.ts) — không gọi Viettel thật (đóng góp)
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { FAKE_CONFIRM_PASSWORD, resetEinvoiceThaoTacMock, setFakeBookClose, thaoTacCalls } from '@/mocks/handlers/group-b/wpEinvoiceThaoTac'
@@ -91,6 +91,42 @@ describe('thao tác màn kiểm tra gửi thuế', () => {
     fireEvent.change(within(top()).getByLabelText('Số hóa đơn Viettel'), { target: { value: 'C26MLY53566' } })
     fireEvent.click(within(top()).getByRole('button', { name: /Lưu số hóa đơn/ }))
     await waitFor(() => expect(thaoTacCalls.recover).toEqual([{ id: 9105 }, { id: 9105, manualInvoiceNo: 'C26MLY53566' }]))
+  })
+
+  it('hộp thao tác thuế: Enter + bấm nút cùng lượt chỉ gửi một yêu cầu tra số', async () => {
+    page()
+    const d = await openRow('26002BT10103')
+    fireEvent.click(within(d).getByRole('button', { name: /Tra Viettel đền bù/ }))
+    fireEvent.change(within(top()).getByLabelText('Số hóa đơn Viettel'), { target: { value: 'C26MPT12345' } })
+    const send = within(top()).getByRole('button', { name: /Tra & gắn số/ })
+    act(() => {
+      fireEvent.submit(send.closest('form')!)
+      fireEvent.click(send)
+    })
+    await waitFor(() => expect(thaoTacCalls.recover).toHaveLength(1))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(thaoTacCalls.recover).toHaveLength(1)
+  })
+
+  it('gửi email hoá đơn: bấm hai lần liền chỉ gửi một yêu cầu', async () => {
+    let posts = 0
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/email-portal')) posts++
+    })
+    page()
+    const d = await openRow('26002BT10101')
+    fireEvent.click(within(d).getByRole('button', { name: /Gửi email/ }))
+    const box = top()
+    fireEvent.change(within(box).getAllByRole('textbox')[0]!, { target: { value: 'lan@example.com' } })
+    const send = within(box).getByRole('button', { name: /Gửi email/ })
+    act(() => {
+      fireEvent.click(send)
+      fireEvent.click(send)
+    })
+    await waitFor(() => expect(posts).toBe(1))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(posts).toBe(1)
+    server.events.removeAllListeners()
   })
 
   it('tra Viettel đền bù: bắt nhập số, gửi kèm compensate', async () => {

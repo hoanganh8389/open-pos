@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { DataTable, EmptyRow, Section } from '@/shared/ui/page'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { dmy, money, num, partnerText } from './khoChuyen'
 import { AskDialog, StateBadge, type AskAnswer, type AskOptions } from './parts'
 
@@ -65,13 +66,17 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
 
   const saveNotes = () => action.mutateAsync({ id: t.ledger_id, action: { op: 'notes', note, item_notes: lineNotes } })
 
-  async function onSaveNotes() {
-    try {
-      const r = await saveNotes()
-      toast.success(r.message || 'Đã lưu ghi chú.')
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Không lưu được ghi chú.')
-    }
+  // Khoá đồng bộ: bấm "Lưu ghi chú" hai lần liền chỉ gửi một lần (isPending của mutation cập nhật trễ một nhịp).
+  const notesGuard = useSubmitGuard()
+  function onSaveNotes() {
+    return notesGuard.run(async () => {
+      try {
+        const r = await saveNotes()
+        toast.success(r.message || 'Đã lưu ghi chú.')
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Không lưu được ghi chú.')
+      }
+    })
   }
 
   async function confirm(p: Pending, answer: AskAnswer) {
@@ -187,7 +192,7 @@ function DetailBody({ ticket: t, items, onDone }: { ticket: TransferTicket; item
     <>
       <div className="flex flex-wrap items-center gap-2">
         {canEdit && (
-          <Button size="sm" variant="outline" onClick={() => void onSaveNotes()} disabled={action.isPending}>
+          <Button size="sm" variant="outline" onClick={() => void onSaveNotes()} disabled={action.isPending || notesGuard.busy}>
             Lưu ghi chú
           </Button>
         )}

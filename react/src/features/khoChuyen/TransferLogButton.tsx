@@ -14,7 +14,7 @@ export function TransferLogButton() {
         <BookOpen /> Nhật ký thay đổi
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+        <DialogContent restoreFocus className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>Nhật ký thay đổi chuyển kho</DialogTitle>
             <DialogDescription>Ghi lại việc đồng bộ & can thiệp từ HTsoft và thao tác của shop. Tự lưu tối đa 10 ngày gần nhất.</DialogDescription>

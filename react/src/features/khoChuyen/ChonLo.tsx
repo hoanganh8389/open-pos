@@ -45,7 +45,7 @@ export function LoCell({ sku, name, lots, value, onChange, label }: Props) {
         </Button>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent restoreFocus className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Chọn lô — {sku} {name}</DialogTitle>
           </DialogHeader>

@@ -15,10 +15,12 @@ import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
 // [2026-12-03 Võ Hoàng] form chung với Tạo phiếu đề nghị điều chuyển (đóng góp)
 import { DocField, DocFormFooter, DocFormLayout, DocLinesTable, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 import { keepDialogFocus } from '@/shared/ui/docForm'
 import { lineUnits, stockInUnit, unitRatio, type LineUnit } from '@/shared/ui/lineUnits'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, EmptyRow, PageShell, Select } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { adjDateTime, adjDetailSheetRows, adjListSheetRows, adjStatus, num } from './khoRows'
@@ -40,7 +42,6 @@ export default function AdjustmentExportPage() {
   const list = useAdjList(query)
   const [detailId, setDetailId] = useState<number | string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
-  const [exporting, setExporting] = useState(false)
   const pag = list.data?.pagination
   const rows = list.data?.rows ?? []
   const setFilter = (key: FilterKey) => (value: string) => {
@@ -48,8 +49,8 @@ export default function AdjustmentExportPage() {
     setPage(1)
   }
 
+  // Khoá bấm lặp bằng ExcelExportButton; lỗi tải trang danh sách vẫn báo đúng câu của máy chủ.
   async function exportAll() {
-    setExporting(true)
     try {
       const all: AdjRow[] = []
       for (let p = 1, last = 1; p <= last; p++) {
@@ -61,8 +62,6 @@ export default function AdjustmentExportPage() {
       await downloadXlsx(`danh-sach-xuat-dieu-chinh-${fileStamp()}.xlsx`, 'Xuất điều chỉnh', adjListSheetRows(all), [6, 26, 40, 14, 10, 10, 22])
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Không lấy được danh sách xuất điều chỉnh.')
-    } finally {
-      setExporting(false)
     }
   }
 
@@ -75,7 +74,7 @@ export default function AdjustmentExportPage() {
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus /> Tạo phiếu mới
           </Button>
-          <ExportButton busy={exporting} onClick={() => void exportAll()} />
+          <ExcelExportButton hasRows emptyMessage="Không có phiếu nào để xuất." download={exportAll} />
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
         </>
       }
@@ -145,16 +144,12 @@ function DetailDialog({ poId, onClose }: { poId: number | string | null; onClose
 
   async function exportExcel() {
     if (!d) return
-    try {
-      await downloadXlsx(`${d.header.po_code || 'chi-tiet-xuat-dieu-chinh'}.xlsx`, 'Chi tiết', adjDetailSheetRows(d), [10, 16, 44, 10, 10])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`${d.header.po_code || 'chi-tiet-xuat-dieu-chinh'}.xlsx`, 'Chi tiết', adjDetailSheetRows(d), [10, 16, 44, 10, 10])
   }
 
   return (
     <Dialog open={poId !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-4xl">
+      <DialogContent restoreFocus className="max-h-[90vh] overflow-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{d ? `Chi tiết phiếu ${d.header.po_code}` : 'Chi tiết phiếu'}</DialogTitle>
           <DialogDescription>{d ? `PO ID: ${d.header.po_id}` : ''}</DialogDescription>
@@ -171,7 +166,7 @@ function DetailDialog({ poId, onClose }: { poId: number | string | null; onClose
               <div className="md:col-span-2"><span className="font-semibold">Ghi chú:</span> {d.header.note || '-'}</div>
             </div>
             <div className="flex justify-end">
-              <ExportButton onClick={() => void exportExcel()} />
+              <ExcelExportButton hasRows={!!d} emptyMessage="Chưa tải xong chi tiết phiếu." download={exportExcel} />
             </div>
             <DataTable>
               <TableHeader>
@@ -237,6 +232,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const products = useAdjProducts(query)
   // Lý do mặc định: XSD1 (xuất sử dụng) nếu có, không thì dòng đầu — như trang cũ.
   const reasonKey = reason || (ctx.data?.reason_options?.XSD1 !== undefined ? 'XSD1' : (reasons[0]?.[0] ?? 'XSD1'))
+  // Đã chọn lý do / gõ ghi chú / thêm dòng hàng → đóng hộp (Esc, X, bấm ra ngoài) phải hỏi lại; đang tạo phiếu thì không đóng.
+  const guard = useDirtyGuard({ dirty: reason !== '' || note.trim() !== '' || lines.length > 0, onClose, isBusy: isPending })
 
   function addProduct(p: { sku: string; name: string; unit: string; units: AdjUnit[]; qty?: number }) {
     setLines((ls) => {
@@ -268,9 +265,16 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !isPending() && onClose()}>
+    <Dialog open onOpenChange={guard.onOpenChange}>
       {/* [2026-12-03 Võ Hoàng] mở hộp không tự đặt con trỏ vào ô đầu (ô Mã phiếu chỉ đọc) — như form đề nghị điều chuyển (đóng góp) */}
-      <DialogContent className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-auto sm:max-w-6xl" aria-describedby={undefined} onOpenAutoFocus={keepDialogFocus}>
+      <DialogContent restoreFocus className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-auto sm:max-w-6xl" aria-describedby={undefined} onOpenAutoFocus={keepDialogFocus}
+        // Esc khi ô tìm đang có chữ: chỉ xoá chữ / đóng gợi ý, không đóng hộp.
+        onEscapeKeyDown={(e) => {
+          if (text && e.target instanceof HTMLElement && e.target.id === 'adj-search') {
+            e.preventDefault()
+            setText('')
+          }
+        }}>
         <DialogHeader>
           <DialogTitle>Tạo phiếu xuất điều chỉnh mới</DialogTitle>
         </DialogHeader>
@@ -352,8 +356,10 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         </DocLinesTable>
 
         <DocFormFooter inDialog>
+          <Button variant="outline" onClick={guard.requestClose} disabled={busy}>Huỷ</Button>
           <Button onClick={submit} disabled={busy}>{busy ? 'Đang tạo phiếu…' : 'Tạo phiếu xuất điều chỉnh'}</Button>
         </DocFormFooter>
+        {guard.dialog}
       </DialogContent>
     </Dialog>
   )

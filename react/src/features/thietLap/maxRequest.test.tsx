@@ -1,6 +1,6 @@
 // [2026-11-25 Võ Hoàng] Kiểm 2 màn Đăng ký max trên phiếu MH17 kế toán (API giả coreMaxRequests) + phiếu cũ website chỉ xem (đóng góp)
 import type { ReactNode } from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -141,6 +141,22 @@ describe('Đăng ký max hàng có sẵn (MH17)', () => {
     expect(file).toBe('DKM2611-0006.xlsx')
     expect(sheets[0]!.rows[3]).toEqual(EXISTING_DETAIL_HEADERS)
     expect(sheets[0]!.rows[4]!.slice(0, 2)).toEqual(['100021001', 'Biomil Plus 1 400g'])
+  })
+
+  it('Gửi duyệt bấm hai lần liền chỉ lập một phiếu', async () => {
+    page(<StockMaxExistingPage />)
+    await screen.findByText('Max tháng 11')
+    fireEvent.click(screen.getByRole('button', { name: /Tạo phiếu/ }))
+    const form = screen.getByRole('region', { name: 'Soạn phiếu' })
+    fireEvent.click(within(form).getByRole('button', { name: /Tải gợi ý của shop/ }))
+    fireEvent.change(await within(form).findByLabelText('Max đề nghị 100021001'), { target: { value: '45' } })
+    const send = within(form).getByRole('button', { name: /Gửi duyệt/ })
+    act(() => {
+      fireEvent.click(send)
+      fireEvent.click(send)
+    })
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã gửi phiếu cho kế toán duyệt.'))
+    expect(maxRequestCalls.filter((c) => c.method === 'POST')).toHaveLength(1)
   })
 
   it('lỗi kiểm của kế toán hiện nguyên câu (mã chưa có trong danh mục, nhập từ Excel)', async () => {

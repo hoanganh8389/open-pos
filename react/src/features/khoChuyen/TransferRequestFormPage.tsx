@@ -1,4 +1,5 @@
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 // [2026-11-25 Võ Hoàng] Màn "Tạo / sửa đề nghị chuyển kho" thay trang pos-transfer-request-create (đóng góp)
 import { type KeyboardEvent, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -80,11 +81,14 @@ export default function TransferRequestFormPage() {
 export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editId?: number; code?: string | null; onClose: () => void }) {
   const options = useRequestFormOptions()
   const submitGuard = useSubmitGuard()
+  const [dirty, setDirty] = useState(false)
+  // Đóng bằng nút X khi phiếu đang soạn dở → hỏi lại (Esc trong ô nhập và bấm ra ngoài vẫn bị chặn như trước).
+  const guard = useDirtyGuard({ dirty, onClose, isBusy: submitGuard.isPending })
   return (
-    <Dialog open onOpenChange={(o) => !o && !submitGuard.isPending() && onClose()}>
+    <Dialog open onOpenChange={guard.onOpenChange}>
       {/* [2026-12-17 Võ Hoàng] Cột lưới của hộp co theo bề rộng hộp (minmax 0): bảng dòng hàng (cột Lô, Ghi chú rộng) cuộn ngang
           trong khung bảng, không đẩy cả hộp rộng ra làm khối "Tìm sản phẩm" tràn mép và hộp phải cuộn ngang (đóng góp) */}
-      <DialogContent
+      <DialogContent restoreFocus
         className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-auto sm:max-w-6xl"
         aria-describedby={undefined}
         onInteractOutside={(e) => e.preventDefault()}
@@ -98,8 +102,9 @@ export function TransferRequestFormDialog({ editId = 0, code, onClose }: { editI
           <DialogTitle>{editId > 0 ? `Sửa phiếu đề nghị điều chuyển ${code ?? ''}`.trim() : 'Tạo phiếu đề nghị điều chuyển'}</DialogTitle>
         </DialogHeader>
         <PageState ready={!!options.data} error={options.error} errorTitle="Không thể tải dữ liệu chi nhánh." onRetry={() => void options.refetch()}>
-          {options.data && <RequestForm key={editId} editId={editId} options={options.data} submitGuard={submitGuard} onSaved={onClose} />}
+          {options.data && <RequestForm key={editId} editId={editId} options={options.data} submitGuard={submitGuard} onSaved={onClose} onDirtyChange={setDirty} />}
         </PageState>
+        {guard.dialog}
       </DialogContent>
     </Dialog>
   )
@@ -134,7 +139,7 @@ async function loadEdit(editId: number, options: RequestFormOptions, signal?: Ab
   return { header: headerFromDetail(d, options.branches ?? []), lines }
 }
 
-function RequestForm({ editId, tabId, options, onSaved, submitGuard }: { editId: number; tabId?: string; options: RequestFormOptions; onSaved?: () => void; submitGuard: ReturnType<typeof useSubmitGuard> }) {
+function RequestForm({ editId, tabId, options, onSaved, submitGuard, onDirtyChange }: { editId: number; tabId?: string; options: RequestFormOptions; onSaved?: () => void; submitGuard: ReturnType<typeof useSubmitGuard>; onDirtyChange?: (dirty: boolean) => void }) {
   const edit = useQuery({
     queryKey: ['deNghi', 'edit', editId],
     queryFn: ({ signal }) => loadEdit(editId, options, signal),
@@ -142,17 +147,17 @@ function RequestForm({ editId, tabId, options, onSaved, submitGuard }: { editId:
     gcTime: 0,
     retry: false,
   })
-  if (editId <= 0) return <FormBody editId={0} tabId={tabId} options={options} initial={{ header: emptyHeader, lines: [] }} onSaved={onSaved} submitGuard={submitGuard} />
+  if (editId <= 0) return <FormBody editId={0} tabId={tabId} options={options} initial={{ header: emptyHeader, lines: [] }} onSaved={onSaved} submitGuard={submitGuard} onDirtyChange={onDirtyChange} />
   if (edit.isPending) return <LoadingState>Đang tải phiếu…</LoadingState>
   return (
     <>
       {edit.error && <ErrorState title="Không thể tải phiếu." error={edit.error} onRetry={() => void edit.refetch()} />}
-      <FormBody editId={editId} tabId={tabId} options={options} initial={edit.data ?? { header: emptyHeader, lines: [] }} blocked={!!edit.error} onSaved={onSaved} submitGuard={submitGuard} />
+      <FormBody editId={editId} tabId={tabId} options={options} initial={edit.data ?? { header: emptyHeader, lines: [] }} blocked={!!edit.error} onSaved={onSaved} submitGuard={submitGuard} onDirtyChange={onDirtyChange} />
     </>
   )
 }
 
-function FormBody({ editId, tabId, options, initial, blocked, onSaved, submitGuard }: { editId: number; tabId?: string; options: RequestFormOptions; initial: Initial; blocked?: boolean; onSaved?: () => void; submitGuard: ReturnType<typeof useSubmitGuard> }) {
+function FormBody({ editId, tabId, options, initial, blocked, onSaved, submitGuard, onDirtyChange }: { editId: number; tabId?: string; options: RequestFormOptions; initial: Initial; blocked?: boolean; onSaved?: () => void; submitGuard: ReturnType<typeof useSubmitGuard>; onDirtyChange?: (dirty: boolean) => void }) {
   const uid = useId()
   const branches = options.branches ?? []
   const reasons = options.reasons ?? []
@@ -170,9 +175,12 @@ function FormBody({ editId, tabId, options, initial, blocked, onSaved, submitGua
   // Báo thanh tab khi form có thay đổi chưa lưu (đóng tab sẽ hỏi lại, chạm trần 10 tab không tự bỏ); lưu xong / gỡ form thì xoá cờ.
   // So với trạng thái lúc form mở (initial có thể là đối tượng mới mỗi lần vẽ — không so trực tiếp).
   const [opened] = useState(() => ({ head, lines }))
+  const dirty = !saved && (head !== opened.head || lines !== opened.lines)
   useEffect(() => {
-    if (tabId) pageTabs.setDirty(tabId, !saved && (head !== opened.head || lines !== opened.lines))
-  }, [tabId, head, lines, saved, opened])
+    if (tabId) pageTabs.setDirty(tabId, dirty)
+    onDirtyChange?.(dirty)
+  }, [tabId, dirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
   useEffect(() => () => void (tabId && pageTabs.setDirty(tabId, false)), [tabId])
 
   const source = String(options.source_branch || options.current_shop_name || '') + (options.source_kho ? ` — kho ${options.source_kho}` : '')

@@ -1,6 +1,5 @@
 // [2026-11-25 Võ Hoàng] Màn Sổ chăm sóc khách hàng (thay pos-cskh-log.php, dữ liệu website) (đóng góp)
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import { useCskhLog } from '@/api/hooks/wpPages'
 import { Badge } from '@/components/ui/badge'
 import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -8,7 +7,8 @@ import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, EmptyRow, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { CSKH_FILTER_COLUMNS, birthday, cskhSheetRows, customerCount, totalQty, viDateTime } from './cskhRows'
@@ -26,18 +26,14 @@ export default function CskhLogPage() {
   const rows = useMemo(() => filterByColumns(all, CSKH_FILTER_COLUMNS, cols), [all, cols])
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
+  // Xuất Excel qua ExcelExportButton: khoá bấm lặp trong lúc tạo tệp, báo khi không có dòng, báo lỗi chung khi hỏng.
   async function exportExcel() {
-    if (!rows.length) return void toast.info('Không có dòng nào để xuất.')
-    try {
-      await downloadXlsx(
-        `so-cham-soc-khach-hang-${range.from}-${range.to}-${fileStamp()}.xlsx`,
-        'Sổ CSKH',
-        cskhSheetRows(rows),
-        [5, 16, 16, 12, 32, 8, 8, 22, 12, 30, 11, 24],
-      )
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(
+      `so-cham-soc-khach-hang-${range.from}-${range.to}-${fileStamp()}.xlsx`,
+      'Sổ CSKH',
+      cskhSheetRows(rows),
+      [5, 16, 16, 12, 32, 8, 8, 22, 12, 30, 11, 24],
+    )
   }
 
   return (
@@ -46,7 +42,7 @@ export default function CskhLogPage() {
       actions={
         <>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có dòng nào để xuất." download={exportExcel} />
         </>
       }
       filters={

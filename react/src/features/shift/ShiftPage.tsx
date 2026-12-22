@@ -30,6 +30,10 @@ export default function ShiftPage() {
   const [report, setReport] = useState<ShiftReport | null>(null)
   return (
     <PageShell title="Chốt ca">
+      {/* Làm mới hỏng khi đã có số ca: vẫn cho xem / chốt trên số cũ nhưng báo rõ số có thể chưa mới (tiền két dự kiến). */}
+      {!report && shift.data !== undefined && !!shift.error && (
+        <ErrorState title="Không làm mới được thông tin ca — số đang hiện có thể chưa mới" error={shift.error} onRetry={() => void shift.refetch()} />
+      )}
       {report ? (
         <ReportView report={report} onDone={() => setReport(null)} />
       ) : shift.isPending ? (

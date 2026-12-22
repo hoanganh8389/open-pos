@@ -186,7 +186,7 @@ export default function StockCardPage() {
       )}
 
       <Dialog open={docId !== null} onOpenChange={(o) => !o && setDocId(null)}>
-        <DialogContent className="max-h-[85vh] overflow-auto sm:max-w-2xl">
+        <DialogContent restoreFocus className="max-h-[85vh] overflow-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{doc.data ? `Phiếu ${doc.data.code}` : 'Chi tiết phiếu'}</DialogTitle>
           </DialogHeader>

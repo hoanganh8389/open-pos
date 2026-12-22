@@ -1,45 +1,61 @@
 # Kiểm kê route của giao diện POS
 
-Nguồn react/src/app/router.tsx. Bảng theo dõi màn cấp route. Dialog, Sheet và màn trong tab cần được kiểm kê riêng trước khi tính mức sử dụng toàn POS. Dấu — là chưa có bằng chứng hoặc chưa áp dụng.
+Nguồn react/src/app/router.tsx. Đo lại 22/12/2026 trên nhánh feat/pos-ui-lifecycle-views bằng cách đọc mã từng màn và chạy test (không đếm import). Chi tiết thay đổi và số test ở pending/ui-lifecycle.md.
 
-| Route | Màn | Tệp | Thành phần đã kiểm tra | Trạng thái |
-|---|---|---|---|---|
-| / | SaleScreen | react/src/features/sale/SaleScreen.tsx | — | Đang kiểm kê |
-| sale | Navigate | react/src/app/router.tsx | — | Chuyển hướng |
-| orders | OrdersPage | react/src/features/orders/OrdersPage.tsx | GridSortHeader, lọc và tổng theo màn, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
-| returns | ReturnsPage | react/src/features/returns/ReturnsPage.tsx | — | Đang kiểm kê |
-| customers | CustomersPage | react/src/features/customers/CustomersPage.tsx | GridSortHeader và lọc từng cột, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
-| customer-lookup | CustomerLookupPage | react/src/features/customers/CustomerLookupPage.tsx | — | Đang kiểm kê |
-| overview | OverviewPage | react/src/features/overview/OverviewPage.tsx | — | Đang kiểm kê |
-| shift | ShiftPage | react/src/features/shift/ShiftPage.tsx | — | Đang kiểm kê |
-| sales-report | SalesReportPage | react/src/features/reports/SalesReportPage.tsx | DataGrid, lọc, sắp xếp, tổng, Pagination | Đã có bằng chứng |
-| sales-summary | SalesSummaryPage | react/src/features/reports/SalesSummaryPage.tsx | DataGrid, lọc, sắp xếp, tổng, Pagination | Đã có bằng chứng |
-| sales-collection | SalesCollectionPage | react/src/features/reports/SalesCollectionPage.tsx | DataGrid, lọc, sắp xếp, tổng, Pagination | Đã có bằng chứng |
-| category-sales | CategorySalesPage | react/src/features/reports/CategorySalesPage.tsx | DataGrid, lọc, sắp xếp, tổng | Đã có bằng chứng |
-| daily-sales | DailySalesPage | react/src/features/reports/DailySalesPage.tsx | DataGrid, lọc, sắp xếp, tổng | Đã có bằng chứng |
-| selling-policies | SellingPoliciesPage | react/src/features/backoffice/SellingPoliciesPage.tsx | — | Đang kiểm kê |
-| cskh-log | CskhLogPage | react/src/features/backoffice/CskhLogPage.tsx | — | Đang kiểm kê |
-| activity-log | ActivityLogPage | react/src/features/backoffice/ActivityLogPage.tsx | — | Đang kiểm kê |
-| settings | SettingsPage | react/src/features/backoffice/SettingsPage.tsx | — | Đang kiểm kê |
-| shop-theme | ShopThemePage | react/src/features/backoffice/ShopThemePage.tsx | — | Đang kiểm kê |
-| training | TrainingPage | react/src/features/backoffice/TrainingPage.tsx | — | Đang kiểm kê |
-| payments | PaymentTransactionsPage | react/src/features/payments/PaymentTransactionsPage.tsx | Pagination, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
-| einvoice-status | TaxStatusPage | react/src/features/einvoice/TaxStatusRoute.tsx | — | Đang kiểm kê |
-| qr-config | QrConfigPage | react/src/features/qrConfig/QrConfigPage.tsx | — | Đang kiểm kê |
-| internal-transfers | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | Pagination | Đang kiểm kê |
-| transfer-log | TransferLogPage | react/src/features/khoChuyen/TransferLogPage.tsx | — | Đang kiểm kê |
-| transfer-requests | ChuyenKhoPage | react/src/features/khoChuyen/ChuyenKhoPage.tsx | Pagination | Đang kiểm kê |
-| internal-transfer-report | InternalTransferReportPage | react/src/features/khoChuyen/InternalTransferReportPage.tsx | Pagination, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
-| cash-fund | CashFundPage | react/src/features/quy/CashFundPage.tsx | useSubmitGuard | Ghi thu chi, xóa, cài đặt và đối chiếu số dư đã kiểm thử |
-| money-transfer | MoneyTransferPage | react/src/features/quy/MoneyTransferPage.tsx | useSubmitGuard | Form dùng chung. Luồng hộp thoại và làm mới sổ quỹ đã kiểm thử |
-| money-transfer-create | MoneyTransferCreatePage | react/src/features/quy/MoneyTransferCreatePage.tsx | useSubmitGuard | Form dùng chung. Luồng hộp thoại và làm mới sổ quỹ đã kiểm thử |
-| stock-report | StockReportPage | react/src/features/khoTonXuat/StockReportPage.tsx | GridSortHeader, lọc và tổng theo màn | Đang kiểm kê |
-| stock-ledger | StockLedgerPage | react/src/features/khoTonXuat/StockLedgerPage.tsx | —, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
-| stock-card | StockCardPage | react/src/features/khoTonXuat/StockCardPage.tsx | —, ExcelExportButton | Tệp Excel đã đối chiếu qua Playwright |
-| adjustment-export | AdjustmentExportPage | react/src/features/khoTonXuat/AdjustmentExportPage.tsx | useSubmitGuard | Khóa lưu, giữ phiếu khi lỗi và tải lại danh sách đã kiểm thử |
-| stock-max-existing | StockMaxExistingPage | react/src/features/thietLap/StockMaxExistingPage.tsx | — | Đang kiểm kê |
-| stock-max-new | StockMaxNewPage | react/src/features/thietLap/StockMaxNewPage.tsx | — | Đang kiểm kê |
-| shelf-layout | ShelfLayoutPage | react/src/features/thietLap/ShelfLayoutPage.tsx | — | Đang kiểm kê |
-| transfer-request-form | TransferRequestFormPage | react/src/features/khoChuyen/TransferRequestFormPage.tsx | useSubmitGuard | Khóa lưu, giữ phiếu khi lỗi và tải lại danh sách đã kiểm thử |
-| dev/api | ApiCheckPage | react/src/features/dev/ApiCheckPage.tsx | — | Đang kiểm kê |
-| * | NotFound | — | — | Đang kiểm kê |
+## Cách tính
+
+Một route **Đạt** khi đủ cả năm điều, mỗi điều có test:
+
+1. Khung và bảng dùng chung: PageShell; danh sách qua DataTable / DataGrid; rỗng qua EmptyRow hoặc PageState.
+2. Trạng thái đọc qua ma trận app/stateMatrix/stateMatrix.test.tsx: đang tải, lỗi 500, không có quyền 403, dữ liệu cũ khi làm mới lỗi.
+3. Mọi nút ghi khoá đồng bộ bằng useSubmitGuard (hoặc cờ state đặt ngay trong sự kiện bấm), không dựa vào isPending của mutation.
+4. Hộp form: Esc / X / Huỷ đi qua useDirtyGuard khi có nháp; focus trả về nút mở (restoreFocus); trang form có cảnh báo rời trang khi còn thay đổi.
+5. Xuất Excel qua ExcelExportButton; ba khổ màn 390×844, 768×1024, 1366×768 qua e2e/responsive.spec.ts.
+
+Mức dùng chung = route Đạt / route áp dụng. Route áp dụng là 35 route ngoài luồng bán. Không tính /, sale, dev/api, *.
+
+**Kết quả: 33 / 35 = 94,3 %.** Hai route chưa đạt là stock-max-existing và stock-max-new (cùng MaxRequestScreen).
+
+| Route | Màn | Tệp (react/src) | Thành phần dùng chung đã đọc mã | Bằng chứng | Kết quả |
+|---|---|---|---|---|---|
+| / | SaleScreen | features/sale/SaleScreen.tsx | PosButton, PosInput, PosTable (shared/ui/pos) | Ngoại lệ I-0: chỉ thêm test. Ba khổ màn + Tab/Shift+Tab đã chạy Playwright | Không tính |
+| sale | Navigate | app/router.tsx | — | Chuyển hướng | Không tính |
+| orders | OrdersPage | features/orders/OrdersPage.tsx | PageShell, DataTable, GridSortHeader, EmptyRow, PageState, ExcelExportButton; OrderDetailDialog, CollectOrderDebtDialog (useSubmitGuard, restoreFocus) | Ma trận, Excel khoá, ba khổ màn | Đạt (ngoại lệ đề xuất: hộp thu nợ không hỏi lại khi đóng) |
+| returns | ReturnsPage | features/returns/ReturnsPage.tsx | PageShell, DataTable, GridSortHeader, EmptyRow, PageState, useSubmitGuard; ReturnDialog, ReturnDetail (restoreFocus) | Ma trận, ba khổ màn | Đạt |
+| customers | CustomersPage | features/customers/CustomersPage.tsx | PageShell, DataTable, GridSortHeader, EmptyRow, PageState, ExcelExportButton; Add/EditCustomerDialog (FormActions, useSubmitGuard) | Ma trận, ba khổ màn | Đạt |
+| customer-lookup | CustomerLookupPage | features/customers/CustomerLookupPage.tsx | PageShell, DataTable, EmptyRow, PageState, LoadingState, ErrorState, useSubmitGuard | Ma trận (bước tra trước), test khoá tra cứu, ba khổ màn | Đạt (sửa: lỗi máy chủ trước bị nuốt thành "Không tra được") |
+| overview | OverviewPage | features/overview/OverviewPage.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton | Ma trận, Excel khoá, ba khổ màn | Đạt |
+| shift | ShiftPage | features/shift/ShiftPage.tsx | PageShell, LoadingState, ErrorState, useSubmitGuard | Ma trận, ba khổ màn | Đạt (sửa: làm mới lỗi khi đang có số ca trước bị im lặng) |
+| sales-report | SalesReportPage | features/reports/SalesReportPage.tsx | PageShell, DataGrid, Pagination, ReportActions | Ma trận, ba khổ màn | Đạt |
+| sales-summary | SalesSummaryPage | features/reports/SalesSummaryPage.tsx | PageShell, DataGrid, Pagination | Ma trận, ba khổ màn | Đạt |
+| sales-collection | SalesCollectionPage | features/reports/SalesCollectionPage.tsx | PageShell, DataGrid, Pagination | Ma trận, ba khổ màn | Đạt |
+| category-sales | CategorySalesPage | features/reports/CategorySalesPage.tsx | PageShell, DataGrid | Ma trận, ba khổ màn | Đạt |
+| daily-sales | DailySalesPage | features/reports/DailySalesPage.tsx | PageShell, DataGrid | Ma trận, ba khổ màn | Đạt |
+| selling-policies | SellingPoliciesPage | features/backoffice/SellingPoliciesPage.tsx | PageShell, DataTable, PageState (rỗng), ExcelExportButton, Dialog restoreFocus | Ma trận, Excel khoá, ba khổ màn | Đạt |
+| cskh-log | CskhLogPage | features/backoffice/CskhLogPage.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton | Ma trận + rỗng, Excel khoá, ba khổ màn | Đạt |
+| activity-log | ActivityLogPage | features/backoffice/ActivityLogPage.tsx | PageShell, DataTable, EmptyRow, PageState | Ma trận, ba khổ màn | Đạt |
+| settings | SettingsPage | features/backoffice/SettingsPage.tsx | PageShell, PageState, useSubmitGuard, useDirtyGuard (beforeunload) | Ma trận, 3 test vòng đời, Enter gửi 1 POST (Playwright), ba khổ màn | Đạt |
+| shop-theme | ShopThemePage | features/backoffice/ShopThemePage.tsx | PageShell, PageState, AlertDialog restoreFocus, useSubmitGuard | Ma trận, test bấm đôi (đỏ trên mã cũ: 2 POST), ba khổ màn | Đạt (sửa) |
+| training | TrainingPage | features/backoffice/TrainingPage.tsx | PageShell, PageState (rỗng) | Ma trận, ba khổ màn | Đạt (chỉ đọc) |
+| payments | PaymentTransactionsPage | features/payments/PaymentTransactionsPage.tsx | PageShell, DataTable, Pagination, PageState, ExcelExportButton | Ma trận + rỗng, ba khổ màn | Đạt |
+| einvoice-status | TaxStatusPage | features/einvoice/TaxStatusRoute.tsx | PageShell, DataTable, PageState, ExcelExportButton; hộp thao tác thuế, gửi email, gửi lại, điều chỉnh (useSubmitGuard, restoreFocus) | Ma trận, 2 test bấm đôi (đỏ trên mã cũ), ba khổ màn | Đạt (sửa) |
+| qr-config | QrConfigPage | features/qrConfig/QrConfigPage.tsx | PageShell, PageState, useSubmitGuard, useDirtyGuard (beforeunload) | Ma trận, test bấm đôi, ba khổ màn | Đạt |
+| internal-transfers | ChuyenKhoPage | features/khoChuyen/ChuyenKhoPage.tsx | PageShell, DataTable, Pagination, EmptyRow, PageState, ExcelExportButton; TransferDetail (useSubmitGuard lưu ghi chú), AskDialog (useSubmitGuard, restoreFocus) | Ma trận, test lưu ghi chú bấm đôi, ba khổ màn | Đạt (sửa) |
+| transfer-log | TransferLogPage | features/khoChuyen/TransferLogPage.tsx | PageShell, DataTable, PageState (rỗng) | Ma trận, ba khổ màn | Đạt |
+| transfer-requests | ChuyenKhoPage | features/khoChuyen/ChuyenKhoPage.tsx | Cùng phần tử với internal-transfers (router không truyền tham số) | Ma trận qua component, ba khổ màn riêng route | Đạt |
+| internal-transfer-report | InternalTransferReportPage | features/khoChuyen/InternalTransferReportPage.tsx | PageShell, DataTable, Pagination, EmptyRow, PageState, ExcelExportButton | Ma trận, ba khổ màn | Đạt |
+| cash-fund | CashFundPage | features/quy/CashFundPage.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton, useSubmitGuard, useDirtyGuard (hộp ghi + cài đặt), ConfirmDialog | Ma trận, 5 test vòng đời quỹ, bàn phím Playwright, ba khổ màn | Đạt |
+| money-transfer | MoneyTransferPage | features/quy/MoneyTransferPage.tsx | PageShell, DataTable, EmptyRow, PageState, TransferForm, useSubmitGuard, useDirtyGuard | Ma trận + rỗng, ba khổ màn | Đạt |
+| money-transfer-create | MoneyTransferCreatePage | features/quy/MoneyTransferCreatePage.tsx | PageShell, ErrorState, TransferForm, useSubmitGuard, useDirtyGuard (beforeunload) | Ma trận, ba khổ màn | Đạt |
+| stock-report | StockReportPage | features/khoTonXuat/StockReportPage.tsx | PageShell, DataTable, GridSortHeader, EmptyRow, PageState, ExcelExportButton ("Xuất đầy đủ") | Ma trận + rỗng, ba khổ màn | Đạt |
+| stock-ledger | StockLedgerPage | features/khoTonXuat/StockLedgerPage.tsx | PageShell, DataTable, GridSortHeader, EmptyRow, PageState, ExcelExportButton | Ma trận + rỗng, ba khổ màn | Đạt |
+| stock-card | StockCardPage | features/khoTonXuat/StockCardPage.tsx | PageShell, DataTable, EmptyRow, PageState, LoadingState, ErrorState, ExcelExportButton, Dialog restoreFocus | Ma trận (?sku), ba khổ màn | Đạt |
+| adjustment-export | AdjustmentExportPage | features/khoTonXuat/AdjustmentExportPage.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton, useSubmitGuard, useDirtyGuard | Ma trận, 2 test vòng đời, bàn phím Playwright, ba khổ màn | Đạt (sửa: Esc ở ô tìm đóng cả hộp, mất phiếu) |
+| stock-max-existing | StockMaxExistingPage | features/thietLap/MaxRequestScreen.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton, useSubmitGuard, ConfirmDialog | Ma trận, ba khổ màn | Chưa đạt: chuyển tab khi đang sửa phiếu làm mất bản nháp không hỏi; tab Phiếu cũ còn ExportButton + cờ state |
+| stock-max-new | StockMaxNewPage | features/thietLap/MaxRequestScreen.tsx | Như stock-max-existing | Ma trận, ba khổ màn | Chưa đạt: như trên |
+| shelf-layout | ShelfLayoutPage | features/thietLap/ShelfLayoutPage.tsx | PageShell, DataTable, PageState, useSubmitGuard, beforeunload khi còn thay đổi, Dialog + ConfirmDialog restoreFocus | Ma trận, ba khổ màn | Đạt |
+| transfer-request-form | TransferRequestFormPage | features/khoChuyen/TransferRequestFormPage.tsx | PageShell, EmptyRow, PageState, LoadingState, ErrorState, useSubmitGuard, useDirtyGuard (hộp) | Ma trận, 2 test vòng đời, ba khổ màn | Đạt |
+| dev/api | ApiCheckPage | features/dev/ApiCheckPage.tsx | — | Màn dev, không vào menu | Không tính (ngoại lệ dev) |
+| * | NotFound | — | — | — | Không tính |
+
+Bàn phím có kịch bản Playwright riêng (e2e/keyboard.spec.ts) ở màn bán, Sổ quỹ, Xuất điều chỉnh và Cài đặt. Các route còn lại dựa vào hành vi bàn phím của Radix trong components/ui và test Vitest của từng hộp.

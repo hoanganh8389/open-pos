@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { RefreshButton } from '@/shared/ui/actions'
 import { DataTable, EmptyRow, PageShell } from '@/shared/ui/page'
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 import { PageState } from '@/shared/ui/states'
 import type { CashTransferRow } from './api'
 import { TransferForm } from './TransferForm'
@@ -29,6 +30,12 @@ export default function MoneyTransferPage() {
   const [view, setView] = useState<CashTransferRow | null>(null)
   // null = đóng; 0 = tạo mới; > 0 = sửa phiếu.
   const [formId, setFormId] = useState<number | string | null>(null)
+  const [formDirty, setFormDirty] = useState(false)
+  const closeForm = () => {
+    setFormId(null)
+    setFormDirty(false)
+  }
+  const guard = useDirtyGuard({ dirty: formDirty, onClose: closeForm, isBusy: submitGuard.isPending })
 
   return (
     <PageShell
@@ -106,7 +113,7 @@ export default function MoneyTransferPage() {
       </PageState>
 
       <Dialog open={view !== null} onOpenChange={(o) => !o && setView(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent restoreFocus className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Chi tiết phiếu chuyển tiền</DialogTitle>
           </DialogHeader>
@@ -114,8 +121,8 @@ export default function MoneyTransferPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={formId !== null} onOpenChange={(o) => !o && !submitGuard.isPending() && setFormId(null)}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+      <Dialog open={formId !== null} onOpenChange={guard.onOpenChange}>
+        <DialogContent restoreFocus className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{formId ? 'Sửa phiếu chuyển tiền' : 'Tạo phiếu chuyển tiền'}</DialogTitle>
           </DialogHeader>
@@ -123,12 +130,14 @@ export default function MoneyTransferPage() {
             <TransferForm
               editId={formId}
               submitGuard={submitGuard}
+              onDirtyChange={setFormDirty}
               onSaved={(res) => {
                 toast.success(res.message || 'Đã lưu.')
-                setFormId(null)
+                closeForm()
               }}
             />
           )}
+          {guard.dialog}
         </DialogContent>
       </Dialog>
     </PageShell>
