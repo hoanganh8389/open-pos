@@ -77,7 +77,7 @@ export default function ChuyenKhoPage() {
   }
 
   async function exportAll() {
-    if (!rows.length) return toast.info('Không có dòng nào để xuất.')
+    if (!rows.length) return void toast.info('Không có dòng nào để xuất.')
     try {
       await downloadXlsx(`chuyen-kho-${fileStamp()}.xlsx`, 'Chuyển kho', flowSheetRows(rows), [6, 18, 18, 28, 28, 12, 9, 10, 22])
     } catch {

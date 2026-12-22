@@ -109,7 +109,7 @@ export default function StockReportPage() {
   }
 
   async function exportFull() {
-    if (!rows.length) return toast.info('Không có dòng nào để xuất.')
+    if (!rows.length) return void toast.info('Không có dòng nào để xuất.')
     try {
       await downloadXlsx(`bao-cao-ton-kho-${fileStamp()}.xlsx`, 'Tồn kho', stockSheetRows(rows), [6, 14, 40, 16, 12, 24, 12, 14, 10, 10, 10, 8])
     } catch {
