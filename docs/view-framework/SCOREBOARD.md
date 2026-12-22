@@ -1,10 +1,10 @@
 # Scoreboard
 2026-12-22 · Phase 9 · b830d719ca642efd8d7a09334b0c8d2a7941291b · hybrid · tích hợp đợt 1 (feat/pos-tich-hop-framework-dot1) · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
-- Triển khai · 43.1% · 31/72
+- Triển khai · 44.4% · 32/72
 - Nghiệm thu · 11.1% · 8/72
 - Kiến trúc · 90.4/100
-- Điểm POS · 114/150
+- Điểm POS · 117/150
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
 - Chặn P0 · 4 · POS-18, POS-30, RULE-11, GATE-6
@@ -28,7 +28,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 4 | SHARED VIEW FRAMEWORK | 71.4% · 5/7 | 14.3% · 1/7 |
 | 5 | CRUD AND INTERACTION LIFECYCLE | 100.0% · 4/4 | 0.0% · 0/4 |
 | 6 | POS BUSINESS INTEGRITY | 69.2% · 9/13 | 0.0% · 0/13 |
-| 7 | WORDPRESS SECURITY | 20.0% · 1/5 | 0.0% · 0/5 |
+| 7 | WORDPRESS SECURITY | 40.0% · 2/5 | 0.0% · 0/5 |
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 29.6% · 8/27 | 18.5% · 5/27 |
 
