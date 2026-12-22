@@ -1,8 +1,8 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-22
-- Mốc: f6435ee2de29cb3030543ca5ed70a82084a87df6
-- Pha: 3
+- Mốc: 5102dc991b6ba6d79469f3d690f84a59adc0e6c6
+- Pha: 2
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
@@ -13,7 +13,7 @@
 - E2E React: 68/68
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Hoàn thiện hợp đồng bốn thao tác hóa đơn đang được gọi.
+- Tiếp theo: Xác minh và gỡ các script chỉ phục vụ checkout PHP đã thay thế.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

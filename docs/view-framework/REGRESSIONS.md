@@ -72,3 +72,5 @@ POS-CONTRACT-01 · Cổng WordPress kiểm phương thức và đường dẫn O
 Bằng chứng 675be927 · Remove 20 PHP templates after the only root caller was removed. Keep mobile settings, theme hooks and the React checkout. PHP route parity passed 35/35 including direct and embedded checkout navigation.
 
 Bằng chứng f6435ee2 · Three TypeScript checks caught 19 diagnostics. Fixes preserve notification and response behavior. Targeted verification covered 245 cases.
+
+Bằng chứng 5102dc99 · Document review, email, issue and retry. The client uses generated types. The registration gate covered 88 documented operations and 92 concrete registrations.
