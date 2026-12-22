@@ -16,7 +16,13 @@ function Read-ReleaseManifest([string]$ZipPath) {
                 throw "Unexpected archive entry: $name"
             }
             if (-not $files.Add($name)) { throw "Duplicate archive entry: $name" }
-            if ($name -match '(?:^|/)(?:\.git|node_modules)(?:/|$)|^tgs_pos/(?:docs/view-framework|react/src)(?:/|$)') {
+            # Signed tokens (JWT: header.payload.signature, both JSON parts start with eyJ) must never ship.
+            if ($entry.Length -gt 0 -and $entry.Length -lt 20MB -and $name -match '\.(?:php|js|mjs|json|txt|text|md|html|css|ini|env|ya?ml|xml|ps1)$') {
+                $entryReader = [IO.StreamReader]::new($entry.Open())
+                try { $text = $entryReader.ReadToEnd() } finally { $entryReader.Dispose() }
+                if ($text -match 'eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}') { throw "Signed token in archive: $name" }
+            }
+            if ($name -match '(?:^|/)(?:\.git|node_modules)(?:/|$)|^tgs_pos/(?:docs|react/src)(?:/|$)') {
                 throw "Development files in archive: $name"
             }
         }
@@ -33,6 +39,9 @@ function Read-ReleaseManifest([string]$ZipPath) {
             $reader.Dispose()
         }
         if (-not $manifest.'index.html'.file) { throw 'Missing Vite entry point' }
+        foreach ($key in $manifest.PSObject.Properties.Name) {
+            if ($key -match '^src/features/dev/') { throw "Developer page in release bundle: $key" }
+        }
         foreach ($chunk in $manifest.PSObject.Properties) {
             $info = $chunk.Value
             foreach ($asset in (@($info.file) + @($info.css) + @($info.assets))) {
