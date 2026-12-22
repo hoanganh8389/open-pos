@@ -76,3 +76,5 @@ Bằng chứng f6435ee2 · Three TypeScript checks caught 19 diagnostics. Fixes 
 Bằng chứng 5102dc99 · Document review, email, issue and retry. The client uses generated types. The registration gate covered 88 documented operations and 92 concrete registrations.
 
 Bằng chứng 10d93e63 · Remove 19 scripts whose only loader was the retired checkout PHP. Preserve shared assets and legacy fixtures. Browser checkout, promotions and after-sale passed 19 cases. The WordPress shell asserts the retired scripts are absent.
+
+Bằng chứng c334a834 · Scope cached results and policy snapshots by site and branch in memory and IndexedDB. Tests cover reload, wrong dates and separate site and branch combinations. Real staging signoff is pending.

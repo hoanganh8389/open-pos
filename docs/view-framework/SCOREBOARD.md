@@ -1,9 +1,9 @@
 # Scoreboard
-2026-12-22 · Phase 1 · 10d93e63ff07ed66e7fe1b9deaaf8de77c586204 · hybrid · kiểm thử cục bộ
+2026-12-22 · Phase 3 · c334a83484e50e02ea1969271b22b62f283ba6d7 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
-- Kiến trúc · 87.1/100
+- Kiến trúc · 88.1/100
 - Điểm POS · 110/150
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
@@ -13,7 +13,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - Legacy đã bỏ · 40.8% · 42/103
 - Legacy còn lại · 61
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1275/1275
+- Vitest · 100.0% · 1276/1276
 - E2E React · 100.0% · 68/68
 - E2E WP giả lập · 100.0% · 2/2
 - REST multisite · 100.0% · 268/268
@@ -32,4 +32,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Xác minh cách ly cache khuyến mại ngoại tuyến theo site và chi nhánh.
+Kiểm thử và gỡ các nhóm tài nguyên kho và báo cáo đã có React thay thế.
