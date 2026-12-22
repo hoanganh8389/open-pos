@@ -580,3 +580,11 @@ Rollback: git checkout 52973b95 -- templates/front/pos-expiring.php templates/fr
 
 Việc tiếp theo (ngoài phạm vi lượt này, chưa gỡ): sau khi pos-layout-common đi, các tệp KEEP sau không còn loader trong plugin nhưng chưa được chứng minh riêng: assets/js/alpine.min.js, assets/css/tailwind.min.css, assets/css/pos-tailwind.css, assets/css/pos-tailwind-utilities.css (React có bản riêng), assets/js/tgs-retail-buyer.js, assets/js/pos-activity-beacon.js (chỉ còn chú thích), assets/css/pos-internal-transfers.css (đã không có loader từ trước). Cần rà như lô này trước khi gỡ.
 
+
+## Bỏ MSW khỏi bản hybrid và gỡ check_payment_status · 23/12 · nhánh feat/pos-ban-bo-msw-sec09 (PR đường bán riêng)
+
+- Bản hybrid (react/dist commit, gói phát hành) không còn MSW: không chunk browser / fixture fake API, không react/dist/mockServiceWorker.js. Mọi yêu cầu đi gốc API của vỏ WP (kế toán …/api/v1/m, Core …/api/v1, /wp-json, admin-ajax). Bản mock (npm run dev, npm run build, e2e, e2e:wp) giữ MSW như cũ.
+- GET /pos/customers/check (nút "+ Tạo khách" màn bán) đi action pos.customer.check của module pos kế toán (đã có từ NT-BH-029). Hành vi thu ngân giữ nguyên: cùng câu báo, cùng luồng (khách mới chọn ngay, SĐT đã có mở khách cũ, lỗi / 403 hiện câu máy chủ, không chọn khách).
+- Site không khai TGS_POS_API_BASE …/m: trước đây /pos/ mở máy bán bằng dữ liệu giả của MSW; nay hiện màn "Cửa hàng chưa nối phần mềm kế toán" (503) như shop chưa nối. Muốn chạy dữ liệu giả trên máy dev: npm run build (bản mock) — vỏ thấy dist/mockServiceWorker.js thì vẫn mở.
+- Gỡ action AJAX tgs_pos_check_payment_status (TGS_POS_Ajax_Order::check_payment_status, nhánh force_commit). Không còn nơi gọi (nơi gọi cuối assets/js/pos-payment.js gỡ ở b1147284). Gọi thẳng action → WordPress trả 400 `0`. Xác nhận QR ở máy bán React: module pos kế toán (POST /pos/orders/:id/qr/confirm) và cổng QR REST của WP (không đổi).
+- Không đổi bảng, tuỳ chọn, REST WP hay hợp đồng OpenAPI (fingerprint không đổi). Rollback: cài lại ZIP bản trước (Test-PosRelease -PreviousArchive đã diễn tập).
