@@ -7,7 +7,7 @@
  *   POS_SECURITY_DISPOSABLE=1 php tests/test-plugin-lifecycle.php compare <tệp.json>    # so với ảnh chụp (sau khi chép bản ZIP mới đè lên)
  *   POS_SECURITY_DISPOSABLE=1 php tests/test-plugin-lifecycle.php cycle                 # tắt toàn mạng → kiểm → bật toàn mạng → kiểm
  *
- * Ảnh chụp: danh sách bảng của POS ở mọi site (tên + số dòng + cột), mọi tuỳ chọn site / mạng có tiền tố tgs_pos / tmd_pos / tgs_shop
+ * Ảnh chụp: mọi bảng không phải lõi WordPress ở mọi site (tên + số dòng + cột), mọi tuỳ chọn site / mạng có tiền tố tgs_pos / tmd_pos / tgs_shop
  * (băm giá trị, bỏ transient), cờ bật toàn mạng. Không in giá trị tuỳ chọn.
  */
 if (PHP_SAPI !== 'cli') exit;
@@ -33,9 +33,11 @@ function pos_state() {
     foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $blog) {
         $prefix = $wpdb->get_blog_prefix($blog);
         foreach ($wpdb->get_col('SHOW TABLES') as $t) {
-            $rest = substr($t, strlen($wpdb->base_prefix));
-            if (strpos($t, $prefix) !== 0 && $blog !== 1) continue;
-            if (!preg_match('/(^|_)(tgs_pos|tmd_pos|pos_)/', $rest)) continue;
+            if (strpos($t, $prefix) !== 0) continue;
+            $rest = substr($t, strlen($prefix));
+            if ($blog === 1 && preg_match('/^\d+_/', $rest)) continue; // bảng của site con nằm trong vòng của site đó
+            // Mọi bảng không phải lõi WordPress (bảng của POS, quản lý shop và plugin cùng mạng): không bảng nào được mất dòng.
+            if (in_array($rest, ['terms', 'termmeta', 'term_taxonomy', 'term_relationships', 'posts', 'postmeta', 'links', 'comments', 'commentmeta', 'users', 'usermeta', 'sitemeta', 'site', 'signups', 'registration_log', 'blogs', 'blogmeta', 'options'], true)) continue;
             $state['tables'][$t] = [
                 'rows' => (int) $wpdb->get_var("SELECT COUNT(*) FROM `{$t}`"),
                 'cols' => md5(implode(',', $wpdb->get_col("SHOW COLUMNS FROM `{$t}`"))),
