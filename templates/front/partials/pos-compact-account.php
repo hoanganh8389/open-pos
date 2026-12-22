@@ -34,7 +34,8 @@ defined('ABSPATH') || exit;
                                     /*
                                      * CHỐT CA CUỐI NGÀY — xuất Excel tồn kho cuối ca (có màu), tên file
                                      * <ngày>_<tháng>_<mã shop>_<tên shop>_Bao_cao_ton_kho.xlsx.
-                                     * Logic: assets/js/pos-shift-close.js (tải tồn MỚI lúc bấm).
+                                     * Tệp JS chốt ca cũ đã gỡ 22/12/2026 (không còn loader từ 8c358923);
+                                     * máy bán React mở màn Chốt ca (route shift). Partial này không còn được nạp.
                                      */
                                     ?>
                                     <button type="button"
