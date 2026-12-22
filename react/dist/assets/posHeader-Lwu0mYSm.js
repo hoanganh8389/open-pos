@@ -1,0 +1,1 @@
+function e(){if(typeof window>`u`)return null;let e=window.__POS_BOOT__?.header;return e&&Array.isArray(e.groups)?e:null}export{e as t};
