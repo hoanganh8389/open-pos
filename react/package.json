@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "lint:all": "eslint .",
     "check": "npm run typecheck && npm run lint && npm run architecture && npm run contract:check && npm run test",
-    "architecture": "node scripts/check-architecture.mjs",
+    "architecture": "node scripts/check-architecture.mjs && node --test scripts/check-architecture.test.mjs",
     "contract:check": "node scripts/check-api-contract.mjs",
     "gen:api": "npx -y -p typescript@5 -p openapi-typescript@7 openapi-typescript openapi/pos.yaml -o src/api/schema.d.ts",
     "e2e": "playwright test",
