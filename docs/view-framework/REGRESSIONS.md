@@ -64,3 +64,7 @@ POS-ROUTE-07 · Báo cáo điều chuyển đọc bộ lọc từ link. khoChuye
 POS-ROUTE-08 · Ba báo cáo đã chuyển sang React giữ route cũ và không enqueue các script cùng CSS đã loại. test-legacy-route-parity.php kiểm tra cả hai hành vi.
 
 POS-ARCH-01 · check-architecture.mjs chặn core phụ thuộc các layer ngoài core qua cả import runtime và type-only. Persistence test bảo vệ schema và dữ liệu hiện có.
+
+POS-CONTRACT-01 · check-wp-rest-contract.mjs phát hiện method/path WordPress trong OpenAPI bị mất khỏi đăng ký PHP, kể cả các biến thể path enum.
+
+POS-CONTRACT-01 · Cổng WordPress kiểm phương thức và đường dẫn OpenAPI với đăng ký PHP, kể cả biến thể path enum.
