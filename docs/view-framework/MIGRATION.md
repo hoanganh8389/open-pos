@@ -23,13 +23,13 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-activity-beacon.js | KEEP | wp_ajax_ | 3 · includes/class-tgs-pos-activity-hook.php:66, includes/class-tgs-pos-activity-logger.php:239, templates/front/partials/pos-layout-common.php:106 |
 | assets/js/pos-auto-reload.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:484, include/class-tmdpos-init.php:486 |
 | assets/js/pos-barcode.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-keyboard.js:195, assets/js/pos-keyboard.js:217, assets/js/pos-mobile-flow.js:416 |
-| assets/js/pos-bctk-reports.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-return-modal.js:101, include/class-tmdpos-init.php:530, react/src/features/khoTonXuat/StockLedgerPage.tsx:21 |
+| assets/js/pos-bctk-reports.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-cart-verify.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-order.js:24, react/packages/pos-core/src/units.legacy.test.ts:7, react/packages/pos-core/src/verify.ts:5 |
 | assets/js/pos-cart.js | MIGRATE | Ứng viên giao diện | 8 · assets/js/pos-mobile-flow.js:13, assets/js/pos-order.js:775, assets/js/pos-tailwind.js:5 |
 | assets/js/pos-category-sales-report.js | REMOVE | React thay thế và route parity đạt | 88026e7025d10073d7774019a3ce40ad0fa0b679 |
 | assets/js/pos-category.js | MIGRATE | Ứng viên giao diện | 2 · assets/js/pos-mobile-flow.js:749, assets/js/pos-tailwind.js:5 |
 | assets/js/pos-column-resizer.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:77 |
-| assets/js/pos-customer-lookup.js | MIGRATE | Ứng viên giao diện | 1 · react/src/features/customers/lookup.ts:4 |
+| assets/js/pos-customer-lookup.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-customer.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-global-customer.js:25, assets/js/pos-global-customer.js:143, assets/js/pos-htsoft-import.js:1413 |
 | assets/js/pos-daily-sales-report.js | REMOVE | React thay thế và route parity đạt | 88026e7025d10073d7774019a3ce40ad0fa0b679 |
 | assets/js/pos-dashboard.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-tailwind.js:8 |
@@ -56,14 +56,14 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-promotion.js | MIGRATE | Ứng viên giao diện | 8 · assets/js/pos-cart.js:969, assets/js/pos-mobile-flow.js:13, assets/js/pos-mobile-flow.js:484 |
 | assets/js/pos-receipt-template.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-order.js:2305, react/src/features/receipt/receipt.ts:7, react/src/features/receipt/printReceipt.ts:8 |
 | assets/js/pos-return-modal.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-bctk-reports.js:293, assets/js/pos-bctk-reports.js:296, assets/js/pos-bctk-reports.js:1119 |
-| assets/js/pos-return-payment-modal.js | MIGRATE | Ứng viên giao diện | 1 · include/class-tmdpos-init.php:529 |
+| assets/js/pos-return-payment-modal.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-return-tax-preview.js | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-einvoice-thao-tac-rest.php:5, templates/front/partials/pos-layout-common.php:107 |
 | assets/js/pos-sales-collection-report.js | REMOVE | React thay thế và route parity đạt | 88026e7025d10073d7774019a3ce40ad0fa0b679 |
-| assets/js/pos-shelf-layout.js | MIGRATE | Ứng viên giao diện | 2 · react/src/features/thietLap/ShelfLayoutPage.tsx:22, react/src/features/thietLap/thietLap.ts:2 |
+| assets/js/pos-shelf-layout.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-shift-close.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-compact-account.php:37 |
 | assets/js/pos-smart-grid.js | MIGRATE | Ứng viên giao diện | 2 · templates/front/partials/pos-layout-common.php:78, templates/front/partials/pos-layout-common.php:84 |
 | assets/js/pos-split-payment.js | MIGRATE | Ứng viên giao diện | 5 · assets/js/pos-tailwind.js:8, react/e2e/split.spec.ts:4, react/packages/pos-core/src/split.test.ts:4 |
-| assets/js/pos-stats-dashboard.js | MIGRATE | Ứng viên giao diện | 1 · react/src/features/overview/overview.ts:6 |
+| assets/js/pos-stats-dashboard.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/pos-stock-max-new.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:509, react/src/features/thietLap/thietLap.ts:2 |
 | assets/js/pos-stock-max.js | MIGRATE | Ứng viên giao diện | 2 · include/class-tmdpos-init.php:497, react/src/features/thietLap/thietLap.ts:2 |
 | assets/js/pos-stock-report.js | MIGRATE | Ứng viên giao diện | 3 · assets/js/pos-mobile-stock-check.js:5, include/class-tmdpos-init.php:519, react/src/features/khoTonXuat/StockReportPage.tsx:25 |
@@ -74,8 +74,8 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-ui-system.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:70 |
 | assets/js/pos-ui.js | MIGRATE | Ứng viên giao diện | 4 · assets/js/pos-mobile-flow.js:1468, assets/js/pos-tailwind.js:6, functions/class-tgs-pos-stock-report-service.php:209 |
 | assets/js/pos-vietinbank-check.js | MIGRATE | Ứng viên giao diện | 1 · assets/js/pos-payment.js:735 |
-| assets/js/pos-vietinbank-transactions.js | MIGRATE | Ứng viên giao diện | 3 · include/class-tmdpos-init.php:549, react/src/features/payments/transactions.test.ts:4, react/src/features/payments/transactions.ts:1 |
-| assets/js/pos-viettel-tax.js | MIGRATE | Ứng viên giao diện | 5 · includes/class-tgs-pos-einvoice-thao-tac-rest.php:5, react/src/features/einvoice/TaxActionDialogs.tsx:16, react/src/features/einvoice/taxStatus.test.ts:5 |
+| assets/js/pos-vietinbank-transactions.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
+| assets/js/pos-viettel-tax.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
 | assets/js/tgs-barcode-scanner.js | UNKNOWN | Chưa xác định | — |
 | assets/js/tgs-pos-lot-handler.js | UNKNOWN | Chưa xác định | — |
 | assets/js/tgs-pos-qr-config.js | KEEP | Đường nạp tĩnh includes/class-tgs-pos-qr-config.php:506 | 2 · includes/class-tgs-pos-qr-config.php:503, includes/class-tgs-pos-qr-config.php:506 |
@@ -451,3 +451,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 The sales collection, category sales, and daily sales PHP templates were removed in 8c358923. At 996e697d the only tracked consumers of their three dedicated JavaScript files and the shared category/daily CSS file were report-specific WordPress enqueue registrations. The retirement removes those four files and the registrations together. Existing WordPress page templates and the React redirect map still resolve old bookmarks, including embedded links and date parameters.
 
 Verification covers PHP route parity and retired asset absence (32 cases), report component and route tests (14 cases), and Playwright (five cases) for date filters, requests, sorting, totals, and Excel output. The four UNKNOWN assets in LEGACY-TRACE.md need separate evidence. Roll back the registrations and files together if release verification finds a consumer.
+
+## Retired backoffice assets
+
+Removed seven scripts and the VietinBank transaction stylesheet after tracing historical PHP loaders. The React ledger, payment and backoffice screens and existing WordPress handlers remain. The loader tests retain coverage for shared resources.
