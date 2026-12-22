@@ -6,10 +6,10 @@
 import fs from 'node:fs'
 import vm from 'node:vm'
 
-const JS = new URL('../../../tgs_pos/assets/js/', import.meta.url)
+import { readLegacyCheckout } from '../read-legacy-checkout.mjs'
 const sandbox = { window: {}, console }
 vm.createContext(sandbox)
-for (const f of ['pos-cart.js', 'pos-cart-verify.js']) vm.runInContext(fs.readFileSync(new URL(f, JS), 'utf8'), sandbox, { filename: f })
+for (const f of ['pos-cart.js', 'pos-cart-verify.js']) vm.runInContext(readLegacyCheckout(f), sandbox, { filename: f })
 const legacy = { ...sandbox.window.posCartMethods, ...sandbox.window.posCartVerifyMethods }
 
 let seed = 7

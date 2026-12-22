@@ -27,7 +27,7 @@ export default function CskhLogPage() {
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
   async function exportExcel() {
-    if (!rows.length) return toast.info('Không có dòng nào để xuất.')
+    if (!rows.length) return void toast.info('Không có dòng nào để xuất.')
     try {
       await downloadXlsx(
         `so-cham-soc-khach-hang-${range.from}-${range.to}-${fileStamp()}.xlsx`,

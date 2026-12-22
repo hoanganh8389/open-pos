@@ -58,3 +58,31 @@ POS-ROUTE-04 · Link sai định dạng bị chặn trước khi hiện form t�
 POS-ROUTE-05 · Link mở trong tab POS giữ kỳ, số điện thoại và SKU theo từng màn. pageTabs.test.ts kiểm tra khoá tab, khoTonXuat.test.tsx kiểm tra dữ liệu của link trong PageTabHost.
 
 POS-ROUTE-06 · Link tab sửa phiếu chuyển tiền giữ mã chứng từ và đóng đúng tab sau khi lưu. MoneyTransferCreatePage.test.tsx bảo vệ luồng UUID và giữ bản nháp ở tab tạo phiếu.
+
+POS-ROUTE-07 · Báo cáo điều chuyển đọc bộ lọc từ link. khoChuyen.test.tsx và report-grid.spec.ts kiểm tra chi nhánh đối ứng, trạng thái và thành tiền trong Excel.
+
+POS-ROUTE-08 · Ba báo cáo đã chuyển sang React giữ route cũ và không enqueue các script cùng CSS đã loại. test-legacy-route-parity.php kiểm tra cả hai hành vi.
+
+POS-ARCH-01 · check-architecture.mjs chặn core phụ thuộc các layer ngoài core qua cả import runtime và type-only. Persistence test bảo vệ schema và dữ liệu hiện có.
+
+POS-CONTRACT-01 · check-wp-rest-contract.mjs phát hiện method/path WordPress trong OpenAPI bị mất khỏi đăng ký PHP, kể cả các biến thể path enum.
+
+POS-CONTRACT-01 · Cổng WordPress kiểm phương thức và đường dẫn OpenAPI với đăng ký PHP, kể cả biến thể path enum.
+
+Bằng chứng 675be927 · Remove 20 PHP templates after the only root caller was removed. Keep mobile settings, theme hooks and the React checkout. PHP route parity passed 35/35 including direct and embedded checkout navigation.
+
+Bằng chứng f6435ee2 · Three TypeScript checks caught 19 diagnostics. Fixes preserve notification and response behavior. Targeted verification covered 245 cases.
+
+Bằng chứng 5102dc99 · Document review, email, issue and retry. The client uses generated types. The registration gate covered 88 documented operations and 92 concrete registrations.
+
+Bằng chứng 10d93e63 · Remove 19 scripts whose only loader was the retired checkout PHP. Preserve shared assets and legacy fixtures. Browser checkout, promotions and after-sale passed 19 cases. The WordPress shell asserts the retired scripts are absent.
+
+Bằng chứng c334a834 · Scope cached results and policy snapshots by site and branch in memory and IndexedDB. Tests cover reload, wrong dates and separate site and branch combinations. Real staging signoff is pending.
+
+Bằng chứng fbf2d0ea · Remove four superseded stock and internal transfer scripts and the Stock Max stylesheet. The React views, REST handlers and shared assets remain. PHP route and multisite loader checks cover the old links and the retired scripts.
+
+Bằng chứng e04497e7 · Remove seven scripts and a payment stylesheet whose historical PHP loaders were retired. React ledger, payment and backoffice routes and WordPress handlers remain. Loader expected shared resources were verified.
+
+Bằng chứng f288c487 · Remove three PHP splash files after confirming checkout used their only runtime loader. Active shop themes remain in place. Seasonal shop theme integration passed 20 cases in WordPress.
+
+Bằng chứng db73068f · Retire eight checkout scripts after tracing remaining consumers. The two fixture generators retain the pinned historical source and regenerate 1,000 cases byte-identically. The fixture and split suites passed 417 tests.

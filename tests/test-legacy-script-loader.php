@@ -24,13 +24,14 @@ function check_loader($label, $positive, $enqueue)
     $scripts = wp_scripts();
     $scripts->all_deps($scripts->queue);
     $unknown = ['ajax.js', 'gift-product-functions.js', 'tgs-barcode-scanner.js', 'tgs-pos-lot-handler.js'];
+    $retired = ['pos-bctk-reports.js', 'pos-return-payment-modal.js', 'pos-vietinbank-transactions.js', 'pos-stock-max.js', 'pos-stock-max-new.js', 'pos-stock-report.js', 'pos-internal-transfers.js'];
     $pluginPath = wp_parse_url(TMDPOS_PLUGIN_URL, PHP_URL_PATH);
     $seenPositive = false;
     foreach (array_unique(array_merge($scripts->queue, $scripts->to_do)) as $handle) {
         $path = wp_parse_url($scripts->registered[$handle]->src ?? '', PHP_URL_PATH);
         if (!is_string($path) || !str_starts_with($path, $pluginPath . 'assets/js/')) continue;
         $file = basename($path);
-        if (in_array($file, $unknown, true)) {
+        if (in_array($file, $unknown, true) || in_array($file, $retired, true)) {
             throw new RuntimeException("$label enqueued $file");
         }
         $seenPositive = $seenPositive || $file === $positive;
@@ -44,8 +45,8 @@ $loader = (new ReflectionClass(Tmdpos_Init::class))->newInstanceWithoutConstruct
 $routes = [
     'pos' => 'pos-font-scale.js',
     'pos-stock-card' => 'pos-auto-reload.js',
-    'pos-stock-max-existing' => 'pos-stock-max.js',
-    'pos-vietinbank-transactions' => 'pos-vietinbank-transactions.js',
+    'pos-stock-max-existing' => 'pos-auto-reload.js',
+    'pos-vietinbank-transactions' => 'pos-auto-reload.js',
 ];
 foreach ($routes as $slug => $positive) {
     $query = new WP_Query();

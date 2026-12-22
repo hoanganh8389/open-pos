@@ -1,7 +1,7 @@
 // [2026-12-14 Võ Hoàng] NGHIEM-THU — NT-BH-113 trên main: logo + website BH17 chỉ in khi đã điền; trống = bill TGS như cũ (đóng góp)
 import { describe, expect, it } from 'vitest'
 import type { Order } from '@/api/types'
-import { buildReceipt, renderReceiptHtml } from '@/core/receipt'
+import { buildReceipt, renderReceiptHtml } from '@/features/receipt/receipt'
 import { receiptStore } from './receiptStore'
 
 const branch = { code: 'CN02', name: 'Chi nhánh 02', taxCode: '', address: '12 Lê Lợi' }

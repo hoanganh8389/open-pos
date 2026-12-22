@@ -128,8 +128,8 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
   }
 
   async function close() {
-    if (counted === undefined) return toast.error('Nhập số tiền mặt đếm được trong két.')
-    if (mustReason && !note.trim()) return toast.error(force ? 'Còn việc dở trong ca: ghi lý do vẫn chốt.' : 'Còn đơn mất mạng chưa gửi: gửi bù trước, hoặc ghi lý do vẫn chốt.')
+    if (counted === undefined) return void toast.error('Nhập số tiền mặt đếm được trong két.')
+    if (mustReason && !note.trim()) return void toast.error(force ? 'Còn việc dở trong ca: ghi lý do vẫn chốt.' : 'Còn đơn mất mạng chưa gửi: gửi bù trước, hoặc ghi lý do vẫn chốt.')
     try {
       const text = pending.count ? fallbackCloseNote(pending, note, formatVnd) : note.trim()
       const body = { shiftId: s.id, countedCash: counted, ...(force ? { force: true } : {}), ...(text ? { note: text } : {}) }
