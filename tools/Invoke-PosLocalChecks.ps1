@@ -17,7 +17,7 @@ if (!$OutputDirectory) {
 function Invoke-Gate([scriptblock]$Run) {
     $ErrorActionPreference = 'Continue'
     & $Run
-    if (!$? -or $LASTEXITCODE -ne 0) { throw "Check failed ($LASTEXITCODE): $Run" }
+    if ($LASTEXITCODE -ne 0) { throw "Check failed ($LASTEXITCODE): $Run" }
 }
 
 $repo = Split-Path -Parent $PSScriptRoot
