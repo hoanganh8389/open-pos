@@ -111,4 +111,6 @@ test('narrow WordPress shell selects a gift without requesting unresolved POS sc
   const report = summarizeLegacyCapture({ log: { entries } }, plugin, ORIGIN)
   expect(report.loadedPluginScripts).toBeGreaterThan(0)
   expect(report.assets.map((asset) => asset.statuses)).toEqual([{}, {}, {}, {}])
+  const retiredCheckoutEntryPoints = new Set(['pos-tailwind.js', 'pos-mobile-flow.js', 'pos-payment.js', 'pos-order.js'])
+  expect(entries.filter(({ request }) => retiredCheckoutEntryPoints.has(new URL(request.url).pathname.split('/').at(-1) ?? ''))).toEqual([])
 })
