@@ -162,14 +162,14 @@ export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined,
     refetchOnReconnect: 'always',
     queryFn: async ({ signal }): Promise<EvaluatedPromo> => {
       const b = body as Record<string, unknown>
-      if (useFallback.getState().active) return (await recallPromo(b)) ?? noPromo()
+      if (useFallback.getState().active) return (await recallPromo(b)) ?? noPromo(b)
       try {
         const data = (await request<CoreEvaluate>('/policies/evaluate', { method: 'POST', body, base: CORE_BASE, signal })).data
         void rememberPromo(b, data)
         return data
       } catch (e) {
         if (!isOfflineError(e) || signal.aborted) throw e
-        return (await recallPromo(b)) ?? noPromo()
+        return (await recallPromo(b)) ?? noPromo(b)
       }
     },
   })

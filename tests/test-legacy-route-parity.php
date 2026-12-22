@@ -31,7 +31,10 @@ if (($argv[1] ?? '') === '--request') {
     exit;
 }
 
+$passes = 0;
 function expect($ok, $label) {
+    global $passes;
+    $passes++;
     if (!$ok) throw new RuntimeException($label);
     echo "PASS $label\n";
 }
@@ -53,6 +56,7 @@ expect(array_diff(array_values($routes), $paths[1]) === [], count($routes) . ' t
 
 $base = 'https://shop.example.test/branch/pos/';
 foreach ([
+    ['pos-internal-transfers.php', 'status=pending', 'internal-transfers'],
     ['pos-stock-card.php', 'sku=100021001&from=2026-11-24&to=2026-11-25', 'stock-card'],
     ['pos-stock-ledger.php', 'from=2026-11-24&to=2026-11-25', 'stock-ledger'],
     ['pos-money-transfer.php', 'edit_ct_id=42', 'money-transfer-create'],
@@ -89,4 +93,4 @@ $embedded = simulate('pos-layout-tailwind.php', '', 'iframe');
 expect(str_starts_with($embedded, "status=410\n") && str_contains($embedded, 'href="' . esc_url($base) . '" target="_top"'),
     'embedded old checkout layout links to the top-level React entry point');
 expect(!is_dir(TMDPOS_PLUGIN_PATH . 'templates/front/partials/mobile-v2'), 'retired checkout templates are absent from release source');
-echo "35 PASS, 0 FAIL\n";
+echo "$passes PASS, 0 FAIL\n";

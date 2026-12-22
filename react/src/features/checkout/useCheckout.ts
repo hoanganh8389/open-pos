@@ -110,22 +110,22 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (isPending() || useCart.getState().tabs.find(current => current.id === tab.id)?.checkoutAttempt) return
     const reason = check(tab, priced)
     const data = queryClient.getQueryData<Bootstrap>(scope) ?? boot.data
-    if (reason || !data?.openShift) return toast.error(reason)
+    if (reason || !data?.openShift) return void toast.error(reason)
     const due = (priced?.totals ?? tabTotals(tab)).total
     const fallback = useFallback.getState().active
-    if (fallback && tab.exchange) return toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán kết nối lại.')
-    if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
+    if (fallback && tab.exchange) return void toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán kết nối lại.')
+    if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return void toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
     // NT-BH-108: mất mạng không ghi nợ (máy chủ phải kiểm công tắc + khách; đơn gửi bù bị từ chối thì hàng đã đưa mà sổ không ghi nợ).
-    if (fallback && (rawPayment.mode === 'cash' || rawPayment.mode === 'split') && (rawPayment.debt ?? 0) > 0) return toast.error('Chế độ dự phòng: không ghi nợ được — khách trả đủ hoặc chờ có mạng.')
+    if (fallback && (rawPayment.mode === 'cash' || rawPayment.mode === 'split') && (rawPayment.debt ?? 0) > 0) return void toast.error('Chế độ dự phòng: không ghi nợ được — khách trả đủ hoặc chờ có mạng.')
     // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: mất mạng không thu ship thu hộ (máy chủ phải kiểm công tắc, tách phiếu thu riêng) (đóng góp)
-    if (fallback && shipCollectAmount(tab, data.features?.shipCollect === true) > 0) return toast.error('Chế độ dự phòng: không thu tiền ship thu hộ được — chọn "Shop trả ship" hoặc chờ có mạng.')
-    if (fallback && vouchers.length) return toast.error('Chế độ dự phòng: không dùng voucher được (máy chủ phải kiểm mã) — bỏ voucher rồi thanh toán.')
+    if (fallback && shipCollectAmount(tab, data.features?.shipCollect === true) > 0) return void toast.error('Chế độ dự phòng: không thu tiền ship thu hộ được — chọn "Shop trả ship" hoặc chờ có mạng.')
+    if (fallback && vouchers.length) return void toast.error('Chế độ dự phòng: không dùng voucher được (máy chủ phải kiểm mã) — bỏ voucher rồi thanh toán.')
     // [2026-12-01 01:35 PM Võ Hoàng] NT-BH-077 (chốt câu 3): lúc mất mạng không đổi điểm / không dùng voucher đổi điểm.
     if (fallback && (tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code)))) {
-      return toast.error('Chế độ dự phòng: không đổi điểm / dùng voucher được (máy chủ phải kiểm) — bỏ ra rồi thanh toán.')
+      return void toast.error('Chế độ dự phòng: không đổi điểm / dùng voucher được (máy chủ phải kiểm) — bỏ ra rồi thanh toán.')
     }
     const payment = tab.exchange ? exchangePayment(tab.exchange.credit, due, rawPayment, exchangeCodes(data)) : rawPayment
-    if (typeof payment === 'string') return toast.error(payment)
+    if (typeof payment === 'string') return void toast.error(payment)
     const key = uuidv7()
     const draft = buildDraft(
       tab,
@@ -183,7 +183,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
     const attempt = tab.checkoutAttempt
     if (!attempt) return
     if (!attempt.draft.branchCode || posBranchScope(attempt.draft.branchCode) !== currentFallbackScope()) {
-      return toast.error('Cần đối soát chi nhánh của đơn đang chờ trước khi chuyển sang bán dự phòng.')
+      return void toast.error('Cần đối soát chi nhánh của đơn đang chờ trước khi chuyển sang bán dự phòng.')
     }
     if (isPending()) return
     useFallback.getState().setActive(true)

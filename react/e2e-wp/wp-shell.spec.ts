@@ -46,17 +46,17 @@ test.beforeAll(async () => {
     const { pathname } = new URL(req.url ?? '/', 'http://x')
     if (pathname === '/pos/mock-sw') {
       res.writeHead(200, { 'Content-Type': 'application/javascript' })
-      return res.end(fs.readFileSync(path.join(DIST, 'mockServiceWorker.js')))
+      return void res.end(fs.readFileSync(path.join(DIST, 'mockServiceWorker.js')))
     }
     if (pathname === '/pos' || pathname.startsWith('/pos/')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
-      return res.end(html)
+      return void res.end(html)
     }
     if (pathname.startsWith(ASSET_BASE)) {
       const file = path.join(DIST, decodeURIComponent(pathname.slice(ASSET_BASE.length)))
       if (file.startsWith(DIST) && fs.existsSync(file)) {
         res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
-        return res.end(fs.readFileSync(file))
+        return void res.end(fs.readFileSync(file))
       }
     }
     res.writeHead(404)

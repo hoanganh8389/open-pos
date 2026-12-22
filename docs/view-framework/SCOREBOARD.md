@@ -1,19 +1,19 @@
 # Scoreboard
-2026-12-22 · Phase 1 · 675be92753a3373deba77fdd1908a5389936b898 · hybrid · kiểm thử cục bộ
+2026-12-22 · Phase 1 · f288c4875bdc3562ad738101dcc7fe6159c82252 · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
-- Kiến trúc · 83.2/100
+- Kiến trúc · 89.4/100
 - Điểm POS · 110/150
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
 - Chặn P0 · 2 · POS-18, POS-30
 - View dùng chung · Chưa đo
 - Bảng báo cáo dùng chung · 100.0% · 5/5
-- Legacy đã bỏ · 22.3% · 23/103
-- Legacy còn lại · 80
+- Legacy đã bỏ · 54.4% · 56/103
+- Legacy còn lại · 47
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1275/1275
+- Vitest · 100.0% · 1276/1276
 - E2E React · 100.0% · 68/68
 - E2E WP giả lập · 100.0% · 2/2
 - REST multisite · 100.0% · 268/268
@@ -32,4 +32,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Xác minh cổng TypeScript chặt hơn trên toàn bộ React.
+Tái tạo 1.000 fixture từ nguồn Git cố định trước khi loại thêm script checkout.

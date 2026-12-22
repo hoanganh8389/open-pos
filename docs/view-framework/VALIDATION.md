@@ -304,3 +304,31 @@ Nguồn c361619029e117878f31825e4324f2f0eb16bedb. Chạy các hàm đăng ký PH
 ## Retire the unreachable PHP touch checkout renderer · 2026-12-22
 
 Nguồn 675be92753a3373deba77fdd1908a5389936b898. Remove 20 PHP templates after the only root caller was removed. Keep mobile settings, theme hooks and the React checkout. PHP route parity passed 35/35 including direct and embedded checkout navigation. Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Enforce stricter checks in the POS TypeScript workspace · 2026-12-22
+
+Nguồn f6435ee2de29cb3030543ca5ed70a82084a87df6. Three TypeScript checks caught 19 diagnostics. Fixes preserve notification and response behavior. Targeted verification covered 245 cases. Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Complete the WordPress invoice API contract · 2026-12-22
+
+Nguồn 5102dc991b6ba6d79469f3d690f84a59adc0e6c6. Document review, email, issue and retry. The client uses generated types. The registration gate covered 88 documented operations and 92 concrete registrations. Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Retire the obsolete PHP checkout scripts · 2026-12-22
+
+Nguồn 10d93e63ff07ed66e7fe1b9deaaf8de77c586204. Remove 19 scripts whose only loader was the retired checkout PHP. Preserve shared assets and legacy fixtures. Browser checkout, promotions and after-sale passed 19 cases. The WordPress shell asserts the retired scripts are absent. Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Isolate offline promotion state by WordPress site and branch · 2026-12-22
+
+Nguồn c334a83484e50e02ea1969271b22b62f283ba6d7. Scope cached results and policy snapshots by site and branch in memory and IndexedDB. Tests cover reload, wrong dates and separate site and branch combinations. Real staging signoff is pending. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Retire assets for migrated warehouse screens · 2026-12-22
+
+Nguồn fbf2d0ea6f6d9270c329142e5442f835e66183a9. Remove four superseded stock and internal transfer scripts and the Stock Max stylesheet. The React views, REST handlers and shared assets remain. PHP route and multisite loader checks cover the old links and the retired scripts. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Retire assets for migrated backoffice screens · 2026-12-22
+
+Nguồn e04497e7aba48cd8239e72f664a1a02abe2f3f79. Remove seven scripts and a payment stylesheet whose historical PHP loaders were retired. React ledger, payment and backoffice routes and WordPress handlers remain. Loader expected shared resources were verified. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Retire the orphaned PHP checkout splash · 2026-12-22
+
+Nguồn f288c4875bdc3562ad738101dcc7fe6159c82252. Remove three PHP splash files after confirming checkout used their only runtime loader. Active shop themes remain in place. Seasonal shop theme integration passed 20 cases in WordPress. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.

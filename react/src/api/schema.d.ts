@@ -2141,6 +2141,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read invoice review items and customer information */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceReview"];
+                    };
+                };
+                default: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send an issued invoice to one email address */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WpEinvoiceEmailInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceEmailResult"];
+                    };
+                };
+                default: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue an invoice and submit it for tax processing */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WpEinvoiceIssueInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceIssueResult"];
+                    };
+                };
+                default: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/einvoice/{saleLedgerId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry an invoice using the previous item exclusions if omitted */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    saleLedgerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WpEinvoiceRetryInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceIssueResult"];
+                    };
+                };
+                default: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tgs-pos/v1/einvoice/{saleLedgerId}/pdf": {
         parameters: {
             query?: never;
@@ -6959,6 +7127,78 @@ export interface components {
             total: number;
             page: number;
             size: number;
+        };
+        WpEinvoiceEmailInput: {
+            /** Format: email */
+            email: string;
+        };
+        WpEinvoiceEmailResult: {
+            message?: string;
+        };
+        WpEinvoiceCustomerOverride: {
+            customer_name?: string;
+            customer_company_name?: string;
+            customer_tax_code?: string;
+            customer_address?: string;
+            customer_phone?: string;
+            customer_email?: string;
+        };
+        WpEinvoiceRetryInput: {
+            customer?: components["schemas"]["WpEinvoiceCustomerOverride"];
+            /** @description An empty array clears exclusions. Omitting this field reuses exclusions from the prior attempt. */
+            excludedItemIds?: number[];
+        };
+        WpEinvoiceIssueInput: {
+            customer?: components["schemas"]["WpEinvoiceCustomerOverride"];
+            excludedItemIds?: number[];
+            forceUnder24?: boolean;
+        };
+        WpEinvoiceIssueResult: {
+            message?: string;
+            invoice_no?: string;
+            transaction_uuid?: string;
+            already_sent?: boolean;
+            nothing_to_send?: boolean;
+        };
+        WpEinvoiceReviewItem: {
+            item_id: number;
+            name: string;
+            sku: string;
+            unit_name: string;
+            quantity: number;
+            price: number;
+            discount_amount: number;
+            tax_percent: number;
+            is_kct: number;
+            tax_amount: number;
+            is_gift: boolean;
+            is_under24_promo_danger: boolean;
+            is_no_tax: boolean;
+            price_after_discount?: number;
+            gift_scope?: string;
+            gift_parent_sku?: string;
+            gift_parent_product_id?: number;
+            gift_parent_resolution?: string;
+        };
+        WpEinvoiceReviewCustomer: {
+            name: string;
+            phone: string;
+            address: string;
+            tax_code: string;
+            company_name: string;
+            email: string;
+        };
+        WpEinvoiceReview: {
+            main_items: components["schemas"]["WpEinvoiceReviewItem"][];
+            gift_items: components["schemas"]["WpEinvoiceReviewItem"][];
+            all_items: components["schemas"]["WpEinvoiceReviewItem"][];
+            has_under24_main: boolean;
+            under24_main_skus: string[];
+            under24_main_product_ids?: number[];
+            nothing_to_send: boolean;
+            sale_code: string;
+            sale_date: string;
+            customer: components["schemas"]["WpEinvoiceReviewCustomer"];
         };
         WpEinvoiceStatusRow: {
             row_key: string;
