@@ -259,54 +259,6 @@
         "finding": "RULE-8-F1",
         "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
       },
-      "legacy-js:assets/js/pos-auto-reload.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-column-resizer.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-font-scale.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-mobile-subpage.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-order-detail-modal.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-pagination.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-return-modal.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-return-tax-preview.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-smart-grid.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-tab-sync.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-table-excel-tools.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
-      "legacy-js:assets/js/pos-ui-system.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
-      },
       "legacy-js:assets/js/tgs-barcode-scanner.js": {
         "finding": "RULE-8-F1",
         "note": "Handwritten legacy JS still shipped (12 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12, after retiring pos-order-recon.js and pos-shift-close.js)."
@@ -782,10 +734,6 @@
         "note": "Legacy AJAX handlers verify nonce + login but no capability/shop permission."
       },
       "ajax-no-capability:tgs_pos_return_payment_save": {
-        "finding": "GATE-4-F2",
-        "note": "Legacy AJAX handlers verify nonce + login but no capability/shop permission."
-      },
-      "ajax-no-capability:tgs_pos_get_expiring_products": {
         "finding": "GATE-4-F2",
         "note": "Legacy AJAX handlers verify nonce + login but no capability/shop permission."
       },

@@ -474,20 +474,9 @@ if (!class_exists('Tmdpos_Init')) {
                     }
                 ');
 
-                // Cỡ chữ & phông chữ theo máy (Thiết lập → Cài đặt). Nạp ở <head> để zoom áp trước khi vẽ.
-                $tfs = TMDPOS_PLUGIN_PATH . 'assets/js/pos-font-scale.js';
-                if (file_exists($tfs)) {
-                    wp_enqueue_script('tmdpos-font-scale', TMDPOS_PLUGIN_URL . 'assets/js/pos-font-scale.js', array(), (string) filemtime($tfs), false);
-                }
-
-                // Tự tải lại trang POS định kỳ (bộ đếm + modal đếm ngược, chỉ hỏi khi đang rảnh).
-                $tar = TMDPOS_PLUGIN_PATH . 'assets/js/pos-auto-reload.js';
-                if (file_exists($tar)) {
-                    wp_enqueue_script('tmdpos-auto-reload', TMDPOS_PLUGIN_URL . 'assets/js/pos-auto-reload.js', array(), (string) filemtime($tar), true);
-                    wp_localize_script('tmdpos-auto-reload', 'TgsPosAutoReload', array(
-                        'minutes' => (float) apply_filters('tgs_pos_auto_reload_minutes', 120),
-                    ));
-                }
+                // [2026-12-22] Bỏ nạp script cỡ chữ + tự tải lại trang: trang PHP cuối cùng gọi wp_head() trên các trang này
+                // (Pos Expiring) đã thay bằng màn React; vỏ React không qua wp_head nên hai script không còn chỗ chạy và đã gỡ
+                // khỏi bản phát hành (docs/view-framework/MIGRATION.md, mục Theo dõi sản phẩm).
 
             }
 
@@ -1184,10 +1173,11 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-layout-tailwind.php';
             }
 
-            // Pos Expiring page (nếu có)
+            // Pos Expiring page (nếu có). [2026-12-22] Trang PHP "Theo dõi sản phẩm" đã thay bằng màn React expiring-products và gỡ
+            // template: chuyển thẳng qua bộ chuyển trang cũ của vỏ React (giữ tham số, trong khung thì báo 410 + link).
             $page = self::tmdpos_find_page('Pos Expiring');
-            if ($page && $page->ID == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php';
+            if ($page && $page->ID == get_the_ID() && class_exists('TGS_POS_React_Shell') && method_exists('TGS_POS_React_Shell', 'redirect_retired')) {
+                TGS_POS_React_Shell::redirect_retired('pos-expiring.php');
             }
 
             // Pos Customers

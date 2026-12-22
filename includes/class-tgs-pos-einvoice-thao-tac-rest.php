@@ -2,7 +2,7 @@
 // [2026-11-25 Võ Hoàng] Màn React "Kiểm tra gửi thuế": đưa nốt các thao tác của trang cũ pos-viettel-tax sang REST (đóng góp)
 /**
  * REST các thao tác của màn "Kiểm tra gửi thuế" (namespace tgs-pos/v1) mà trước đây chỉ làm được ở trang cũ
- * templates/front/pos-viettel-tax.php + assets/js/pos-viettel-tax.js / pos-return-tax-preview.js.
+ * templates/front/pos-viettel-tax.php + assets/js/pos-viettel-tax.js (cùng script xem trước thuế trả hàng cũ, đã gỡ).
  *
  * KHÔNG viết lại luật nào. [2026-11-25] Plugin Viettel bản mới có hàm dịch vụ TGS_Viettel_Invoice_Pos_Service (cùng lõi với handler
  * AJAX) → các endpoint của plugin Viettel gọi THẲNG hàm đó (TGS_POS_Einvoice_Rest::service_ready / call_service). Bản cũ chưa có →

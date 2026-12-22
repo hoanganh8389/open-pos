@@ -284,22 +284,7 @@ ol { padding-left: 20px; line-height: 1.6; }
         // chuyển sang màn React tương ứng (không có thì /pos/); mở trong khung (iframe) thì báo + link mở ở cửa sổ chính (đóng góp)
         if (is_string($template) && $template !== '' && !is_file($template)
             && strpos(wp_normalize_path($template), wp_normalize_path(TMDPOS_PLUGIN_PATH . 'templates/')) === 0) {
-            $route  = self::legacy_route($template);
-            $target = home_url('/pos/' . ($route !== null ? $route . '/' : ''));
-            $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
-            $target .= $query !== '' ? '?' . $query : '';
-            $embedded = isset($_GET['compact_embed']) || (isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'iframe');
-            nocache_headers();
-            if ($embedded) {
-                status_header(410);
-                header('Content-Type: text/html; charset=utf-8');
-                $target = remove_query_arg('compact_embed', $target);
-                echo '<!doctype html><meta charset="utf-8"><p style="font-family:sans-serif;padding:24px">Màn cũ đã bỏ — '
-                    . '<a href="' . esc_url($target) . '" target="_top">mở màn mới</a>.</p>';
-                exit;
-            }
-            wp_safe_redirect($target, 302);
-            exit;
+            self::redirect_retired($template);
         }
         // Trang cũ mở trong tab của máy bán React (khung iframe, ?compact_embed=1 — 16/11/2026, H1): giữ trang cũ, không chuyển
         // sang /pos/<màn> (sẽ thành máy bán lồng trong máy bán). Màn đã có bản React thì máy bán tự mở component, không qua đây.
@@ -318,6 +303,33 @@ ol { padding-left: 20px; line-height: 1.6; }
         // Giữ tham số lọc của trang cũ (?from=…&to=…): màn React đọc được thì dùng, không thì bỏ qua.
         $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
         wp_safe_redirect(home_url('/pos/' . $route . '/') . ($query !== '' ? '?' . $query : ''), 302);
+        exit;
+    }
+
+    /**
+     * Trang POS cũ đã gỡ template → màn React tương ứng (LEGACY_ROUTES; không có thì /pos/), giữ tham số; mở trong khung (iframe)
+     * thì báo 410 + link mở ở cửa sổ chính. Dùng chung cho template_include (tệp template không còn) và cho trang cũ mà
+     * Tmdpos_Init nhận theo tiêu đề nhưng không còn tệp để trả (vd "Pos Expiring", 22/12). Luôn exit.
+     *
+     * @param string $template Đường dẫn hoặc tên tệp template cũ (chỉ lấy basename).
+     */
+    public static function redirect_retired($template)
+    {
+        $route  = self::legacy_route($template);
+        $target = home_url('/pos/' . ($route !== null ? $route . '/' : ''));
+        $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
+        $target .= $query !== '' ? '?' . $query : '';
+        $embedded = isset($_GET['compact_embed']) || (isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'iframe');
+        nocache_headers();
+        if ($embedded) {
+            status_header(410);
+            header('Content-Type: text/html; charset=utf-8');
+            $target = remove_query_arg('compact_embed', $target);
+            echo '<!doctype html><meta charset="utf-8"><p style="font-family:sans-serif;padding:24px">Màn cũ đã bỏ — '
+                . '<a href="' . esc_url($target) . '" target="_top">mở màn mới</a>.</p>';
+            exit;
+        }
+        wp_safe_redirect($target, 302);
         exit;
     }
 

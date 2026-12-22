@@ -53,8 +53,15 @@ try {
     }
     remove_filter('wp_redirect', $rf, 1);
     check('màn bán PHP cũ (slug khác pos) → chuyển về /pos/', is_string($to) && preg_match('#/pos/$#', $to), (string) $to);
-    $tpl = TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php';
-    check('trang phụ chưa có màn React giữ nguyên', TGS_POS_React_Shell::redirect_legacy_page($tpl) === $tpl);
+    // [2026-12-22] Theo dõi sản phẩm sang React: template pos-expiring.php đã gỡ → /pos/expiring-products/
+    $to = null;
+    add_filter('wp_redirect', $rf = function ($loc) use (&$to) { $to = $loc; throw new RuntimeException('redirect'); }, 1);
+    try {
+        TGS_POS_React_Shell::redirect_legacy_page(TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php');
+    } catch (RuntimeException $e) {
+    }
+    remove_filter('wp_redirect', $rf, 1);
+    check('Theo dõi sản phẩm (pos-expiring.php) → /pos/expiring-products/', !is_file(TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php') && is_string($to) && preg_match('#/pos/expiring-products/$#', $to), (string) $to);
     // [2026-12-04 Võ Hoàng] Gỡ mã POS PHP cũ: template đã xoá → màn React tương ứng, không nạp tệp mất
     $to = null;
     add_filter('wp_redirect', $rf = function ($loc) use (&$to) { $to = $loc; throw new RuntimeException('redirect'); }, 1);

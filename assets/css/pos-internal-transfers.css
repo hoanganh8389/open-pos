@@ -5,7 +5,7 @@
  *   - Nút   -> .pos-btn / .pos-btn-primary / .pos-btn-secondary
  *   - Ô nhập -> .pos-control
  *   - Thẻ   -> .pos-page-card
- *   - Màu   -> biến --pos-ui-* trong pos-ui-system.css
+ *   - Màu   -> biến --pos-ui-* (bộ CSS hệ thống cũ đã gỡ; giá trị dự phòng khai tại chỗ)
  * File này chỉ khai những thứ hệ thống chưa có: thẻ phiếu, nhãn trạng thái,
  * hộp thoại.
  *
@@ -15,9 +15,8 @@
  */
 
 /* ---------- Đầu trang ----------
-   pos-ui-system.js gắn thêm .pos-standard-topbar cho .pit-head và bộ CSS hệ
-   thống lo phần khung. Khai lại ở đây để trang vẫn tử tế nếu script đó không
-   chạy — độ đặc hiệu thấp hơn nên không tranh chấp. */
+   Khung đầu trang khai ngay tại đây để trang tự đứng được, không dựa vào
+   script / CSS hệ thống cũ (đã gỡ) — độ đặc hiệu thấp nên không tranh chấp. */
 
 .pit-head {
   display: flex;
