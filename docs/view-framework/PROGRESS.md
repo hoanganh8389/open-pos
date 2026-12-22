@@ -1,19 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-22
-- Mốc: b830d719ca642efd8d7a09334b0c8d2a7941291b
+- Mốc: 9a3d56895199fbe4698af1b9c73d94485685e888
 - Pha: 9
-- Bản kiểm tra: hybrid · tích hợp đợt 1 (feat/pos-tich-hop-framework-dot1) · kiểm thử cục bộ
-- View dùng chung: 34/36
+- Bản kiểm tra: hybrid · tích hợp đợt 2 (feat/pos-tich-hop-framework-dot2) · kiểm thử cục bộ
+- View dùng chung: 36/36
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: 82/91
 - API đã xác minh: ?
-- Vitest: 1513/1513
+- Vitest: 1523/1523
 - REST multisite: 268/268
-- E2E React: 189/189
+- E2E React: 767/768
 - E2E WP giả lập: 3/3
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot1 rồi PR vào dev; PR đường bán sửa SEC-01/02/03/07; màn React Theo dõi sản phẩm; sửa trang phân quyền mạng; dọn ZIP phát hành; đóng SEC-04/05.
+- Tiếp theo: Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot2 (đã dựng vào thư mục tgs_pos của site local), rồi PR vào dev theo thứ tự: sửa nhỏ đợt 2, Theo dõi sản phẩm, PR đường bán vá quyền (riêng, I-0); bắt trace POS-TEST-05; test BRANCH_CHANGED (GATE-1).
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
@@ -66,9 +66,29 @@ Nhóm B · được phép còn BLOCKED vì lý do bên ngoài, vì main hiện t
 - PH-8 / POS-27 trace qua open-ketoan-bridge: cần cài bridge vào staging; main cũng chưa kiểm.
 - SEC-08 (bán chéo chi nhánh ở module pos của kế toán): lỗi phía open-ketoan, có trên main, theo dõi ở repo kế toán.
 
-Nhóm C · được phép còn IN_PROGRESS (không chặn gộp, đã có cổng chặn tăng thêm): RULE-1/2/4 phần đường bán (I-0), RULE-10 (5 điểm ghi chưa có test tham chiếu), GATE-2 (9 POST màn sau bán chưa có Idempotency-Key), 12 JS + cụm Pos Expiring (sau màn React Theo dõi sản phẩm), MaxRequestScreen (2/35 route).
+Nhóm C · được phép còn IN_PROGRESS (không chặn gộp, đã có cổng chặn tăng thêm): RULE-1/2/4 phần đường bán (I-0), RULE-10 (5 điểm ghi chưa có test tham chiếu), GATE-2 (9 POST màn sau bán chưa có Idempotency-Key), (12 JS + cụm Pos Expiring và MaxRequestScreen đã xong ở tích hợp đợt 2.)
 
 Hiện tại (b830d719): nhóm A còn thiếu mục 1 (độ ổn định Playwright), 3, 4, 5, 6, 7. Chưa đủ điều kiện lên main.
+
+Hiện tại (tích hợp đợt 2, mã 9a3d5689, đo 22/12) — từng mục nhóm A:
+
+1. CHƯA ĐẠT (chỉ còn độ ổn định Playwright và số lượt check): npm run check 2/2 lượt xanh (1523/1523, không timeout; tiêu chí cần 3); gates 18/18, gates:test 25/25; check-wp-rest-contract 89 khớp 93; php -l 190/190; e2e:wp 3/3; build:hybrid hai lần trùng byte; Test-PosRelease 7/7 + rollback 556 tệp đạt. Playwright 4 lượt đầy đủ 192, 191, 192, 192 = 767/768: POS-TEST-05 gặp lại 1 lần (trang trắng, excel-export stock-ledger), nên chưa có 3 lượt liền sạch.
+2. ĐẠT trên ZIP tích hợp: 9 bộ REST 268/268; ma trận bảo mật 2602/0; vòng đời 7/7 (cài đè ZIP 52973b95) + 17/17 (tắt / bật toàn mạng).
+3. GẦN ĐẠT: KNOWN SEC-01/02/03 = 0; SEC-07 (vé, /pos/) đóng; hook log và nopriv log đăng xuất (SEC-04/05 gốc) đã gỡ. Ma trận vẫn in KNOWN SEC-04 1 và SEC-05 2 cho các action mở có chủ đích không ghi dữ liệu (check_session không nonce; nopriv check_session → 401, vtb_list_transactions → 403). GATE-4 đạt, baseline còn 2 mục ajax-no-capability (check_session, log_logout_reason). Còn: PR đường bán chưa gộp vào dev; chủ duyệt bằng văn bản 2 action mở.
+4. ĐẠT: ZIP 487 mục, 0 docs/, GATE-5 --zip PASS (454 mục quét).
+5. ĐẠT (trong tiến trình): trang mạng "POS Site Permissions" 200 cho quản trị mạng, 403 cho quản trị site 3; chưa mở qua HTTP vì WP tạm thiếu wp-admin/network. Chủ xem lại trên site local.
+6. CHƯA ĐẠT: GATE-1 xanh nhờ baseline; BRANCH_CHANGED vẫn chưa có test tái hiện; POS-SEC-08 là ngoại lệ chủ đã duyệt (test ở open-ketoan).
+7. CHƯA LÀM: chủ chưa thử local. Bản tích hợp đợt 2 đã dựng vào thư mục tgs_pos của site local.
+
+Kết luận: chưa đủ điều kiện lên main. Còn mục 1 (Playwright 3 lượt liền sạch, check 3 lượt), 3 (gộp PR đường bán + chủ duyệt 2 action mở), 6 (test BRANCH_CHANGED), 7 (chủ thử local).
+
+## Tích hợp đợt 2 · 22/12 · feat/pos-tich-hop-framework-dot2
+
+Nhánh = feat/pos-tich-hop-framework-dot1 (52973b95) + 3 nhánh gộp --no-ff theo thứ tự: feat/pos-sua-nho-dot2, feat/pos-react-theo-doi-san-pham, feat/pos-va-quyen-ban-hang (đường bán, giữ riêng một commit gộp để PR riêng theo I-0). origin/main 46412c83 và origin/dev e3e28c51 không đổi. Chi tiết lệnh, số đếm, xung đột ở VALIDATION.md mục "Tích hợp đợt 2".
+
+- Pos Expiring: dùng cách chuyển của nhánh Theo dõi sản phẩm (302 /pos/expiring-products/, 410 trong khung), đi chung bảng tmdpos_legacy_pages() của nhánh sửa nhỏ, không còn trang cũ nào có template thật.
+- Quyền: REST và AJAX Theo dõi sản phẩm hỏi luật quyền chung (TGS_POS_Permission::site_access_error) một lần ở mỗi lớp; cổng trung tâm REST + AJAX chặn trước handler.
+- baseline.json: chỉ gỡ mục đã hết thật (GATE-4 −119, RULE-7 −21, RULE-8 −12, GATE-5 −1); chỉ thêm POS-SEC-08 đã duyệt.
 
 ## Theo dõi sản phẩm · 22/12 · feat/pos-react-theo-doi-san-pham
 
