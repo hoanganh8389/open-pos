@@ -1,8 +1,8 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-22
-- Mốc: 35385e7098decccfc85802c89f7988875800359b
-- Pha: 8
+- Mốc: 7cd30476d268cee996058eb32cc060a5b28cd2cf
+- Pha: 9
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
@@ -13,7 +13,7 @@
 - E2E React: 68/68
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chạy cổng local từ bản Git sạch và xác minh liên kết trace xuyên bridge với Accounting Core trên môi trường được phép.
+- Tiếp theo: Đối chiếu staging Accounting và chạy lại GitHub Actions sau khi runner được mở.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

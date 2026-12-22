@@ -90,3 +90,5 @@ Bằng chứng db73068f · Retire eight checkout scripts after tracing remaining
 POS-CRUD-01 · CollectOrderDebtDialog.test.tsx bảo vệ chặn ghi lặp, chặn đóng khi đang ghi và giữ collectionId khi thử lại.
 
 POS-TRACE-01 · wpRest.test.ts bảo vệ mã truy vết khi lỗi transport, header thiếu hoặc sai và khi huỷ yêu cầu.
+
+POS-CI-01 · Cổng phát hành local dùng Git archive, npm ci và kiểm rollback để bảo vệ khả năng lặp lại từ một commit.

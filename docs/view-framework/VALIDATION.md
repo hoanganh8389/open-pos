@@ -344,3 +344,7 @@ Nguồn a8be5ac8a1a62570f0ae4ed9f81ca805a870d9b0. Khoá đồng bộ ngăn hai l
 ## Mã truy vết WordPress REST · 2026-12-22
 
 Nguồn 35385e7098decccfc85802c89f7988875800359b. Các yêu cầu cùng origin mang mã riêng khi trình duyệt hỗ trợ UUID. Client giữ mã đã gửi khi mất phản hồi hoặc header sai và ưu tiên mã hợp lệ từ server. Abort giữ nguyên. Targeted Vitest 13/13, trace PHP 8/8, full Vitest 1281/1281, React E2E 68/68, WordPress E2E 2/2, multisite REST 268/268, ZIP và rollback đạt. Cần trace xuyên bridge và Accounting Core để đóng POS-27.
+
+## Kiểm tra release từ Git archive · 2026-12-22
+
+Nguồn 7cd30476d268cee996058eb32cc060a5b28cd2cf. Runner giải nén commit ra thư mục riêng, cài dependency sạch, chạy 1281 Vitest, 68 React E2E, 2 WordPress E2E, cổng hợp đồng 88 thao tác, kiểm release và rollback với ZIP trước. Bản ZIP từ runner đạt 268 REST multisite và 8 trace WordPress. GitHub Actions tiếp tục chặn do billing.
