@@ -19,7 +19,15 @@ export function phpScan(ctx) {
   try {
     const list = join(dir, 'files.txt')
     writeFileSync(list, files.join('\n'))
-    const out = execFileSync(ctx.php, ['-n', SCANNER, ctx.root, '@' + list], { encoding: 'utf8', maxBuffer: 256 << 20 })
+    const run = flags => execFileSync(ctx.php, [...flags, SCANNER, ctx.root, '@' + list], { encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'pipe'] })
+    let out
+    try {
+      out = run(['-n'])
+    } catch (e) {
+      // Distributions that build tokenizer as a shared extension need their php.ini (no -n).
+      if (e.status !== 3) throw e
+      out = run([])
+    }
     ctx._phpScan = JSON.parse(out)
   } finally {
     rmSync(dir, { recursive: true, force: true })

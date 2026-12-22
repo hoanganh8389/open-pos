@@ -19,6 +19,10 @@ if ($root === '' || !$files) {
     fwrite(STDERR, "Usage: php tests/wp-surface-scan.php <plugin-root> <file>...\n");
     exit(2);
 }
+if (!function_exists('token_get_all')) {
+    fwrite(STDERR, "tokenizer extension missing\n");
+    exit(3);
+}
 if (count($files) === 1 && $files[0][0] === '@') {
     $files = array_values(array_filter(array_map('trim', file(substr($files[0], 1)))));
 }
