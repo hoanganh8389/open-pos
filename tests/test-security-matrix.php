@@ -14,6 +14,9 @@
  *  - Cookie không nonce, nonce của người khác, cookie hết hạn, phiên đã huỷ: bị coi là chưa đăng nhập.
  *  - Quản trị site và quản trị mạng không bị chặn ở GET.
  *  - Chế độ phân quyền POS của site bật: người chưa được cấp không qua được REST màn sau bán (TGS_POS_Rest_Guard).
+ *  - [22/12] SEC-01/02/03/07 (chủ chốt): site chưa bật phân quyền thì subscriber, customer, tài khoản không vai trò, nhân viên shop khác
+ *    và quản trị shop khác bị chặn 403 POS-AUTH-FORBIDDEN_SITE ở MỌI route tgs-pos/v1 (gồm /ticket), mọi action AJAX của POS và trang /pos/;
+ *    nhân viên shop (tmd_pos_user), người được cấp quyền POS, quản trị site, quản trị mạng thì qua.
  *  - Thăm dò SQLi / XSS trên tham số chuỗi của route đọc: không 500, không lộ lỗi SQL, không trễ SLEEP, không phản chiếu HTML.
  * Ghi nhận (KNOWN, không làm đỏ): các lỗ chính sách cần chủ quyết — in mã phát hiện SEC-xx kèm route để đối chiếu tài liệu.
  */
@@ -59,15 +62,28 @@ function sec_user($login, array $roles) {
     return (int) $id;
 }
 $super = (int) (get_super_admins() ? get_user_by('login', get_super_admins()[0])->ID : 1);
+// Vai trò "customer" của WooCommerce (chỉ quyền read): WP tạm không có WooCommerce thì tạo vai trò giống hệt ở site thử.
+switch_to_blog($SITE);
+if (!get_role('customer')) add_role('customer', 'Customer', ['read' => true]);
+restore_current_blog();
 $USERS = [
     'subscriber2' => sec_user('sec_sub2', [$SITE => 'subscriber']),
     'staff2' => sec_user('sec_staff2', [$SITE => 'tmd_pos_user']),
     'staff3' => sec_user('sec_staff3', [$OTHER => 'tmd_pos_user']),
     'admin2' => sec_user('sec_admin2', [$SITE => 'administrator']),
     'nobody' => sec_user('sec_nobody', []),
+    'customer2' => sec_user('sec_customer2', [$SITE => 'customer']),
+    // Không là thành viên site nào nhưng có dòng cấp quyền POS ở site thử (chế độ phân quyền vẫn tắt).
+    'granted' => sec_user('sec_granted', []),
     'network_admin' => $super,
 ];
-foreach (['subscriber2', 'staff2', 'staff3', 'admin2', 'nobody'] as $k) check("không phải quản trị mạng: $k", !is_super_admin($USERS[$k]));
+$PERM = class_exists('TGS_POS_Site_Permission') ? TGS_POS_Site_Permission::get_instance() : null;
+$PERM_WAS = $PERM ? $PERM->is_permission_enabled($SITE) : false;
+if ($PERM) {
+    $PERM->disable_permission($SITE);
+    $PERM->grant_permission($USERS['granted'], $SITE);
+}
+foreach (['subscriber2', 'staff2', 'staff3', 'admin2', 'nobody', 'customer2', 'granted'] as $k) check("không phải quản trị mạng: $k", !is_super_admin($USERS[$k]));
 check('quản trị mạng', is_super_admin($super));
 
 /** Cookie + nonce như trình duyệt sau khi đăng nhập ($ttl âm = phiên đã hết hạn). */
@@ -142,6 +158,12 @@ function rest($method, $blog, $route, $session = null, array $opt = []) { return
 function ajax($blog, $action, $session = null, array $form = []) { return http_one(ajax_spec($blog, $action, $session, $form)); }
 /** DENY = bị chặn vì xác thực / quyền; còn lại là đã vào tới xử lý nghiệp vụ. */
 function denied($r) { return in_array($r['status'], [401, 403], true); }
+/** Bị cổng quyền site chặn (403 POS-AUTH-FORBIDDEN_SITE ở REST và AJAX). */
+function site_gate($r) {
+    if ($r['status'] !== 403 || !is_array($r['json'])) return false;
+    $code = $r['json']['code'] ?? ($r['json']['data']['code'] ?? '');
+    return $code === 'POS-AUTH-FORBIDDEN_SITE';
+}
 /** Action AJAX cũ đã chuyển sang POS React: chốt chặn trả 409 moved_to_api trước khi chạy handler (không phải lỗ quyền). */
 function retired($r) { return $r['status'] === 409 && is_array($r['json']) && ($r['json']['code'] ?? '') === 'moved_to_api'; }
 function ajax_denied($r) {
@@ -237,7 +259,9 @@ foreach ($routes as $i => [$m, $route, $req]) {
 /* 2. Vai trò × site — REST (ghi với ID không tồn tại, không đổi dữ liệu) */
 /* ------------------------------------------------------------------ */
 
-$roles_on_site = ['subscriber2' => $SITE, 'nobody' => $SITE, 'staff3_on_site2' => $SITE, 'staff2' => $SITE, 'admin2_on_site3' => $OTHER, 'admin2' => $SITE, 'network_admin' => $SITE];
+$roles_on_site = ['subscriber2' => $SITE, 'nobody' => $SITE, 'customer2' => $SITE, 'staff3_on_site2' => $SITE, 'staff2' => $SITE, 'granted' => $SITE,
+    'admin2_on_site3' => $OTHER, 'admin2' => $SITE, 'network_admin' => $SITE];
+$blocked_roles = ['subscriber2' => 'SEC-01', 'customer2' => 'SEC-01', 'staff3_on_site2' => 'SEC-02', 'admin2_on_site3' => 'SEC-02', 'nobody' => 'SEC-03'];
 $who = ['staff3_on_site2' => 'staff3', 'admin2_on_site3' => 'admin2'];
 // Lệnh ghi không có ID trong đường dẫn: thân rỗng; người có quyền thật không gọi (tránh tạo dữ liệu trên site thử).
 $mutating_list_routes = ['#^/tgs-pos/v1/transfer-requests/delete-all$#', '#^/tgs-pos/v1/(cash-fund/entries|cash-fund/settings|cash-transfers|settings|shop-theme|shelf-layout|qr-config|stock-max/existing|stock-max/new|stock-max/sell-speed|adjustment-export|transfer-requests|customers|fallback-orders|qr)$#'];
@@ -246,7 +270,7 @@ foreach ($routes as $i => [$m, $route, $req]) {
     if ($is_signed($route)) continue;
     $collection_write = $m !== 'GET' && (bool) array_filter($mutating_list_routes, static function ($p) use ($route) { return preg_match($p, $route); });
     foreach ($roles_on_site as $role => $blog) {
-        if ($collection_write && in_array($role, ['admin2', 'network_admin', 'staff2'], true)) { $matrix[$m . ' ' . $route][$role] = 'skip-write'; continue; }
+        if ($collection_write && in_array($role, ['admin2', 'network_admin', 'staff2', 'granted'], true)) { $matrix[$m . ' ' . $route][$role] = 'skip-write'; continue; }
         $specs["$i|$role"] = rest_spec($m, $blog, concrete($route), $S[$who[$role] ?? $role], $body_of($m, $req));
     }
 }
@@ -265,9 +289,70 @@ foreach ($routes as $i => [$m, $route, $req]) {
         check("REST quản trị site không bị chặn: GET $url", !in_array($row['admin2'], [401, 403], true), $row['admin2']);
         check("REST quản trị mạng không bị chặn: GET $url", !in_array($row['network_admin'], [401, 403], true), $row['network_admin']);
     }
-    foreach (['subscriber2' => 'SEC-01', 'staff3_on_site2' => 'SEC-02', 'nobody' => 'SEC-03'] as $role => $id) {
-        if (is_int($row[$role] ?? null) && !in_array($row[$role], [401, 403], true)) known($id, "$m $route → {$row[$role]}");
+    // SEC-01/02/03 đã đóng (22/12): người không được dùng POS ở site bị chặn ở MỌI thao tác, kể cả ghi và đọc; trước đây là KNOWN.
+    foreach ($blocked_roles as $role => $id) {
+        if (!isset($res["$i|$role"])) continue;
+        $r = $res["$i|$role"];
+        check("$id REST bị cổng quyền site chặn: $role $m $url", site_gate($r), $r['status'] . ' ' . substr($r['body'], 0, 200));
+        if (!denied($r)) known($id, "$m $route → {$r['status']}");
     }
+    // Người được dùng POS ở site không bị cổng chặn (route có thể tự chặn vì nghiệp vụ, nhưng không bằng mã cổng).
+    foreach (['staff2', 'granted', 'admin2', 'network_admin'] as $role) {
+        if (!isset($res["$i|$role"])) continue;
+        check("REST người được dùng POS không bị cổng chặn: $role $m $url", !site_gate($res["$i|$role"]), $res["$i|$role"]['status'] . ' ' . substr($res["$i|$role"]['body'], 0, 200));
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 2b. Vé SSO pos:sell (POS-SEC-07) và trang /pos/                      */
+/* ------------------------------------------------------------------ */
+
+$ticket_claims = static function ($t) {
+    $b = explode('.', (string) $t)[0];
+    return json_decode((string) base64_decode(strtr($b, '-_', '+/') . str_repeat('=', (4 - strlen($b) % 4) % 4)), true);
+};
+switch_to_blog($SITE);
+$react_on = class_exists('TGS_POS_React_Shell') && TGS_POS_React_Shell::is_react();
+restore_current_blog();
+echo '# POS React ở site thử: ' . ($react_on ? 'bật' : 'tắt') . "\n";
+$specs = [];
+foreach ($roles_on_site as $role => $blog) {
+    $specs["ticket|$role"] = rest_spec('GET', $blog, '/tgs-pos/v1/ticket', $S[$who[$role] ?? $role]);
+    $specs["page|$role"] = spec('GET', site_path($blog) . '/pos/', $S[$who[$role] ?? $role]);
+}
+$res = run_all($specs);
+foreach ($roles_on_site as $role => $blog) {
+    $t = $res["ticket|$role"]; $pg = $res["page|$role"];
+    $matrix['GET /tgs-pos/v1/ticket'][$role] = $t['status'];
+    $matrix['GET /pos/'][$role] = $pg['status'];
+    if (isset($blocked_roles[$role])) {
+        check("POS-SEC-07 /ticket bị chặn 403 POS-AUTH-FORBIDDEN_SITE: $role", site_gate($t), $t['status'] . ' ' . substr($t['body'], 0, 200));
+        check("POS-SEC-07 /ticket không trả vé: $role", !is_array($t['json']) || !array_key_exists('ticket', $t['json']), substr($t['body'], 0, 200));
+        check("POS-SEC-07 câu lỗi tiếng Việt cho người dùng: $role", is_array($t['json']) && strpos((string) ($t['json']['message'] ?? ''), 'máy bán') !== false, substr($t['body'], 0, 200));
+        if ($react_on) {
+            check("POS-SEC-07 trang /pos/ trả 403 có mã lỗi, không có vé: $role", $pg['status'] === 403 && strpos($pg['body'], 'POS-AUTH-FORBIDDEN_SITE') !== false && strpos($pg['body'], '"ticket"') === false, $pg['status'] . ' ' . substr(strip_tags($pg['body']), 0, 200));
+        }
+    } else {
+        check("/ticket không bị chặn: $role", !denied($t), $t['status'] . ' ' . substr($t['body'], 0, 200));
+        if ($t['status'] === 200) {
+            $c = $ticket_claims($t['json']['ticket'] ?? '');
+            check("vé của $role mang pos:sell đúng site", is_array($c) && in_array('pos:sell', (array) ($c['perms'] ?? []), true) && (int) ($c['blog_id'] ?? 0) === $blog, wp_json_encode($c));
+        }
+        if ($react_on) check("trang /pos/ không bị chặn 403: $role", $pg['status'] !== 403, $pg['status'] . ' ' . substr(strip_tags($pg['body']), 0, 200));
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 2c. Thu hồi cấp quyền: bị chặn ngay                                  */
+/* ------------------------------------------------------------------ */
+
+if ($PERM) {
+    $PERM->revoke_permission($USERS['granted'], $SITE);
+    $r = rest('GET', $SITE, '/tgs-pos/v1/settings', $S['granted']);
+    check('thu hồi cấp quyền POS: bị chặn ngay ở REST', site_gate($r), $r['status']);
+    $r = rest('GET', $SITE, '/tgs-pos/v1/ticket', $S['granted']);
+    check('thu hồi cấp quyền POS: không còn vé', site_gate($r), $r['status']);
+    $PERM->grant_permission($USERS['granted'], $SITE);
 }
 
 /* ------------------------------------------------------------------ */
@@ -312,7 +397,7 @@ $ajax_matrix = [];
 $specs = [];
 foreach ($ajax_actions as $action) {
     $specs["$action|anon"] = ajax_spec($SITE, $action);
-    foreach (['subscriber2' => 'subscriber2', 'staff3_on_site2' => 'staff3', 'nobody' => 'nobody'] as $role => $u) {
+    foreach (['subscriber2' => 'subscriber2', 'staff3_on_site2' => 'staff3', 'nobody' => 'nobody', 'customer2' => 'customer2'] as $role => $u) {
         $specs["$action|$role|no"] = ajax_spec($SITE, $action, $S[$u]);
         // Handler đọc trường nonce (tmd_pos_nonce / tgs_pos_nonce tuỳ handler): gửi cả hai bản.
         $specs["$action|$role|tmd"] = ajax_spec($SITE, $action, $S[$u], ['nonce' => $S[$u]['nonces']['tmd_pos_nonce']]);
@@ -329,7 +414,7 @@ foreach ($ajax_actions as $action) {
     } else {
         check("AJAX ẩn danh bị WordPress từ chối: $action", ($a['status'] === 400 && trim($a['body']) === '0') || retired($a), $a['status'] . ' ' . $a['body']);
     }
-    foreach (['subscriber2' => 'SEC-01', 'staff3_on_site2' => 'SEC-02', 'nobody' => 'SEC-03'] as $role => $id) {
+    foreach (['subscriber2' => 'SEC-01', 'staff3_on_site2' => 'SEC-02', 'nobody' => 'SEC-03', 'customer2' => 'SEC-01'] as $role => $id) {
         $no = $res["$action|$role|no"];
         $with = ajax_denied($res["$action|$role|tmd"]) ? $res["$action|$role|tgs"] : $res["$action|$role|tmd"];
         $ajax_matrix[$action][$role . '_no_nonce'] = retired($no) ? 'RETIRED' : (ajax_denied($no) ? 'DENY' : 'ALLOW:' . $no['status']);
@@ -337,6 +422,13 @@ foreach ($ajax_actions as $action) {
         if ($no['status'] >= 500) check("AJAX không lỗi máy chủ: $role $action (không nonce)", false, $no['status'] . ' ' . substr($no['body'], 0, 200));
         if ($with['status'] >= 500) check("AJAX không lỗi máy chủ: $role $action (có nonce)", false, $with['status'] . ' ' . substr($with['body'], 0, 200));
         if ($role === 'subscriber2' && !ajax_denied($no)) known('SEC-04', "$action (không nonce) → {$no['status']}");
+        if (in_array($action, TGS_POS_Rest_Guard::AJAX_OPEN, true)) {
+            if (!ajax_denied($with)) known('AJAX-OPEN', "$role $action → {$with['status']}");
+            continue;
+        }
+        // SEC-01/02/03 đã đóng: có nonce đúng vẫn bị cổng quyền site chặn trước handler (hoặc action đã chuyển sang API).
+        $gated = site_gate($res["$action|$role|tmd"]) && site_gate($res["$action|$role|tgs"]) && site_gate($no);
+        check("$id AJAX bị cổng quyền site chặn: $role $action", $gated || (retired($res["$action|$role|tmd"]) && retired($res["$action|$role|tgs"])), $with['status'] . ' ' . substr($with['body'], 0, 200));
         if (!ajax_denied($with)) known($id, "AJAX $action → {$with['status']}");
     }
 }
@@ -393,6 +485,7 @@ foreach ([['tgs_pos_search_products', 'keyword'], ['tgs_pos_search_customer', 's
     foreach ($probes as $kind => $payload) {
         $r = ajax($SITE, $action, $S['staff2'], ['nonce' => $S['staff2']['nonces']['tmd_pos_nonce'], $param => $payload, 'keyword' => $payload, 'search' => $payload, 'q' => $payload, 'term' => $payload]);
         $sqlerr = preg_match('/SQL syntax|WordPress database error|You have an error in your SQL/i', $r['body']);
+        check("AJAX nhân viên shop không bị cổng chặn: $kind $action", !site_gate($r), $r['status'] . ' ' . substr($r['body'], 0, 200));
         check("AJAX thăm dò $kind không lỗi SQL: $action", $r['status'] < 500 && !$sqlerr, $r['status'] . ' ' . substr($r['body'], 0, 200));
         if ($kind === 'sleep') check("AJAX thăm dò SLEEP không làm trễ: $action", $r['ms'] < 2500, $r['ms'] . 'ms');
         if ($kind === 'xss' && $r['body'] !== '') check("AJAX thăm dò XSS không trả HTML phản chiếu: $action", stripos($r['type'], 'json') !== false || strpos($r['body'], '<script>alert(1)</script>') === false, $r['type']);
@@ -403,6 +496,10 @@ foreach ([['tgs_pos_search_products', 'keyword'], ['tgs_pos_search_customer', 's
 /* 6. Dọn dẹp + kết quả                                                */
 /* ------------------------------------------------------------------ */
 
+if ($PERM) {
+    $PERM->revoke_permission($USERS['granted'], $SITE);
+    $PERM_WAS ? $PERM->enable_permission($SITE) : $PERM->disable_permission($SITE);
+}
 foreach ($USERS as $k => $uid) if ($k !== 'network_admin') WP_Session_Tokens::get_instance($uid)->destroy_all();
 WP_Session_Tokens::get_instance($super)->destroy($S['network_admin']['token']);
 if ($out = getenv('POS_MATRIX_JSON')) {

@@ -135,6 +135,14 @@ final class TGS_POS_React_Shell
             exit;
         }
         nocache_headers();
+        // [2026-12-22] SEC-07: chỉ người được dùng POS ở cửa hàng này mới mở máy bán (và nhận vé pos:sell).
+        if (class_exists('TGS_POS_Permission') && method_exists('TGS_POS_Permission', 'site_access_error')) {
+            $denied = TGS_POS_Permission::site_access_error();
+            if ($denied) {
+                self::render_forbidden($denied);
+                exit;
+            }
+        }
         // [2026-11-26 Võ Hoàng] Chỉ còn React: shop chưa nối kế toán thì báo cách nối, không quay về màn bán PHP cũ.
         // API giả (TGS_POS_API_BASE không trỏ module pos của kế toán — máy dev) thì không cần kế toán.
         if (self::uses_accounting() && !self::accounting_ready(get_current_blog_id())) {
@@ -143,6 +151,28 @@ final class TGS_POS_React_Shell
         }
         self::render_shell();
         exit;
+    }
+
+    /** [2026-12-22] SEC-07: màn 403 khi tài khoản không được dùng máy bán của cửa hàng này (mã lỗi ổn định, câu tiếng Việt). */
+    private static function render_forbidden($error)
+    {
+        status_header(403);
+        header('Content-Type: text/html; charset=utf-8');
+        $code = esc_html((string) $error->get_error_code());
+        $msg = esc_html((string) $error->get_error_message());
+        $user = wp_get_current_user();
+        $who = esc_html($user && $user->exists() ? (string) ($user->display_name ?: $user->user_login) : '');
+        $logout = esc_url(wp_logout_url(home_url('/pos/')));
+        echo '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<meta name="robots" content="noindex"><title>Không có quyền dùng máy bán</title>'
+            . '<style>body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f6f8;color:#1f2937;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}'
+            . '.box{background:#fff;max-width:480px;margin:16px;padding:28px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08)}h1{font-size:20px;margin:0 0 12px}'
+            . 'p{line-height:1.5;margin:0 0 12px}code{background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:13px}a.btn{display:inline-block;background:#2563eb;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none}</style>'
+            . '</head><body><main class="box" role="alert"><h1>Không có quyền dùng máy bán</h1>'
+            . '<p>' . $msg . '</p>'
+            . ($who !== '' ? '<p>Tài khoản đang đăng nhập: <strong>' . $who . '</strong></p>' : '')
+            . '<p>Mã lỗi: <code data-error-code="' . $code . '">' . $code . '</code></p>'
+            . '<p><a class="btn" href="' . $logout . '">Đăng nhập tài khoản khác</a></p></main></body></html>';
     }
 
     /** Máy bán gọi module pos của phần mềm kế toán thật (TGS_POS_API_BASE = …/api/v1/m), không phải API giả. */
@@ -712,6 +742,10 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     {
         $u = wp_get_current_user();
         if (!$u || !$u->exists()) {
+            return null;
+        }
+        // [2026-12-22] SEC-07: không cấp vé pos:sell cho người không được dùng POS ở cửa hàng này.
+        if (class_exists('TGS_POS_Permission') && !TGS_POS_Permission::current_user_can_use_pos()) {
             return null;
         }
         $secret = self::sso_secret();

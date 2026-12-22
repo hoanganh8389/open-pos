@@ -11,6 +11,12 @@ describe('messageFor', () => {
     expect(messageFor('FORBIDDEN')).toBe('Bạn không có quyền thực hiện thao tác này.')
     expect(messageFor('FORBIDDEN', 'Forbidden')).toBe('Bạn không có quyền thực hiện thao tác này.')
   })
+  it('POS-AUTH-FORBIDDEN_SITE: câu máy chủ khi có, không có thì câu tiếng Việt cố định (SEC-07)', () => {
+    const s = 'Tài khoản này không được dùng máy bán của cửa hàng này. Hãy nhờ quản trị thêm bạn vào cửa hàng.'
+    expect(messageFor('POS-AUTH-FORBIDDEN_SITE', s)).toBe(s)
+    expect(messageFor('POS-AUTH-FORBIDDEN_SITE')).toMatch(/không được dùng máy bán/)
+    expect(messageFor('POS-AUTH-FORBIDDEN_SITE', 'Forbidden')).toMatch(/không được dùng máy bán/)
+  })
   it('mã khác giữ câu cố định của máy bán', () => {
     expect(messageFor('OUT_OF_STOCK', 'x')).toBe('Không đủ tồn cho một số mặt hàng.')
     expect(messageFor('LA_LUNG', 'Câu máy chủ')).toBe('Câu máy chủ')

@@ -142,8 +142,10 @@ final class TGS_POS_Kho_Ton_Xuat_Rest
         if (!is_user_logged_in()) {
             return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
         }
-        if (class_exists('TGS_POS_Rest_Guard') && ($denied = TGS_POS_Rest_Guard::site_denied())) {
-            return $denied;
+        // Tích hợp đợt 2: luật quyền chung chỉ hỏi một lần (site_denied = TGS_POS_Permission::site_access_error).
+        if (class_exists('TGS_POS_Rest_Guard')) {
+            $denied = TGS_POS_Rest_Guard::site_denied();
+            return $denied ? $denied : true;
         }
         if (class_exists('TGS_POS_Permission') && !TGS_POS_Permission::current_user_can_use_pos()) {
             return new WP_Error('rest_forbidden', 'Tài khoản không được dùng máy bán ở cửa hàng này.', ['status' => 403]);

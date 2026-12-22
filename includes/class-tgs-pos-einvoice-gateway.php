@@ -35,17 +35,21 @@ final class TGS_POS_Einvoice_Gateway
         register_rest_route(self::NS, '/einvoice/sale/(?P<orderId>[A-Za-z0-9-]{8,64})', [
             'methods' => 'GET',
             'callback' => [__CLASS__, 'resolve'],
-            'permission_callback' => static function () {
-                return is_user_logged_in() ? true : new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
-            },
+            'permission_callback' => [__CLASS__, 'can_use'],
         ]);
         register_rest_route(self::NS, '/einvoice/return-status/(?P<returnId>[A-Za-z0-9-]{8,64})', [
             'methods' => 'GET',
             'callback' => [__CLASS__, 'resolve_return'],
-            'permission_callback' => static function () {
-                return is_user_logged_in() ? true : new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
-            },
+            'permission_callback' => [__CLASS__, 'can_use'],
         ]);
+    }
+
+    /** Đăng nhập + được dùng POS ở cửa hàng này (luật chung TGS_POS_Permission, SEC-01/02/03). */
+    public static function can_use()
+    {
+        if (!is_user_logged_in()) return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
+        if (class_exists('TGS_POS_Rest_Guard') && ($denied = TGS_POS_Rest_Guard::site_denied())) return $denied; // [2026-12-22] SEC-01/02/03/07
+        return true;
     }
 
     /** @param WP_REST_Request $r */

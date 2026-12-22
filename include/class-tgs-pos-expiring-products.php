@@ -71,8 +71,10 @@ class TGS_POS_Expiring_Products
         if (!is_user_logged_in()) {
             return false;
         }
-        if (class_exists('TGS_POS_Rest_Guard') && TGS_POS_Rest_Guard::site_denied()) {
-            return false;
+        // Tích hợp đợt 2: một lần luật quyền chung (TGS_POS_Permission::site_access_error qua site_denied); cổng AJAX trung tâm
+        // (TGS_POS_Rest_Guard::ajax_gate) đã chặn trước handler, đây chỉ là lớp thứ hai khi thiếu cổng.
+        if (class_exists('TGS_POS_Rest_Guard')) {
+            return TGS_POS_Rest_Guard::site_denied() === null;
         }
         return !class_exists('TGS_POS_Permission') || TGS_POS_Permission::current_user_can_use_pos();
     }

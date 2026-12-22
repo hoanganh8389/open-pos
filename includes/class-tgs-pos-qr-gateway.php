@@ -48,9 +48,7 @@ final class TGS_POS_Qr_Gateway
         $perm = [__CLASS__, 'can_use'];
         $id = '(?P<orderId>[A-Za-z0-9-]{8,64})';
         // [2026-11-25 Võ Hoàng] máy bán hỏi trước khi tạo đơn chờ chuyển khoản: shop chưa khai tài khoản QR thì không tạo đơn treo (đóng góp)
-        register_rest_route(self::NS, '/qr/ready', ['methods' => 'GET', 'callback' => [__CLASS__, 'ready'], 'permission_callback' => static function () {
-            return is_user_logged_in() ? true : new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
-        }]);
+        register_rest_route(self::NS, '/qr/ready', ['methods' => 'GET', 'callback' => [__CLASS__, 'ready'], 'permission_callback' => [__CLASS__, 'can_read']]);
         register_rest_route(self::NS, '/qr', ['methods' => 'POST', 'callback' => [__CLASS__, 'open'], 'permission_callback' => $perm]);
         register_rest_route(self::NS, '/qr/' . $id, [
             ['methods' => 'GET', 'callback' => [__CLASS__, 'status'], 'permission_callback' => $perm],
@@ -60,9 +58,18 @@ final class TGS_POS_Qr_Gateway
         register_rest_route(self::NS, '/qr/' . $id . '/regenerate', ['methods' => 'POST', 'callback' => [__CLASS__, 'regenerate'], 'permission_callback' => $perm]);
     }
 
+    /** GET /qr/ready: đăng nhập + được dùng POS ở cửa hàng này (không cần plugin TTCK — trả ready=false khi thiếu). */
+    public static function can_read()
+    {
+        if (!is_user_logged_in()) return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
+        if (class_exists('TGS_POS_Rest_Guard') && ($denied = TGS_POS_Rest_Guard::site_denied())) return $denied; // [2026-12-22] SEC-01/02/03/07
+        return true;
+    }
+
     public static function can_use()
     {
         if (!is_user_logged_in()) return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
+        if (class_exists('TGS_POS_Rest_Guard') && ($denied = TGS_POS_Rest_Guard::site_denied())) return $denied; // [2026-12-22] SEC-01/02/03/07
         if (!class_exists('TTCK_API')) return new WP_Error('ttck_missing', 'Plugin thanh toán QR chưa bật.', ['status' => 503]);
         return true;
     }

@@ -29,13 +29,7 @@ final class TGS_POS_Fallback
 
     public static function routes()
     {
-        $perm = static function () {
-            if (!is_user_logged_in()) return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
-            if (!class_exists('TGS_POS_React_Shell') || !TGS_POS_React_Shell::is_react()) {
-                return new WP_Error('not_react', 'Shop chưa bật POS React.', ['status' => 409]);
-            }
-            return true;
-        };
+        $perm = [__CLASS__, 'can_use'];
         register_rest_route(self::NS, '/fallback-orders', [
             ['methods' => 'POST', 'callback' => [__CLASS__, 'receive'], 'permission_callback' => $perm],
             ['methods' => 'GET', 'callback' => [__CLASS__, 'pending'], 'permission_callback' => $perm],
@@ -44,6 +38,17 @@ final class TGS_POS_Fallback
         register_rest_route(self::NS, '/ticket', [
             ['methods' => 'GET', 'callback' => [__CLASS__, 'ticket'], 'permission_callback' => $perm],
         ]);
+    }
+
+    /** Đăng nhập + được dùng POS ở cửa hàng này (luật chung TGS_POS_Permission, SEC-07) + shop đã bật POS React. */
+    public static function can_use()
+    {
+        if (!is_user_logged_in()) return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
+        if (class_exists('TGS_POS_Rest_Guard') && ($denied = TGS_POS_Rest_Guard::site_denied())) return $denied; // [2026-12-22] SEC-01/02/03/07
+        if (!class_exists('TGS_POS_React_Shell') || !TGS_POS_React_Shell::is_react()) {
+            return new WP_Error('not_react', 'Shop chưa bật POS React.', ['status' => 409]);
+        }
+        return true;
     }
 
     /** @param WP_REST_Request $r */
