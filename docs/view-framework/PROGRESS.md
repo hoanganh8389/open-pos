@@ -1,19 +1,19 @@
 # Theo dõi POS
 
 - Ngày: 2026-12-22
-- Mốc: a8be5ac8a1a62570f0ae4ed9f81ca805a870d9b0
-- Pha: 5
+- Mốc: 35385e7098decccfc85802c89f7988875800359b
+- Pha: 8
 - Bản kiểm tra: hybrid · kiểm thử cục bộ
 - View dùng chung: ?
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: 64/103
 - API đã xác minh: ?
-- Vitest: 1278/1278
+- Vitest: 1281/1281
 - REST multisite: 268/268
 - E2E React: 68/68
 - E2E WP giả lập: 2/2
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Kiểm tra cách giữ mã truy vết khi WordPress REST mất phản hồi và bổ sung bằng chứng xuyên từng dịch vụ.
+- Tiếp theo: Chạy cổng local từ bản Git sạch và xác minh liên kết trace xuyên bridge với Accounting Core trên môi trường được phép.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 

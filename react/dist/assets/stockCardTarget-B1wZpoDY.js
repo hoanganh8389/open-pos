@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-QTnfLwEv.js";import{F as t}from"./client-Bm-BicMc.js";var n=e(t(),1),r=null,i=new Set,a={get:()=>r,set(e,t){r={sku:e,seq:(r?.seq??0)+1,range:t};for(let e of i)e()},subscribe(e){return i.add(e),()=>i.delete(e)},reset:()=>{r=null}};function o(){return(0,n.useSyncExternalStore)(a.subscribe,a.get,a.get)}export{o as n,a as t};

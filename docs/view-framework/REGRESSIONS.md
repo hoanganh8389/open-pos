@@ -88,3 +88,5 @@ Bằng chứng f288c487 · Remove three PHP splash files after confirming checko
 Bằng chứng db73068f · Retire eight checkout scripts after tracing remaining consumers. The two fixture generators retain the pinned historical source and regenerate 1,000 cases byte-identically. The fixture and split suites passed 417 tests.
 
 POS-CRUD-01 · CollectOrderDebtDialog.test.tsx bảo vệ chặn ghi lặp, chặn đóng khi đang ghi và giữ collectionId khi thử lại.
+
+POS-TRACE-01 · wpRest.test.ts bảo vệ mã truy vết khi lỗi transport, header thiếu hoặc sai và khi huỷ yêu cầu.

@@ -340,3 +340,7 @@ Nguồn db73068f4c9161a3c42a969988322541beeb9045. Retire eight checkout scripts 
 ## Vòng đời thu nợ từng đơn · 2026-12-22
 
 Nguồn a8be5ac8a1a62570f0ae4ed9f81ca805a870d9b0. Khoá đồng bộ ngăn hai lần submit cùng lượt render. Trong khi ghi, hộp không đóng được qua Escape hoặc Huỷ và khoá trường nhập. Sau lỗi, thử lại dùng cùng collectionId. Ca kiểm thử xác nhận gửi đúng đơn, chi nhánh và số tiền. Vitest 1278/1278, React E2E 68/68, WordPress E2E 2/2, REST 268/268, hybrid ZIP và rollback đạt. POS-24 tăng từ 3 lên 4.
+
+## Mã truy vết WordPress REST · 2026-12-22
+
+Nguồn 35385e7098decccfc85802c89f7988875800359b. Các yêu cầu cùng origin mang mã riêng khi trình duyệt hỗ trợ UUID. Client giữ mã đã gửi khi mất phản hồi hoặc header sai và ưu tiên mã hợp lệ từ server. Abort giữ nguyên. Targeted Vitest 13/13, trace PHP 8/8, full Vitest 1281/1281, React E2E 68/68, WordPress E2E 2/2, multisite REST 268/268, ZIP và rollback đạt. Cần trace xuyên bridge và Accounting Core để đóng POS-27.
