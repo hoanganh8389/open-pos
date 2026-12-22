@@ -475,20 +475,9 @@ if (!class_exists('Tmdpos_Init')) {
                     }
                 ');
 
-                // Cỡ chữ & phông chữ theo máy (Thiết lập → Cài đặt). Nạp ở <head> để zoom áp trước khi vẽ.
-                $tfs = TMDPOS_PLUGIN_PATH . 'assets/js/pos-font-scale.js';
-                if (file_exists($tfs)) {
-                    wp_enqueue_script('tmdpos-font-scale', TMDPOS_PLUGIN_URL . 'assets/js/pos-font-scale.js', array(), (string) filemtime($tfs), false);
-                }
-
-                // Tự tải lại trang POS định kỳ (bộ đếm + modal đếm ngược, chỉ hỏi khi đang rảnh).
-                $tar = TMDPOS_PLUGIN_PATH . 'assets/js/pos-auto-reload.js';
-                if (file_exists($tar)) {
-                    wp_enqueue_script('tmdpos-auto-reload', TMDPOS_PLUGIN_URL . 'assets/js/pos-auto-reload.js', array(), (string) filemtime($tar), true);
-                    wp_localize_script('tmdpos-auto-reload', 'TgsPosAutoReload', array(
-                        'minutes' => (float) apply_filters('tgs_pos_auto_reload_minutes', 120),
-                    ));
-                }
+                // [2026-12-22] Bỏ nạp script cỡ chữ + tự tải lại trang: trang PHP cuối cùng gọi wp_head() trên các trang này
+                // (Pos Expiring) đã thay bằng màn React; vỏ React không qua wp_head nên hai script không còn chỗ chạy và đã gỡ
+                // khỏi bản phát hành (docs/view-framework/MIGRATION.md, mục Theo dõi sản phẩm).
 
             }
 
@@ -1225,7 +1214,7 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
             // [2026-12-22] RULE-7-F3: 34 template PHP của màn cũ đã xoá (8c358923, 675be927). Không trả đường dẫn tệp không còn
             // cho WordPress nữa: trang cũ chỉ được đánh dấu theo tên template cũ, vỏ React (template_include:99) chuyển sang màn
             // React tương ứng (TGS_POS_React_Shell::LEGACY_ROUTES) như trước. Cách tìm trang giữ nguyên: [slug ưu tiên, tiêu đề],
-            // slug rỗng = chỉ tìm theo tiêu đề; trang khớp sau thắng (như chuỗi if cũ). Chỉ "Pos Expiring" còn template thật.
+            // slug rỗng = chỉ tìm theo tiêu đề; trang khớp sau thắng (như chuỗi if cũ). Không còn trang nào có template thật (22/12: "Pos Expiring" đã sang React).
             $matched = null;
             foreach (self::tmdpos_legacy_pages() as $legacy) {
                 list($slug, $title, $file) = $legacy;
@@ -1237,10 +1226,9 @@ $page = self::tmdpos_find_page('Pos Internal Transfers');
                     $matched = $file;
                 }
             }
-            if ($matched === 'pos-expiring.php') {
-                // Pos Expiring (Hàng sắp hết hạn) chưa có màn React: vẫn là trang PHP.
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php';
-            } elseif ($matched !== null && class_exists('TGS_POS_React_Shell')) {
+            if ($matched !== null && class_exists('TGS_POS_React_Shell')) {
+                // [2026-12-22] Tích hợp đợt 2: "Pos Expiring" (Theo dõi sản phẩm) cũng đã gỡ template, sang màn React
+                // expiring-products — đi cùng đường với mọi trang cũ khác (redirect_legacy_page → redirect_retired).
                 TGS_POS_React_Shell::mark_retired_page($matched);
             }
             return $page_template;

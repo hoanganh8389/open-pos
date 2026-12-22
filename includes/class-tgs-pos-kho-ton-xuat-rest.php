@@ -10,6 +10,8 @@
  *   GET  /stock-ledger?from=&to=&search=       TGS_POS_BCTK_Sales_Service::ledger            (AJAX tgs_pos_stock_ledger_report)
  *   GET  /stock-card?sku=&from=&to=            TGS_POS_BCTK_Sales_Service::stock_card        (AJAX tgs_pos_stock_card_report)
  *   GET  /stock-card/doc/{ledgerId}            TGS_POS_BCTK_Sales_Service::doc_detail        (AJAX tgs_pos_stock_card_doc)
+ *   GET  /expiring-products?hsd_filter=        TGS_POS_Expiring_Products::payload            (AJAX tgs_pos_get_expiring_products,
+ *        trang "Theo dõi sản phẩm" pos-expiring.php — đã thay bằng màn React expiring-products 22/12)
  *
  * Qua cầu AJAX (TGS_POS_Ajax_Bridge — chạy CHÍNH handler AJAX cũ trong cùng yêu cầu, giữ mọi kiểm tra của handler):
  *   GET  /stock-card/search?query=             ← tgs_pos_stock_card_search                (tìm mã cho thẻ kho)
@@ -120,6 +122,13 @@ final class TGS_POS_Kho_Ton_Xuat_Rest
                 ],
             ],
         ]);
+        // [2026-12-22] Theo dõi sản phẩm theo hạn dùng (thay trang pos-expiring.php + AJAX tgs_pos_get_expiring_products).
+        register_rest_route(self::NS, '/expiring-products', [
+            'methods' => 'GET',
+            'callback' => [__CLASS__, 'expiring_products'],
+            'permission_callback' => $perm,
+            'args' => ['hsd_filter' => ['type' => 'string', 'default' => 'all', 'enum' => ['all', 'has_hsd']]],
+        ]);
         register_rest_route(self::NS, '/adjustment-export/(?P<poId>\d{1,12})', [
             'methods' => 'GET',
             'callback' => [__CLASS__, 'adj_detail'],
@@ -166,6 +175,29 @@ final class TGS_POS_Kho_Ton_Xuat_Rest
         return class_exists('TGS_POS_BCTK_Sales_Service')
             ? null
             : self::err(503, 'not_ready', 'Chưa nạp dịch vụ sổ kho của POS.');
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Theo dõi sản phẩm theo hạn dùng                                     */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Cùng dữ liệu trang cũ nhận qua AJAX (TGS_POS_Expiring_Products::build_date_monitor_payload, days = 0): sản phẩm cha có tồn,
+     * từng lô / HSD, số ngày còn lại theo múi giờ cửa hàng, nhóm hàng chiến lược, tồn max. Thiếu lớp hoặc nguồn global → 503.
+     *
+     * @param WP_REST_Request $r
+     */
+    public static function expiring_products($r)
+    {
+        if (!class_exists('TGS_POS_Expiring_Products') || !method_exists('TGS_POS_Expiring_Products', 'payload')) {
+            return self::err(503, 'not_ready', 'Chưa nạp chức năng theo dõi hạn dùng của POS.');
+        }
+        nocache_headers();
+        $payload = TGS_POS_Expiring_Products::payload((string) $r->get_param('hsd_filter'));
+        if (is_wp_error($payload)) {
+            return self::err(503, 'not_ready', $payload->get_error_message());
+        }
+        return rest_ensure_response($payload);
     }
 
     /* ------------------------------------------------------------------ */

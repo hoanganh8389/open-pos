@@ -91,8 +91,8 @@ test('mở đường cũ /pos/sale trong vỏ WP: chuyển về màn bán /pos, 
 })
 
 test('shift close and orders open as React routes without loading legacy batch scripts', async ({ page }) => {
-  // Legacy batch 22/12: pos-shift-close.js and pos-order-recon.js are retired; the other twelve still serve only the
-  // PHP Pos Expiring page. None of the fourteen may be requested by the React shell.
+  // Legacy batch 22/12: all fourteen are retired (the last twelve went with the PHP Pos Expiring page, now the React
+  // route expiring-products). None of them may be requested by the React shell.
   const batch = ['pos-auto-reload', 'pos-column-resizer', 'pos-font-scale', 'pos-mobile-subpage', 'pos-order-detail-modal',
     'pos-order-recon', 'pos-pagination', 'pos-return-modal', 'pos-return-tax-preview', 'pos-shift-close', 'pos-smart-grid',
     'pos-tab-sync', 'pos-table-excel-tools', 'pos-ui-system'].map((name) => name + '.js')
@@ -107,6 +107,9 @@ test('shift close and orders open as React routes without loading legacy batch s
 
   await page.goto(ORIGIN + '/pos/orders')
   await expect(page.getByLabel('Lọc mã đơn')).toBeVisible({ timeout: 30_000 })
+
+  await page.goto(ORIGIN + '/pos/expiring-products')
+  await expect(page.getByLabel('Bộ lọc HSD')).toBeVisible({ timeout: 30_000 })
 
   expect(requested.filter((file) => batch.includes(file))).toEqual([])
   expect(errors).toEqual([])

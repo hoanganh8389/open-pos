@@ -12,9 +12,11 @@ Một route **Đạt** khi đủ cả năm điều, mỗi điều có test:
 4. Hộp form: Esc / X / Huỷ đi qua useDirtyGuard khi có nháp; focus trả về nút mở (restoreFocus); trang form có cảnh báo rời trang khi còn thay đổi.
 5. Xuất Excel qua ExcelExportButton; ba khổ màn 390×844, 768×1024, 1366×768 qua e2e/responsive.spec.ts.
 
-Mức dùng chung = route Đạt / route áp dụng. Route áp dụng là 35 route ngoài luồng bán. Không tính /, sale, dev/api, *.
+Mức dùng chung = route Đạt / route áp dụng. Route áp dụng là 36 route ngoài luồng bán (thêm expiring-products ngày 22/12). Không tính /, sale, dev/api, *.
 
-**Kết quả: 35 / 35 = 100 %.** Đo lại 22/12/2026 trên nhánh feat/pos-sua-nho-dot2 sau khi sửa MaxRequestScreen (stock-max-existing, stock-max-new): bản đang soạn giữ khi chuyển tab, hỏi trước khi bỏ nháp, cảnh báo rời trang; tab Phiếu cũ xuất Excel qua ExcelExportButton.
+**Kết quả: 36 / 36 = 100 %** (tích hợp đợt 2, feat/pos-tich-hop-framework-dot2: MaxRequestScreen đã đạt ở nhánh sửa nhỏ + route mới expiring-products đạt ở nhánh Theo dõi sản phẩm; trước 33 / 35).
+
+Nhánh sửa nhỏ (35 / 35, trước khi có expiring-products): Đo lại 22/12/2026 trên nhánh feat/pos-sua-nho-dot2 sau khi sửa MaxRequestScreen (stock-max-existing, stock-max-new): bản đang soạn giữ khi chuyển tab, hỏi trước khi bỏ nháp, cảnh báo rời trang; tab Phiếu cũ xuất Excel qua ExcelExportButton.
 
 | Route | Màn | Tệp (react/src) | Thành phần dùng chung đã đọc mã | Bằng chứng | Kết quả |
 |---|---|---|---|---|---|
@@ -50,6 +52,7 @@ Mức dùng chung = route Đạt / route áp dụng. Route áp dụng là 35 rou
 | stock-report | StockReportPage | features/khoTonXuat/StockReportPage.tsx | PageShell, DataTable, GridSortHeader, EmptyRow, PageState, ExcelExportButton ("Xuất đầy đủ") | Ma trận + rỗng, ba khổ màn | Đạt |
 | stock-ledger | StockLedgerPage | features/khoTonXuat/StockLedgerPage.tsx | PageShell, DataTable, GridSortHeader, EmptyRow, PageState, ExcelExportButton | Ma trận + rỗng, ba khổ màn | Đạt |
 | stock-card | StockCardPage | features/khoTonXuat/StockCardPage.tsx | PageShell, DataTable, EmptyRow, PageState, LoadingState, ErrorState, ExcelExportButton, Dialog restoreFocus | Ma trận (?sku), ba khổ màn | Đạt |
+| expiring-products | ExpiringProductsPage | features/khoTonXuat/ExpiringProductsPage.tsx | PageShell (thanh lọc FilterBar qua filters), ReportSplitLayout + GroupSidebar, DataTable, GridSortHeader, ColumnFilterInput, PageState, ExcelExportButton (useSubmitGuard bên trong), RefreshButton, Dialog restoreFocus | Ma trận (rỗng, 500, 403, dữ liệu cũ), so khớp bản chạy thật trang PHP cũ (expiringProducts.test.tsx 18 test), e2e expiring-products 6 test (bàn phím, Excel thật, has_hsd + nhóm + xoá lọc, hộp chi tiết 3 khổ), ba khổ màn responsive | Đạt (22/12, thay trang PHP Pos Expiring) |
 | adjustment-export | AdjustmentExportPage | features/khoTonXuat/AdjustmentExportPage.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton, useSubmitGuard, useDirtyGuard | Ma trận, 2 test vòng đời, bàn phím Playwright, ba khổ màn | Đạt (sửa: Esc ở ô tìm đóng cả hộp, mất phiếu) |
 | stock-max-existing | StockMaxExistingPage | features/thietLap/MaxRequestScreen.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton, useSubmitGuard, ConfirmDialog | Ma trận, ba khổ màn, maxRequest.test.tsx (vòng đời phiếu đang soạn 7 ca), e2e/stock-max-lifecycle.spec.ts | Đạt: trình soạn luôn gắn (ẩn khi khác tab) nên chuyển tab không mất nháp; Đóng / mở phiếu khác hỏi qua useDirtyGuard (beforeUnload); tab Phiếu cũ dùng ExcelExportButton |
 | stock-max-new | StockMaxNewPage | features/thietLap/MaxRequestScreen.tsx | Như stock-max-existing | Ma trận, ba khổ màn, maxRequest.test.tsx, e2e/stock-max-lifecycle.spec.ts | Đạt: như trên |

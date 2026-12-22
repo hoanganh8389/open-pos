@@ -1040,3 +1040,24 @@ Phát hiện, chưa sửa (cần chủ quyết):
 - Nhật ký jsonl dựa vào .htaccess + index.html; nginx không đọc .htaccess. Dữ liệu ghi đã bỏ PII ngoài user id.
 - POS-TEST-05: không tái hiện được, chưa có nguyên nhân (xem REGRESSIONS.md).
 
+## Theo dõi sản phẩm sang React và gỡ cụm Pos Expiring · 22/12/2026 · feat/pos-react-theo-doi-san-pham
+
+Nhánh từ feat/pos-tich-hop-framework-dot1 @52973b95, worktree riêng. Không đụng tệp đường bán, logic bán hay sổ (I-0); không gọi tsm; REST mới dùng permission_callback can_use (TGS_POS_Rest_Guard + TGS_POS_Permission).
+
+Đặc tả trước khi chuyển: chạy thật trang PHP cũ (render PHP CLI + Edge với JS cũ, AJAX trả tệp mẫu) → docs/view-framework/evidence/pos-expiring/legacy-capture.json, dùng làm chuẩn so cho Vitest. Bảng đối chiếu và khác có chủ đích ở MIGRATION.md (mục "Theo dõi sản phẩm sang React và gỡ cụm Pos Expiring").
+
+| Kiểm | Kết quả |
+|---|---|
+| php -l mọi tệp PHP theo dõi bởi Git | 187 tệp, 0 lỗi |
+| tests/test-legacy-route-parity.php (PHP CLI) | 71/71: pos-expiring.php 302 về /pos/expiring-products/?hsd_filter=has_hsd, iframe và compact_embed trả 410 kèm link _top; 19 tệp đã gỡ không còn tệp và không còn tên trong nguồn phát hành; init gọi redirect_retired, không còn chuỗi template; loader front không còn nạp font-scale / auto-reload; giữ pos-theme-accent, pos-sidebar; 4 UNKNOWN còn nguyên |
+| npm run check | đạt: tsc, eslint, architecture, contract:check ("OpenAPI fingerprint matches and 43 direct POS call sites are documented"), Vitest 166 tệp / 1513 test |
+| expiringProducts.test.tsx | 18/18 (so trang cũ: thứ tự + chữ từng ô, màu, chip, lọc cột, nhóm, chi tiết, sắp xếp, Excel; màn: tải, lọc + nhóm + xoá, sắp xếp 3 trạng thái, has_hsd gọi lại máy chủ, hộp chi tiết Esc + trả focus, Excel khoá bấm đôi, rỗng, 503, 403) |
+| stateMatrix | thêm expiring-products (đang tải, 500, 403, dữ liệu cũ, rỗng) |
+| check-wp-rest-contract.mjs với PHP 8.2 | "89 documented WordPress operations match 93 concrete registrations" |
+| npm run gates | 17/18; FAIL duy nhất GATE-1 p0-without-test:POS-SEC-08 có sẵn trên 52973b95 (chạy cổng trên worktree tạm của 52973b95 cho cùng kết quả 17/18), không do lượt này |
+| npm run gates:test | 23/24; ca hỏng là "all static gates pass against baseline.json" vì cùng GATE-1 POS-SEC-08 có sẵn |
+| Playwright React (E2E_PORT=5283) | 189/189 với 4 worker (thêm 6 test expiring-products + 3 khổ màn). Lượt đầu với số worker mặc định 183/189: 6 test hết giờ (excel-export stock ledger, keyboard điều chỉnh xuất, 2 legacy-report-period, 2 legacy-transfer-links); chạy lại riêng 4 tệp đó 16/16 đạt |
+| Baseline cổng | gỡ 13 mục đã hết thật: 12 legacy-js của lô JS + ajax-no-capability:tgs_pos_get_expiring_products |
+
+Chưa chạy ở lượt này (cần WP, để chạy lúc tích hợp): tests/test-mac-dinh-react.php (đã đổi kỳ vọng: pos-expiring.php → /pos/expiring-products/), tests/test-legacy-script-loader.php (thêm 12 tệp vào danh sách retired, dấu hiệu dương nay là chỉ có jquery), react/e2e-wp/wp-shell.spec.ts (thêm mở /pos/expiring-products, cả 14 tệp lô không được tải), bộ REST multisite tạm. Chưa thử trên WordPress thật route REST mới với dữ liệu global thật.
+

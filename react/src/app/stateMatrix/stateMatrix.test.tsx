@@ -22,6 +22,7 @@ import InternalTransferReportPage from '@/features/khoChuyen/InternalTransferRep
 import TransferLogPage from '@/features/khoChuyen/TransferLogPage'
 import TransferRequestFormPage from '@/features/khoChuyen/TransferRequestFormPage'
 import AdjustmentExportPage from '@/features/khoTonXuat/AdjustmentExportPage'
+import ExpiringProductsPage from '@/features/khoTonXuat/ExpiringProductsPage'
 import StockCardPage from '@/features/khoTonXuat/StockCardPage'
 import StockLedgerPage from '@/features/khoTonXuat/StockLedgerPage'
 import StockReportPage from '@/features/khoTonXuat/StockReportPage'
@@ -104,6 +105,7 @@ const SCREENS: Screen[] = [
   { route: 'stock-ledger', Page: StockLedgerPage },
   { route: 'stock-card', Page: StockCardPage, at: '/?sku=100021001' },
   { route: 'adjustment-export', Page: AdjustmentExportPage },
+  { route: 'expiring-products', Page: ExpiringProductsPage },
   { route: 'stock-max-existing', Page: StockMaxExistingPage },
   { route: 'stock-max-new', Page: StockMaxNewPage },
   { route: 'shelf-layout', Page: ShelfLayoutPage },
@@ -176,6 +178,7 @@ const EMPTY: { route: string; Page: ComponentType; path: string; body: unknown; 
   { route: 'payments', Page: PaymentTransactionsPage, path: '/payments/transactions', body: { rows: [], total: 0, page: 0, size: 50 }, text: /Không có giao dịch|Không có dữ liệu|Chưa có giao dịch/ },
   { route: 'stock-report', Page: StockReportPage, path: '/stock-report', body: { rows: [], shop: 'Shop' }, text: /Không có dữ liệu tồn kho/ },
   { route: 'stock-ledger', Page: StockLedgerPage, path: '/stock-ledger', body: { from: '2026-12-22', to: '2026-12-22', shop: 'Shop', rows: [] }, text: /Không có dòng|Không có dữ liệu|Không có giao dịch/ },
+  { route: 'expiring-products', Page: ExpiringProductsPage, path: '/expiring-products', body: { days_filter: 0, hsd_filter: 'all', summary: { total_products: 0, tracking_products: 0, non_tracking_products: 0 }, products: [] }, text: /Không có sản phẩm phù hợp bộ lọc đang chọn/ },
   { route: 'cskh-log', Page: CskhLogPage, path: '/cskh', body: { from: '2026-12-22', to: '2026-12-22', rows: [] }, text: /Không có phiếu bán nào trong khoảng ngày/ },
 ]
 

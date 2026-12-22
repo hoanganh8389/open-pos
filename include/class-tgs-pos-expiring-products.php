@@ -25,6 +25,11 @@ class TGS_POS_Expiring_Products
     {
         check_ajax_referer('tgs_pos_nonce', 'nonce');
         nocache_headers();
+        // [2026-12-22] Trang PHP cũ đã thay bằng màn React (REST GET tgs-pos/v1/expiring-products). Giữ action cho người gọi cũ còn sót,
+        // nhưng kiểm cùng quyền với REST: trước đây chỉ kiểm nonce.
+        if (!self::can_use_pos()) {
+            wp_send_json_error(['message' => 'Tài khoản không được dùng máy bán ở cửa hàng này.'], 403);
+        }
 
         $days = max(0, min(365, (int) ($_POST['days'] ?? 0)));
         $hsd_filter = sanitize_key($_POST['hsd_filter'] ?? 'all');
@@ -46,6 +51,30 @@ class TGS_POS_Expiring_Products
         }
 
         wp_send_json_success($payload);
+    }
+
+    /**
+     * [2026-12-22] Dữ liệu cho REST GET tgs-pos/v1/expiring-products (màn React "Theo dõi sản phẩm"): cùng hàm, cùng tham số mà
+     * trang cũ gửi qua AJAX (days = 0, hsd_filter = all | has_hsd). Trả WP_Error khi nguồn sản phẩm global chưa sẵn sàng.
+     *
+     * @return array|WP_Error
+     */
+    public static function payload($hsd_filter = 'all')
+    {
+        $hsd_filter = in_array($hsd_filter, ['all', 'has_hsd'], true) ? $hsd_filter : 'all';
+        return self::build_date_monitor_payload(0, false, $hsd_filter);
+    }
+
+    /** Cùng điều kiện với REST tgs-pos/v1: đã đăng nhập, site chưa chặn (bảng cấp quyền POS), được dùng máy bán ở cửa hàng này. */
+    private static function can_use_pos()
+    {
+        if (!is_user_logged_in()) {
+            return false;
+        }
+        if (class_exists('TGS_POS_Rest_Guard') && TGS_POS_Rest_Guard::site_denied()) {
+            return false;
+        }
+        return !class_exists('TGS_POS_Permission') || TGS_POS_Permission::current_user_can_use_pos();
     }
 
     public static function get_expiring_products($days = 30)
