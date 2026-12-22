@@ -84,3 +84,5 @@ Bằng chứng fbf2d0ea · Remove four superseded stock and internal transfer sc
 Bằng chứng e04497e7 · Remove seven scripts and a payment stylesheet whose historical PHP loaders were retired. React ledger, payment and backoffice routes and WordPress handlers remain. Loader expected shared resources were verified.
 
 Bằng chứng f288c487 · Remove three PHP splash files after confirming checkout used their only runtime loader. Active shop themes remain in place. Seasonal shop theme integration passed 20 cases in WordPress.
+
+Bằng chứng db73068f · Retire eight checkout scripts after tracing remaining consumers. The two fixture generators retain the pinned historical source and regenerate 1,000 cases byte-identically. The fixture and split suites passed 417 tests.

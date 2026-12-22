@@ -8,14 +8,17 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { readLegacyCheckout } from '../read-legacy-checkout.mjs'
+
 const dir = path.dirname(fileURLToPath(import.meta.url))
-const legacyPath = process.argv[2] ?? path.resolve(dir, '../../../tgs_pos/assets/js/pos-promotion.js')
-const src = fs.readFileSync(legacyPath, 'utf8').split(String.fromCharCode(13)).join('')
+const legacyPath = process.argv[2]
+const legacySource = legacyPath ? fs.readFileSync(legacyPath, 'utf8') : readLegacyCheckout('pos-promotion.js')
+const src = legacySource.replaceAll('\r', '')
 
 // Cắt nguyên thân hàm cũ ra để chạy, không chép tay.
 const start = src.indexOf('  _calculateSharedGiftPoolAllocation(gifts = []) {')
 const end = src.indexOf('\n  /**\n   * Chốt mỗi chương trình', start)
-if (start < 0 || end < 0) throw new Error('Không tìm thấy _calculateSharedGiftPoolAllocation trong ' + legacyPath)
+if (start < 0 || end < 0) throw new Error('Không tìm thấy _calculateSharedGiftPoolAllocation trong ' + (legacyPath ?? 'pinned Git source'))
 const body = src.slice(start, end).trim().replace(/^_calculateSharedGiftPoolAllocation\(gifts = \[\]\) \{/, '').replace(/\},\s*$/, '')
 const legacyAllocate = new Function('gifts = []', body)
 
