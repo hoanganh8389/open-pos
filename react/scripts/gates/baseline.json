@@ -761,7 +761,7 @@
     "GATE-5": {
       "jwt:tracked:docs/tailieuviettel.text": {
         "finding": "GATE-5-F1",
-        "note": "Vendor (Viettel) API sample with signed JWTs, all expired (2022-2025); shipped in the release ZIP under docs/. Redact or exclude from release."
+        "note": "Vendor (Viettel) API sample with signed JWTs, all expired (2022-2025); tracked only: build-release.ps1 excludes docs/ since 22/12 (dot2), Test-PosRelease rejects docs/ and JWTs in the ZIP. Redact to close."
       },
       "secret-file:tracked:react/.env.hybrid": {
         "finding": "GATE-5-F2",
@@ -770,10 +770,6 @@
       "assigned-secret:tracked:react/src/features/backoffice/backoffice.test.ts": {
         "finding": "GATE-5-F3",
         "note": "False positive: fake test token t-chinh-sach for the mock API."
-      },
-      "jwt:zip:docs/tailieuviettel.text": {
-        "finding": "GATE-5-F1",
-        "note": "Same vendor sample inside the release ZIP."
       }
     }
   }

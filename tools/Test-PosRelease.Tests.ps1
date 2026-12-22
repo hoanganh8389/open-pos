@@ -41,6 +41,8 @@ try {
     New-TestArchive $withJwt 'entry.js' 'index.html' @{ 'tgs_pos/includes/sample.txt' = "token=$jwt" }
     New-TestArchive $withDevPage 'entry.js' 'index.html' @{} @('src/features/dev/ApiCheckPage.tsx')
     & $verifier -Archive $valid -PreviousArchive $valid
+    # Rollback target shipped before docs/ was excluded: still restorable.
+    & $verifier -Archive $valid -PreviousArchive $withDocs
     foreach ($failure in @(
         @{ Path = $missingAsset; Message = 'Missing Vite asset: missing.js' }
         @{ Path = $missingChunk; Message = 'Missing Vite chunk: missing.js' }
@@ -55,7 +57,7 @@ try {
             if ($_.Exception.Message -ne $failure.Message) { throw }
         }
     }
-    Write-Output '6 release verifier cases passed'
+    Write-Output '7 release verifier cases passed'
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
     if ($resolvedScratch -eq [IO.Path]::GetFullPath($scratch) -and (Split-Path -Leaf $resolvedScratch) -match '^pos-package-test-[a-f0-9]{32}$') {
