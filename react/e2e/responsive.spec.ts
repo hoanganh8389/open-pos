@@ -15,7 +15,7 @@ const ROUTES = [
   'category-sales', 'daily-sales', 'selling-policies', 'cskh-log', 'activity-log', 'settings', 'shop-theme', 'training', 'payments',
   'einvoice-status', 'qr-config', 'internal-transfers', 'transfer-log', 'transfer-requests', 'internal-transfer-report', 'cash-fund',
   'money-transfer', 'money-transfer-create', 'stock-report', 'stock-ledger', 'stock-card', 'adjustment-export', 'stock-max-existing',
-  'stock-max-new', 'shelf-layout', 'transfer-request-form',
+  'stock-max-new', 'shelf-layout', 'transfer-request-form', 'expiring-products',
 ]
 
 async function layout(page: Page) {
