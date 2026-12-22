@@ -14,7 +14,7 @@ Một route **Đạt** khi đủ cả năm điều, mỗi điều có test:
 
 Mức dùng chung = route Đạt / route áp dụng. Route áp dụng là 35 route ngoài luồng bán. Không tính /, sale, dev/api, *.
 
-**Kết quả: 33 / 35 = 94,3 %.** Hai route chưa đạt là stock-max-existing và stock-max-new (cùng MaxRequestScreen).
+**Kết quả: 35 / 35 = 100 %.** Đo lại 22/12/2026 trên nhánh feat/pos-sua-nho-dot2 sau khi sửa MaxRequestScreen (stock-max-existing, stock-max-new): bản đang soạn giữ khi chuyển tab, hỏi trước khi bỏ nháp, cảnh báo rời trang; tab Phiếu cũ xuất Excel qua ExcelExportButton.
 
 | Route | Màn | Tệp (react/src) | Thành phần dùng chung đã đọc mã | Bằng chứng | Kết quả |
 |---|---|---|---|---|---|
@@ -51,8 +51,8 @@ Mức dùng chung = route Đạt / route áp dụng. Route áp dụng là 35 rou
 | stock-ledger | StockLedgerPage | features/khoTonXuat/StockLedgerPage.tsx | PageShell, DataTable, GridSortHeader, EmptyRow, PageState, ExcelExportButton | Ma trận + rỗng, ba khổ màn | Đạt |
 | stock-card | StockCardPage | features/khoTonXuat/StockCardPage.tsx | PageShell, DataTable, EmptyRow, PageState, LoadingState, ErrorState, ExcelExportButton, Dialog restoreFocus | Ma trận (?sku), ba khổ màn | Đạt |
 | adjustment-export | AdjustmentExportPage | features/khoTonXuat/AdjustmentExportPage.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton, useSubmitGuard, useDirtyGuard | Ma trận, 2 test vòng đời, bàn phím Playwright, ba khổ màn | Đạt (sửa: Esc ở ô tìm đóng cả hộp, mất phiếu) |
-| stock-max-existing | StockMaxExistingPage | features/thietLap/MaxRequestScreen.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton, useSubmitGuard, ConfirmDialog | Ma trận, ba khổ màn | Chưa đạt: chuyển tab khi đang sửa phiếu làm mất bản nháp không hỏi; tab Phiếu cũ còn ExportButton + cờ state |
-| stock-max-new | StockMaxNewPage | features/thietLap/MaxRequestScreen.tsx | Như stock-max-existing | Ma trận, ba khổ màn | Chưa đạt: như trên |
+| stock-max-existing | StockMaxExistingPage | features/thietLap/MaxRequestScreen.tsx | PageShell, DataTable, EmptyRow, PageState, ExcelExportButton, useSubmitGuard, ConfirmDialog | Ma trận, ba khổ màn, maxRequest.test.tsx (vòng đời phiếu đang soạn 7 ca), e2e/stock-max-lifecycle.spec.ts | Đạt: trình soạn luôn gắn (ẩn khi khác tab) nên chuyển tab không mất nháp; Đóng / mở phiếu khác hỏi qua useDirtyGuard (beforeUnload); tab Phiếu cũ dùng ExcelExportButton |
+| stock-max-new | StockMaxNewPage | features/thietLap/MaxRequestScreen.tsx | Như stock-max-existing | Ma trận, ba khổ màn, maxRequest.test.tsx, e2e/stock-max-lifecycle.spec.ts | Đạt: như trên |
 | shelf-layout | ShelfLayoutPage | features/thietLap/ShelfLayoutPage.tsx | PageShell, DataTable, PageState, useSubmitGuard, beforeunload khi còn thay đổi, Dialog + ConfirmDialog restoreFocus | Ma trận, ba khổ màn | Đạt |
 | transfer-request-form | TransferRequestFormPage | features/khoChuyen/TransferRequestFormPage.tsx | PageShell, EmptyRow, PageState, LoadingState, ErrorState, useSubmitGuard, useDirtyGuard (hộp) | Ma trận, 2 test vòng đời, ba khổ màn | Đạt |
 | dev/api | ApiCheckPage | features/dev/ApiCheckPage.tsx | — | Màn dev, không vào menu | Không tính (ngoại lệ dev) |

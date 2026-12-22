@@ -1011,3 +1011,32 @@ Gốc 733c68b3 trước khi sửa: check xanh với 153 file / 1309 test. E2E 68
 | POS-24 | Đạt có ngoại lệ | Ngoại lệ: hộp thu nợ, hộp luồng bán, không có xung đột phiên bản |
 | POS-25 | Đạt | Ma trận 4 trạng thái × 34 trang. Rỗng phủ 5 màn trong ma trận |
 | POS-26 | Đạt | 108 test khổ màn + 4 test bàn phím xanh |
+
+### Bằng chứng nhánh · Sửa nhỏ đợt 2 (feat/pos-sua-nho-dot2, từ 52973b95)
+
+Chủ duyệt 22/12 (đợt 2). Mỗi việc một commit: 56afc9ab (RULE-7-F2/F3), d1027ca0 (SEC-04/05), 3813d489 (gói phát hành, /dev/api), 922bd0cc (MaxRequestScreen), f947e3e1 (baseline GATE-1 POS-SEC-08, ngoại lệ duy nhất chủ duyệt), ad00a5a4 (Test-PosRelease đọc bản rollback cũ chỉ theo cấu trúc; gỡ mục baseline GATE-5 jwt:zip đã hết khớp). dist build:hybrid commit cuối.
+
+| Lệnh | Kết quả |
+|---|---|
+| npm run check | xanh: tsc, ESLint, architecture 326 module 0 vòng, contract 43 call site, Vitest 165 tệp 1497/1497 |
+| npm run gates (PHP 8.2.29) · gates:test | 18/18 · 24/24. RULE-7 bỏ 21 mục baseline F2/F3; GATE-4 bỏ 10 mục (ajax-no-nonce log đăng xuất + 9 hook mồ côi); GATE-1 thêm đúng 1 mục p0-without-test:POS-SEC-08 |
+| run-gates --only GATE-5 --zip (ZIP mới) | PASS, 473 mục quét, 0 mới, 0 baseline cũ |
+| node --test check-api-contract, reconcile-pos, reconcile-fallback, trace-legacy-scripts · check-architecture | 17/17 · 5/5 |
+| check-wp-rest-contract.mjs | 88 thao tác có tài liệu khớp 92 đăng ký |
+| php -l toàn bộ PHP tracked | 194/194 không lỗi |
+| PHP chạy độc lập | test-legacy-route-parity 129 PASS (thêm 73 ca: trang cũ khớp bảng được đánh dấu chuyển về React, trang khác giữ template) · test-network-pos-permissions 17 · test-sec-log-hooks 102 · test-price-rules, test-promo-migrate, test-de-nghi-uu-tien-ton đạt · test-qr-relay 3/3 |
+| Vitest thietLap (maxRequest vòng đời 7 ca) | 29/29 nhiều lượt liền |
+| Playwright đầy đủ E2E_PORT=5282 --workers=3, 5 lượt liền (lượt 1 xoá node_modules/.vite) | 183/183 × 5 = 915/915, 0 trang trắng (gồm stock-max-lifecycle 3 test mới) |
+| npm run e2e:wp | 3/3 |
+| build:hybrid hai lần | trùng byte (băm cả cây dist de4e5456…), 149 tệp, manifest 136 mục, 137 tham chiếu, 0 thiếu; không còn chunk ApiCheckPage, 0 tệp chứa "dev/api" |
+| git archive (cây có dist mới) → thư mục tgs_pos → build-release.ps1 | ZIP 506 mục (bản trước 598), 0 mục docs/, SHA-256 EF4CDF1AC792E10D801B1153FE6C0B7A27B095688B29E15A65DD3F3772CE6BFE |
+| Test-PosRelease.Tests.ps1 · Test-PosRelease.ps1 -PreviousArchive (ZIP của 52973b95) | 7/7 · Archive verified 136 Vite entries (không JWT, không docs/, không màn dev) · Rollback verified 556 tệp |
+
+Chưa chạy (cần WordPress, không dùng WP multisite tạm vì agent khác đang dùng) — chạy lúc tích hợp: tests/test-security-matrix.php (xác nhận KNOWN SEC-04/05 về 0), mở trang quản trị mạng "Phân quyền POS" trên multisite thật, test-legacy-script-loader, test-mac-dinh-react, test-header-menu, test-plugin-lifecycle, các bộ REST (*-rest.php), test-*-wp.php.
+
+Phát hiện, chưa sửa (cần chủ quyết):
+- MSW còn trong bản hybrid: GET /pos/customers/check (nút "Tạo khách" ở LegacyCustomerSearch, màn bán) không có trong POS_MODULE_ROUTES nên bản hybrid đang trả bằng MSW. Gỡ MSW sẽ đổi hành vi màn bán (I-0). Giữ baseline RULE-4-F1.
+- check_payment_status (đường bán D002-6): nhận nonce cũ khi đã đăng nhập, có nhánh force_commit, không thấy nơi gọi. Ghi POS-SEC-09.
+- Nhật ký jsonl dựa vào .htaccess + index.html; nginx không đọc .htaccess. Dữ liệu ghi đã bỏ PII ngoài user id.
+- POS-TEST-05: không tái hiện được, chưa có nguyên nhân (xem REGRESSIONS.md).
+

@@ -132,6 +132,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | include/class-tmdpos-init.php | KEEP | Đã nạp khi khởi động WordPress | 2 · bizgpt-pos.php:115, functions/ajax/class-tgs-pos-ajax-receipt-method.php:9 |
 | includes/admin-views/qr-config-overview.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Đường nạp tĩnh includes/class-tgs-pos-qr-config.php:479 | 1 · includes/class-tgs-pos-qr-config.php:479 |
 | includes/admin-views/qr-config-shop.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Đường nạp tĩnh includes/class-tgs-pos-qr-config.php:470 | 1 · includes/class-tgs-pos-qr-config.php:470 |
+| includes/admin-views/network-pos-permissions.php | KEEP | Mới 22/12 (đợt 2, RULE-7-F2): trang quản trị mạng chỉ đọc, kiểm manage_network_options, 403 khi thiếu quyền · Đường nạp tĩnh includes/class-tgs-pos-site-permission.php:364 | 2 · includes/class-tgs-pos-site-permission.php:364, tests/test-network-pos-permissions.php |
 | includes/admin-views/site-pos-permissions.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Đường nạp tĩnh includes/class-tgs-pos-site-permission.php:357 | 1 · includes/class-tgs-pos-site-permission.php:357 |
 | includes/cache/bootstrap.php | KEEP | Đã nạp khi khởi động WordPress | 2 · bizgpt-pos.php:57, bizgpt-pos.php:59 |
 | includes/cache/class-tgs-pos-cache.php | KEEP | Đã nạp khi khởi động WordPress | 1 · includes/cache/bootstrap.php:16 |
@@ -498,3 +499,13 @@ Chủ đồng ý gỡ 14 JS "hết loader" nhưng chỉ khi chứng minh từng 
 Kiểm: test-legacy-route-parity 56/56 (quét nguồn phát hành không còn tên 2 tệp, chốt 12 tệp + 3 CSS còn loader), test-legacy-script-loader 6/6 trên WP tạm (thêm 2 tệp vào danh sách retired, thêm kịch bản pos-expiring), e2e:wp 3/3 (route shift và orders không tải tệp nào trong lô 14). ZIP phát hành không còn 2 tệp, còn đủ 12 tệp và 4 UNKNOWN. Rollback: khôi phục 2 tệp từ 733c68b3 (git checkout 733c68b3 -- assets/js/pos-order-recon.js assets/js/pos-shift-close.js); không có loader nào cần khôi phục cùng.
 
 Muốn gỡ 12 tệp còn lại cần làm màn React cho "Theo dõi sản phẩm" (TGS_POS_Expiring_Products, wp_ajax tgs_pos_get_expiring_products), thêm pos-expiring.php vào LEGACY_ROUTES, rồi gỡ cả cụm pos-expiring.php + pos-layout-common.php + 3 partial + 12 JS + 3 CSS trong một PR. Chi tiết ở VALIDATION.md (mục "Bằng chứng nhánh · Lô JS legacy và PH-3"). Chủ duyệt làm màn này ngày 22/12 (đợt 2). Kiểm lại trên bản tích hợp b830d719: test-legacy-route-parity 56/56, test-legacy-script-loader 6/6 trên WP tạm, RULE-8 hết 2 mục baseline của 2 tệp đã gỡ.
+
+## Đợt 2 sửa nhỏ · 22/12 · nhánh feat/pos-sua-nho-dot2
+
+- includes/admin-views/network-pos-permissions.php: view chưa từng có trong lịch sử git (menu hỏng từ 05f59b20, không phải "xoá ở 8c358923" như ghi trước). Làm mới bản chỉ đọc: mỗi site tên, tên miền, BẬT/TẮT, số người được cấp, liên kết "Quản lý" sang trang phân quyền của site. Menu và trang đổi sang manage_network_options.
+- include/class-tmdpos-init.php: 20 nhánh if + vòng 14 báo cáo trong bộ lọc page_template thay bằng bảng `tmdpos_legacy_pages()` (35 mục, giữ thứ tự cũ). Trang cũ khớp bảng không còn trả đường dẫn template đã xoá; bộ lọc gọi `TGS_POS_React_Shell::mark_retired_page()` để `redirect_legacy_page` (template_include:99) chuyển về /pos/<route>/ như trước. Riêng pos-expiring.php vẫn trả template thật (màn chưa có React).
+- includes/class-tgs-pos-activity-hook.php: gỡ 9 hook log mồ côi (save/update return, transfer, po_request, internal_transfer, stock_max_export).
+- uploads/tgs-pos-logout.log (nhật ký công khai) bị xoá một lần mỗi site ở admin_init; log đăng xuất ghi qua TGS_POS_Jsonl_Log.
+- react/dist: bản hybrid không còn chunk ApiCheckPage (route dev/api chỉ có ở chế độ mock). Các dòng react/dist/assets/* ở bảng trên là ảnh chụp lúc lập bảng (1f5a077e), tên băm đổi sau mỗi lần build.
+- Gói phát hành: build-release.ps1 bỏ cả docs/ (trước chỉ bỏ docs/view-framework); runtime không đọc docs/.
+
