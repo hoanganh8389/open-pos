@@ -149,6 +149,12 @@ final class TGS_POS_React_Shell
             self::render_not_connected();
             exit;
         }
+        // [2026-12-23] RULE-4-F1: bản hybrid commit ở dist không còn API giả (MSW). Không có gốc kế toán (TGS_POS_API_BASE …/m) mà bản
+        // dựng cũng không mang API giả thì máy bán không có nơi để gọi — báo chưa nối thay vì mở màn bán hỏng (trước đây: bán bằng dữ liệu giả).
+        if (!self::uses_accounting() && !self::bundle_has_mock_api()) {
+            self::render_not_connected();
+            exit;
+        }
         self::render_shell();
         exit;
     }
@@ -179,6 +185,15 @@ final class TGS_POS_React_Shell
     public static function uses_accounting()
     {
         return defined('TGS_POS_API_BASE') && preg_match('#/m/?$#', (string) TGS_POS_API_BASE);
+    }
+
+    /**
+     * [2026-12-23] Bản dựng trong dist có mang API giả không (chỉ bản mock: npm run build, máy dev). Bản hybrid / real (bản commit, gói
+     * phát hành) không có dist/mockServiceWorker.js (vite dropMockWorker).
+     */
+    public static function bundle_has_mock_api()
+    {
+        return is_readable(self::dist_dir() . '/mockServiceWorker.js');
     }
 
     /** Màn báo shop chưa nối phần mềm kế toán (thay cho màn bán PHP cũ đã bỏ 26/11). */
