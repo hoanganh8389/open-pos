@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $previous = (Resolve-Path -LiteralPath $PreviousArchive).Path
 $phpCommand = (Get-Command $Php -CommandType Application -ErrorAction Stop).Source
+Get-Command git, tar, node, npm.cmd, robocopy -CommandType Application -ErrorAction Stop | Out-Null
 if (!$OutputDirectory) {
     $OutputDirectory = Join-Path ([IO.Path]::GetTempPath()) ('pos-local-' + [guid]::NewGuid().ToString('N'))
 }
@@ -16,7 +17,7 @@ if (!$OutputDirectory) {
 function Invoke-Gate([scriptblock]$Run) {
     $ErrorActionPreference = 'Continue'
     & $Run
-    if ($LASTEXITCODE -ne 0) { throw "Check failed ($LASTEXITCODE): $Run" }
+    if (!$? -or $LASTEXITCODE -ne 0) { throw "Check failed ($LASTEXITCODE): $Run" }
 }
 
 $repo = Split-Path -Parent $PSScriptRoot
@@ -35,6 +36,7 @@ try {
     Invoke-Gate { npm.cmd ci --no-audit --no-fund --prefer-offline }
     Invoke-Gate { npm.cmd run check }
     Invoke-Gate { node --test scripts/check-api-contract.test.mjs ../tools/reconcile-pos.test.mjs ../tools/reconcile-fallback.test.mjs ../tools/trace-legacy-scripts.test.mjs }
+    Invoke-Gate { node scripts/check-wp-rest-contract.mjs $phpCommand }
     Invoke-Gate { & $phpCommand -n ../tests/test-price-rules.php }
     Invoke-Gate { & $phpCommand -n ../tests/test-legacy-route-parity.php }
     Invoke-Gate { npm.cmd run e2e -- "--workers=$BrowserWorkers" }
