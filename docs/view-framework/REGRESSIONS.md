@@ -68,3 +68,5 @@ POS-ARCH-01 · check-architecture.mjs chặn core phụ thuộc các layer ngoà
 POS-CONTRACT-01 · check-wp-rest-contract.mjs phát hiện method/path WordPress trong OpenAPI bị mất khỏi đăng ký PHP, kể cả các biến thể path enum.
 
 POS-CONTRACT-01 · Cổng WordPress kiểm phương thức và đường dẫn OpenAPI với đăng ký PHP, kể cả biến thể path enum.
+
+Bằng chứng 675be927 · Remove 20 PHP templates after the only root caller was removed. Keep mobile settings, theme hooks and the React checkout. PHP route parity passed 35/35 including direct and embedded checkout navigation.
