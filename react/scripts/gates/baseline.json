@@ -343,30 +343,6 @@
         "finding": "RULE-10-F1",
         "note": "Financial mutation call sites without a unit or e2e test reference."
       },
-      "untested:react/src/api/einvoiceThaoTac.ts:einvoiceThaoTac.dangerFlags:POST": {
-        "finding": "RULE-10-F1",
-        "note": "Financial mutation call sites without a unit or e2e test reference."
-      },
-      "untested:react/src/api/einvoiceThaoTac.ts:einvoiceThaoTac.resend:POST": {
-        "finding": "RULE-10-F1",
-        "note": "Financial mutation call sites without a unit or e2e test reference."
-      },
-      "untested:react/src/api/einvoiceThaoTac.ts:einvoiceThaoTac.recoverNo:POST": {
-        "finding": "RULE-10-F1",
-        "note": "Financial mutation call sites without a unit or e2e test reference."
-      },
-      "untested:react/src/api/einvoiceThaoTac.ts:einvoiceThaoTac.replacement:POST": {
-        "finding": "RULE-10-F1",
-        "note": "Financial mutation call sites without a unit or e2e test reference."
-      },
-      "untested:react/src/api/einvoiceThaoTac.ts:einvoiceThaoTac.invoiceDate:POST": {
-        "finding": "RULE-10-F1",
-        "note": "Financial mutation call sites without a unit or e2e test reference."
-      },
-      "untested:react/src/api/einvoiceThaoTac.ts:einvoiceThaoTac.adjustmentConfirm:POST": {
-        "finding": "RULE-10-F1",
-        "note": "Financial mutation call sites without a unit or e2e test reference."
-      },
       "untested:react/src/api/hooks/online.ts:useCreateOnline:POST": {
         "finding": "RULE-10-F1",
         "note": "Financial mutation call sites without a unit or e2e test reference."
