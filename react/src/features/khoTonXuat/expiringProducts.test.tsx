@@ -32,7 +32,7 @@ type LegacyView = {
   sortedByPriceAsc: string[]; sortedByHsdAsc: string[]; hasHsdRows: string[]
 }
 const legacy = (legacyJson as unknown as { requests: string[]; views: Record<string, LegacyView> })
-const old = legacy.views['1366']
+const old = legacy.views['1366']!
 const ordered = displayOrder(payload.products)
 const skus = (rows: readonly ExpiringProduct[]) => rows.map((p) => p.sku)
 const NO_MATCH = 'Không có sản phẩm phù hợp bộ lọc đang chọn.'
@@ -74,13 +74,13 @@ describe('phép tính khớp trang cũ (cùng tệp mẫu)', () => {
   it('chip tổng hợp và chân bảng như trang cũ (không cộng cột Giá)', () => {
     const t = expiringTotals(ordered)
     expect(`Tổng SKU: ${num(t.products)}Có theo dõi: ${num(t.tracking)}Không theo dõi: ${num(t.nonTracking)}Tổng hàng: ${num(t.qty)}`).toBe(old.meta)
-    const [count, , , , qty, max] = old.footer[0]
+    const [count, , , , qty, max] = old.footer[0]!
     expect([num(t.products), num(t.qty), num(t.max)]).toEqual([count, qty, max])
   })
 
   it('lọc từng cột cho cùng kết quả (chữ thường, ngày, số đã định dạng, "Còn N ngày", "Không HSD")', () => {
     for (const [k, want] of Object.entries(old.filtered)) {
-      const [id, value] = k.split('=')
+      const [id = '', value = ''] = k.split('=')
       const key = id.replace('#tgs-filter-', '')
       const got = filterBy(key, value)
       if (key === 'product' && value === 'bot') {
@@ -96,7 +96,7 @@ describe('phép tính khớp trang cũ (cùng tệp mẫu)', () => {
   it('nhóm chiến lược: nhãn + số, chọn nhiều, xếp theo thứ tự nhóm', () => {
     const opts = groupOptions(ordered)
     expect(opts.map((o) => `${o.name}${o.count}`)).toEqual(old.chips)
-    const only = filterGroups(ordered, [opts[0].name])
+    const only = filterGroups(ordered, [opts[0]!.name])
     expect(skus(only)).toEqual(old.chipFiltered)
     const t = expiringTotals(only)
     expect(`Tổng SKU: ${t.products}Có theo dõi: ${t.tracking}Không theo dõi: ${t.nonTracking}Tổng hàng: ${num(t.qty)}`).toBe(old.chipMeta)
@@ -132,8 +132,8 @@ describe('phép tính khớp trang cũ (cùng tệp mẫu)', () => {
     expect(rows.slice(0, -1)).toEqual(old.exportRows.slice(0, -1))
     const legacyFoot = old.exportRows.at(-1)!
     expect(rows.at(-1)).toEqual([legacyFoot[0], '', '', '', legacyFoot[4], legacyFoot[5], ''])
-    expect(typeof rows[4][1]).toBe('string')
-    expect(rows[4][1]).toBe('0089000123')
+    expect(typeof rows[4]![1]).toBe('string')
+    expect(rows[4]![1]).toBe('0089000123')
     expect(expiringFileName('2026-12-22')).toBe(old.exportName)
     expect(old.exportSheet).toBe('Dữ liệu')
   })
@@ -150,7 +150,7 @@ describe('màn React', () => {
     expect(screen.getByText('Đang tổng hợp dữ liệu sản phẩm...')).toBeInTheDocument()
     const table = await screen.findByRole('table')
     const body = within(table).getAllByRole('row').slice(2, -1)
-    expect(body.map((r) => within(r).getAllByRole('cell')[1].textContent)).toEqual(old.rows.map((r) => r[1]))
+    expect(body.map((r) => within(r).getAllByRole('cell')[1]!.textContent)).toEqual(old.rows.map((r) => r[1]))
     expect(screen.getByText('Tổng SKU: 7')).toBeInTheDocument()
     expect(screen.getByText('Tổng hàng: 106,5')).toBeInTheDocument()
     expect(screen.getByTestId('tong-sl')).toHaveTextContent('106,5')
@@ -179,14 +179,14 @@ describe('màn React', () => {
   it('bấm tiêu đề Giá: tăng → giảm → bỏ (về thứ tự mặc định)', async () => {
     mount()
     await screen.findByRole('table')
-    const firstSku = () => within(screen.getAllByRole('row')[2]).getAllByRole('cell')[1].textContent
+    const firstSku = () => within(screen.getAllByRole('row')[2]!).getAllByRole('cell')[1]!.textContent
     const head = screen.getByRole('button', { name: /Giá/ })
     fireEvent.click(head)
     expect(firstSku()).toBe(old.sortedByPriceAsc[0])
     fireEvent.click(head)
     expect(firstSku()).toBe(old.sortedByPriceAsc.at(-1))
     fireEvent.click(head)
-    expect(firstSku()).toBe(old.rows[0][1])
+    expect(firstSku()).toBe(old.rows[0]![1])
   })
 
   it('Bộ lọc HSD = Có HSD gọi lại máy chủ với hsd_filter=has_hsd', async () => {
@@ -199,7 +199,7 @@ describe('màn React', () => {
     fireEvent.change(screen.getByLabelText('Bộ lọc HSD'), { target: { value: 'has_hsd' } })
     await waitFor(() => expect(screen.getByText('Tổng SKU: 6')).toBeInTheDocument())
     expect(screen.queryByText('Khăn giấy Pulppy')).not.toBeInTheDocument()
-    const body = screen.getAllByRole('row').slice(2, -1).map((r) => within(r).getAllByRole('cell')[1].textContent)
+    const body = screen.getAllByRole('row').slice(2, -1).map((r) => within(r).getAllByRole('cell')[1]!.textContent)
     expect([...body].sort()).toEqual([...old.hasHsdRows].sort())
     expect(seen).toEqual(['all', 'has_hsd'])
     server.events.removeAllListeners()
@@ -213,8 +213,8 @@ describe('màn React', () => {
     fireEvent.click(opener)
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Có theo dõi')).toBeInTheDocument()
-    expect(dialog).toHaveTextContent(old.details['100021001'].summary)
-    expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual(old.details['100021001'].list)
+    expect(dialog).toHaveTextContent(old.details['100021001']!.summary)
+    expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual(old.details['100021001']!.list)
     fireEvent.keyDown(dialog, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(opener).toHaveFocus())
