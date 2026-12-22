@@ -88,7 +88,12 @@ class TGS_POS_Site_Permission
 
         // Kiểm tra xem phân quyền POS có được kích hoạt cho site này không
         if (!$this->is_permission_enabled($site_id)) {
-            // Chưa kích hoạt => cho phép tất cả user vào như cũ
+            // [2026-12-22] SEC-01/02/03: chưa bật phân quyền => luật chung TGS_POS_Permission (thành viên site có vai trò trên
+            // mức người đăng ký, được cấp quyền POS, hoặc quản trị mạng). Trước đây cho mọi người đã đăng nhập vào.
+            if (class_exists('TGS_POS_Permission') && !TGS_POS_Permission::current_user_can_use_pos()) {
+                $this->render_access_denied();
+                exit;
+            }
             return;
         }
 
