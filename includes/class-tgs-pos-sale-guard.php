@@ -9,7 +9,7 @@
  * giao diện điện thoại mobile-v2 vì nó dùng chung submitOrder()). Chặn ở máy
  * chủ nên sửa giờ máy / gọi thẳng AJAX cũng không lọt.
  *
- * KHÔNG chặn lúc xác nhận QR (check_payment_status): tới đó khách đã chuyển
+ * KHÔNG chặn lúc xác nhận QR (cổng QR; AJAX cũ check_payment_status đã gỡ 23/12): tới đó khách đã chuyển
  * tiền, đơn được tạo lúc còn trong giờ — chặn là kẹt tiền của khách.
  *
  * ── MẶC ĐỊNH ────────────────────────────────────────────────────────────

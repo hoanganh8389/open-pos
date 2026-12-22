@@ -8,9 +8,9 @@
  * đều được báo, kèm câu trả lời quan trọng nhất: LÚC BẤM NGÂN HÀNG ĐÃ BÁO TIỀN
  * VỀ CHƯA ($paid_before — đọc TRƯỚC khi mark_paid_manually()).
  *
- * Gọi từ cả ba đường xác nhận QR ở máy chủ (class-tgs-pos-ajax-order.php):
- *   sale        check_payment_status(force_commit=1) — màn bán hàng, đối trừ
- *               phiếu hoàn, chia nhiều hình thức lúc bán
+ * Gọi từ các đường xác nhận QR ở máy chủ:
+ *   sale        TGS_POS_Qr_Gateway (cổng QR REST của máy bán React). Đường AJAX cũ
+ *               check_payment_status(force_commit=1) đã gỡ 23/12 (POS-SEC-09).
  *   extra       add_order_payment()        — thu thêm / thu nợ bằng QR
  *   extra_multi add_order_payment_multi()  — thu thêm đa hình thức có dòng QR
  *

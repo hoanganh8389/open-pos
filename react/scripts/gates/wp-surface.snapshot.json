@@ -34,7 +34,6 @@
   "action:wp_ajax_tgs_pos_cash_fund_export": 1,
   "action:wp_ajax_tgs_pos_cash_fund_save_settings": 1,
   "action:wp_ajax_tgs_pos_cash_fund_state": 1,
-  "action:wp_ajax_tgs_pos_check_payment_status": 1,
   "action:wp_ajax_tgs_pos_check_promotions": 1,
   "action:wp_ajax_tgs_pos_check_session": 1,
   "action:wp_ajax_tgs_pos_commit_return_order": 1,
