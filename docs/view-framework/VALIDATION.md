@@ -336,3 +336,7 @@ Nguồn f288c4875bdc3562ad738101dcc7fe6159c82252. Remove three PHP splash files 
 ## Keep retired checkout fixture inputs in Git history · 2026-12-22
 
 Nguồn db73068f4c9161a3c42a969988322541beeb9045. Retire eight checkout scripts after tracing remaining consumers. The two fixture generators retain the pinned historical source and regenerate 1,000 cases byte-identically. The fixture and split suites passed 417 tests. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Vòng đời thu nợ từng đơn · 2026-12-22
+
+Nguồn a8be5ac8a1a62570f0ae4ed9f81ca805a870d9b0. Khoá đồng bộ ngăn hai lần submit cùng lượt render. Trong khi ghi, hộp không đóng được qua Escape hoặc Huỷ và khoá trường nhập. Sau lỗi, thử lại dùng cùng collectionId. Ca kiểm thử xác nhận gửi đúng đơn, chi nhánh và số tiền. Vitest 1278/1278, React E2E 68/68, WordPress E2E 2/2, REST 268/268, hybrid ZIP và rollback đạt. POS-24 tăng từ 3 lên 4.
