@@ -106,7 +106,13 @@ export default function AdjustmentExportPage() {
               return (
                 <TableRow key={String(r.po_id)} className="cursor-pointer" tabIndex={0} title="Bấm để xem chi tiết phiếu"
                   onClick={() => setDetailId(r.po_id)}
-                  onKeyDown={(e) => e.key === 'Enter' && setDetailId(r.po_id)}>
+                  onKeyDown={(e) => {
+                    // POS-TEST-05: chặn mặc định để cùng phím Enter không kích hoạt nút Đóng vừa nhận focus trong hộp chi tiết.
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      setDetailId(r.po_id)
+                    }
+                  }}>
                   <TableCell className="font-medium">{r.po_code}</TableCell>
                   <TableCell>{r.export_reason_label}</TableCell>
                   <TableCell><Badge variant={st.tone}>{st.label}</Badge></TableCell>

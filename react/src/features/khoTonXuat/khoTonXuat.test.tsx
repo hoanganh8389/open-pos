@@ -188,6 +188,16 @@ describe('Phiếu xuất điều chỉnh', () => {
     expect(screen.getByText('Tổng: 1 dòng')).toBeTruthy()
   })
 
+  it('POS-TEST-05: Enter trên dòng mở chi tiết và chặn mặc định (Enter không kích hoạt nút Đóng vừa nhận focus trong hộp)', async () => {
+    page(<AdjustmentExportPage />)
+    const code = await screen.findByText(/^DCSHOP2-\d{6}-AB12C$/)
+    const row = code.closest('tr')!
+    // fireEvent trả false khi trình xử lý gọi preventDefault: phím Enter đã dùng để mở hộp, không còn hành vi mặc định (keypress / click).
+    expect(fireEvent.keyDown(row, { key: 'Enter' })).toBe(false)
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(fireEvent.keyDown(row, { key: 'a' })).toBe(true)
+  })
+
   it('tạo phiếu: chưa có dòng → báo lỗi, có dòng → gửi đúng khuôn trang cũ và tải lại danh sách', async () => {
     page(<AdjustmentExportPage />)
     await screen.findByText(/AB12C$/)
