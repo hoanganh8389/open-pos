@@ -44,7 +44,7 @@ type Props = { orderId: string | null; onClose: () => void; onDone?: (r: ReturnO
 export function ReturnDialog({ orderId, onClose, onDone }: Props) {
   return (
     <Dialog open={orderId !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-3xl">{orderId && <ReturnForm key={orderId} orderId={orderId} onClose={onClose} onDone={onDone} />}</DialogContent>
+      <DialogContent restoreFocus className="sm:max-w-3xl">{orderId && <ReturnForm key={orderId} orderId={orderId} onClose={onClose} onDone={onDone} />}</DialogContent>
     </Dialog>
   )
 }

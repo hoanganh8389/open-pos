@@ -61,7 +61,7 @@ export function CollectOrderDebtDialog({ order, onClose }: { order: Order; onClo
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) requestClose() }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent restoreFocus className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Thu nợ đơn {order.code}</DialogTitle>
           <DialogDescription>

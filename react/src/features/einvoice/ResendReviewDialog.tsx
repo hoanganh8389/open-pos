@@ -157,7 +157,7 @@ export function ResendReviewDialog({ item, onClose, onDone }: { item: EinvoiceSt
 
   return (
     <Dialog open onOpenChange={(o) => !o && !send.isPending && onClose()}>
-      <DialogContent className="sm:max-w-4xl">
+      <DialogContent restoreFocus className="sm:max-w-4xl">
         <form onSubmit={(e) => void submit(e)} className="grid gap-3">
           <DialogHeader>
             <DialogTitle>Kiểm tra hàng trước khi gửi lại · {item.local_ledger_code || '-'}</DialogTitle>

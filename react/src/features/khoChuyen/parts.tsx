@@ -72,7 +72,7 @@ function AskBody({ options, onClose, onConfirm }: { options: AskOptions; onClose
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) close() }}>
-      <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
+      <DialogContent restoreFocus className="sm:max-w-md" showCloseButton={!busy}>
         <DialogHeader>
           <DialogTitle>{options.title}</DialogTitle>
           <DialogDescription className="whitespace-pre-line">{options.message}</DialogDescription>

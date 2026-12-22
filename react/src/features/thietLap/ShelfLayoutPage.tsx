@@ -383,10 +383,10 @@ function Editor({
       )}
 
       <NameDialog prompt={prompt} onClose={() => setPrompt(null)} />
-      <ConfirmDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)} title={confirm?.title ?? ''} description={confirm?.description}
+      <ConfirmDialog restoreFocus open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)} title={confirm?.title ?? ''} description={confirm?.description}
         confirmLabel={confirm?.confirmLabel} destructive onConfirm={() => { const c = confirm; setConfirm(null); c?.onOk() }} />
       <Dialog open={moveFor !== null} onOpenChange={(o) => !o && setMoveFor(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent restoreFocus className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Chuyển mã {moveFor?.sku} sang kệ…</DialogTitle>
             <DialogDescription>Mã được thêm vào cuối kệ đã chọn.</DialogDescription>
@@ -460,7 +460,7 @@ function SkuRow(p: {
 function NameDialog({ prompt, onClose }: { prompt: Prompt | null; onClose: () => void }) {
   return (
     <Dialog open={prompt !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent restoreFocus className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{prompt?.title}</DialogTitle>
           <DialogDescription>Tên kệ tối đa 60 ký tự.</DialogDescription>

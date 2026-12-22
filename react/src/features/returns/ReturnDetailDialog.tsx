@@ -17,7 +17,7 @@ export function ReturnDetailDialog({ row, onClose, onOpenOrder }: { row: ReturnR
   const { invoiceHold } = useFeatures()
   return (
     <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent restoreFocus className="sm:max-w-2xl">
         {row && r && (
           <>
             <DialogHeader>

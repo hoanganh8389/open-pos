@@ -15,6 +15,7 @@ import { LineHeadCells, UnitCell } from '@/shared/ui/LineUnitCells'
 // [2026-12-03 Võ Hoàng] form chung với Tạo phiếu đề nghị điều chuyển (đóng góp)
 import { DocField, DocFormFooter, DocFormLayout, DocLinesTable, ReadOnlyInput } from '@/shared/ui/DocFormLayout'
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 import { keepDialogFocus } from '@/shared/ui/docForm'
 import { lineUnits, stockInUnit, unitRatio, type LineUnit } from '@/shared/ui/lineUnits'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
@@ -154,7 +155,7 @@ function DetailDialog({ poId, onClose }: { poId: number | string | null; onClose
 
   return (
     <Dialog open={poId !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-4xl">
+      <DialogContent restoreFocus className="max-h-[90vh] overflow-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{d ? `Chi tiết phiếu ${d.header.po_code}` : 'Chi tiết phiếu'}</DialogTitle>
           <DialogDescription>{d ? `PO ID: ${d.header.po_id}` : ''}</DialogDescription>
@@ -237,6 +238,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   const products = useAdjProducts(query)
   // Lý do mặc định: XSD1 (xuất sử dụng) nếu có, không thì dòng đầu — như trang cũ.
   const reasonKey = reason || (ctx.data?.reason_options?.XSD1 !== undefined ? 'XSD1' : (reasons[0]?.[0] ?? 'XSD1'))
+  // Đã chọn lý do / gõ ghi chú / thêm dòng hàng → đóng hộp (Esc, X, bấm ra ngoài) phải hỏi lại; đang tạo phiếu thì không đóng.
+  const guard = useDirtyGuard({ dirty: reason !== '' || note.trim() !== '' || lines.length > 0, onClose, isBusy: isPending })
 
   function addProduct(p: { sku: string; name: string; unit: string; units: AdjUnit[]; qty?: number }) {
     setLines((ls) => {
@@ -268,9 +271,16 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !isPending() && onClose()}>
+    <Dialog open onOpenChange={guard.onOpenChange}>
       {/* [2026-12-03 Võ Hoàng] mở hộp không tự đặt con trỏ vào ô đầu (ô Mã phiếu chỉ đọc) — như form đề nghị điều chuyển (đóng góp) */}
-      <DialogContent className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-auto sm:max-w-6xl" aria-describedby={undefined} onOpenAutoFocus={keepDialogFocus}>
+      <DialogContent restoreFocus className="max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-auto sm:max-w-6xl" aria-describedby={undefined} onOpenAutoFocus={keepDialogFocus}
+        // Esc khi ô tìm đang có chữ: chỉ xoá chữ / đóng gợi ý, không đóng hộp.
+        onEscapeKeyDown={(e) => {
+          if (text && e.target instanceof HTMLElement && e.target.id === 'adj-search') {
+            e.preventDefault()
+            setText('')
+          }
+        }}>
         <DialogHeader>
           <DialogTitle>Tạo phiếu xuất điều chỉnh mới</DialogTitle>
         </DialogHeader>
@@ -352,8 +362,10 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         </DocLinesTable>
 
         <DocFormFooter inDialog>
+          <Button variant="outline" onClick={guard.requestClose} disabled={busy}>Huỷ</Button>
           <Button onClick={submit} disabled={busy}>{busy ? 'Đang tạo phiếu…' : 'Tạo phiếu xuất điều chỉnh'}</Button>
         </DocFormFooter>
+        {guard.dialog}
       </DialogContent>
     </Dialog>
   )

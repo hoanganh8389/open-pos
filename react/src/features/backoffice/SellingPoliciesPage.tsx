@@ -145,7 +145,7 @@ export default function SellingPoliciesPage() {
 function PolicyDetail({ row, onClose }: { row: PolicyRow | null; onClose: () => void }) {
   return (
     <Dialog open={row !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-3xl">
+      <DialogContent restoreFocus className="sm:max-w-3xl">
         {row && (
           <>
             <DialogHeader>

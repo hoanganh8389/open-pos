@@ -79,7 +79,7 @@ export function ReturnAdjustmentDialog({ item, onClose, onDone }: { item: Einvoi
 
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-5xl">
+      <DialogContent restoreFocus className="sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Kiểm tra hóa đơn điều chỉnh trước khi gửi thuế · {item.local_ledger_code || '-'}</DialogTitle>
           <DialogDescription>

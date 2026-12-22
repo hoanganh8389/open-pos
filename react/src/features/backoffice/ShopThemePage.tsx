@@ -118,7 +118,7 @@ export default function ShopThemePage() {
       </PageState>
 
       <AlertDialog open={pending !== null} onOpenChange={(o) => !o && !save.isPending && setPending(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent restoreFocus>
           <AlertDialogHeader>
             <AlertDialogTitle>Đổi giao diện bán hàng?</AlertDialogTitle>
             <AlertDialogDescription>

@@ -81,7 +81,7 @@ export function TaxStatusDetailDialog({ item, onClose }: { item: EinvoiceStatusR
   return (
     <>
       <Dialog open onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent restoreFocus className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
               {isReturn ? 'Chi tiết phiếu hoàn' : 'Chi tiết phiếu bán hàng'} · {i.local_ledger_code || '-'}
@@ -210,7 +210,7 @@ function EmailPortalDialog({ item, onClose }: { item: EinvoiceStatusRow; onClose
 
   return (
     <Dialog open onOpenChange={(o) => !o && !send.isPending && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent restoreFocus className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Gửi email hóa đơn · {item.local_ledger_code}</DialogTitle>
           <DialogDescription>Gửi qua portal Viettel tới một hoặc nhiều địa chỉ.</DialogDescription>

@@ -106,7 +106,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
   return (
     <>
       <Dialog open={orderId !== null && returning === null} onOpenChange={(v) => !v && onClose()}>
-        <DialogContent className="sm:max-w-4xl">
+        <DialogContent restoreFocus className="sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               Đơn {o?.code} {o && <Badge variant={o.status === 'completed' ? 'outline' : 'secondary'}>{STATUS_LABEL[o.status]}</Badge>}

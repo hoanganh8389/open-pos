@@ -48,7 +48,7 @@ function ActionDialog({
   }
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent restoreFocus className="sm:max-w-md">
         <form onSubmit={submit} className="grid gap-3">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -221,7 +221,7 @@ export function CqtLogDialog({ item, onClose }: { item: EinvoiceStatusRow; onClo
   )
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent restoreFocus className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Nhật ký gửi thuế · {item.local_ledger_code || '-'}</DialogTitle>
           <DialogDescription>Xem trạng thái &amp; lịch sử gửi hóa đơn của đơn hàng này.</DialogDescription>
