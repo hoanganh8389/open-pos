@@ -316,3 +316,7 @@ Nguồn 5102dc991b6ba6d79469f3d690f84a59adc0e6c6. Document review, email, issue 
 ## Retire the obsolete PHP checkout scripts · 2026-12-22
 
 Nguồn 10d93e63ff07ed66e7fe1b9deaaf8de77c586204. Remove 19 scripts whose only loader was the retired checkout PHP. Preserve shared assets and legacy fixtures. Browser checkout, promotions and after-sale passed 19 cases. The WordPress shell asserts the retired scripts are absent. Vitest 1275, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
+
+## Isolate offline promotion state by WordPress site and branch · 2026-12-22
+
+Nguồn c334a83484e50e02ea1969271b22b62f283ba6d7. Scope cached results and policy snapshots by site and branch in memory and IndexedDB. Tests cover reload, wrong dates and separate site and branch combinations. Real staging signoff is pending. Vitest 1276, React E2E 68, WordPress E2E 2, REST 268, trace 8, ZIP và rollback đạt.
