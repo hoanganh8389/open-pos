@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-22 · Phase 8 · 35385e7098decccfc85802c89f7988875800359b · hybrid · kiểm thử cục bộ
+2026-12-22 · Phase 9 · 7cd30476d268cee996058eb32cc060a5b28cd2cf · hybrid · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 29.2% · 21/72
 - Nghiệm thu · 8.3% · 6/72
@@ -32,4 +32,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 14.8% · 4/27 | 14.8% · 4/27 |
 
-Chạy cổng local từ bản Git sạch và xác minh liên kết trace xuyên bridge với Accounting Core trên môi trường được phép.
+Đối chiếu staging Accounting và chạy lại GitHub Actions sau khi runner được mở.
