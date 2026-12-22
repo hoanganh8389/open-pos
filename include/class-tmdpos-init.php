@@ -491,37 +491,6 @@ if (!class_exists('Tmdpos_Init')) {
 
             }
 
-            // Enqueue assets cho Stock Max Existing page
-            if (is_page('pos-stock-max-existing')) {
-                wp_enqueue_style('tmdpos-stock-max-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-stock-max.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-stock-max.css'));
-                wp_enqueue_script('tmdpos-stock-max-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-stock-max.js', array('jquery'), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stock-max.js'), true);
-
-                wp_localize_script('tmdpos-stock-max-js', 'TgsPosSmr', array(
-                    'ajaxUrl' => admin_url('admin-ajax.php'),
-                    'nonce' => wp_create_nonce('tmd_pos_nonce'),
-                    'currentBlogId' => get_current_blog_id(),
-                ));
-            }
-
-            // Enqueue assets cho Stock Max New page
-            if (is_page('pos-stock-max-new')) {
-                wp_enqueue_style('tmdpos-stock-max-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-stock-max.css', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-stock-max.css'));
-                wp_enqueue_script('tmdpos-stock-max-new-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-stock-max-new.js', array('jquery'), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stock-max-new.js'), true);
-
-                wp_localize_script('tmdpos-stock-max-new-js', 'TgsPosSmrNew', array(
-                    'ajaxUrl' => admin_url('admin-ajax.php'),
-                    'nonce' => wp_create_nonce('tmd_pos_nonce'),
-                    'currentBlogId' => get_current_blog_id(),
-                ));
-            }
-
-            if (is_page('pos-stock-report')) {
-                wp_enqueue_script('tmdpos-stock-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-stock-report.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stock-report.js'), true);
-                wp_localize_script('tmdpos-stock-report-js', 'posStockReport', array(
-                    'ajaxUrl' => admin_url('admin-ajax.php'),
-                    'nonce' => wp_create_nonce('tmd_pos_nonce'),
-                ));
-            }
         }
 
         /**
