@@ -279,10 +279,6 @@
         "finding": "RULE-8-F1",
         "note": "Handwritten legacy JS still shipped (14 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12)."
       },
-      "legacy-js:assets/js/pos-order-recon.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (14 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12)."
-      },
       "legacy-js:assets/js/pos-pagination.js": {
         "finding": "RULE-8-F1",
         "note": "Handwritten legacy JS still shipped (14 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12)."
@@ -292,10 +288,6 @@
         "note": "Handwritten legacy JS still shipped (14 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12)."
       },
       "legacy-js:assets/js/pos-return-tax-preview.js": {
-        "finding": "RULE-8-F1",
-        "note": "Handwritten legacy JS still shipped (14 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12)."
-      },
-      "legacy-js:assets/js/pos-shift-close.js": {
         "finding": "RULE-8-F1",
         "note": "Handwritten legacy JS still shipped (14 MIGRATE + 4 UNKNOWN per MIGRATION.md 22/12)."
       },
