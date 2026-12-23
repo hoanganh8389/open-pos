@@ -14,7 +14,8 @@ export type BranchRef = S['BranchRef']
 export type AuthTokens = S['AuthTokens']
 export type CodeName = S['CodeName']
 export type PaymentMethod = S['PaymentMethod']
-export type Bootstrap = S['Bootstrap']
+// [2026-12-23 10:59 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 4: serverNow = giờ máy chủ kế toán lúc trả lời (ISO 8601) để đo lệch giờ; máy chủ cũ không gửi (đóng góp)
+export type Bootstrap = S['Bootstrap'] & { serverNow?: string }
 export type SequenceReservation = S['SequenceReservation']
 
 // Danh mục, tồn Ⓐ

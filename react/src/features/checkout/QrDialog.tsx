@@ -7,6 +7,7 @@ import { api, ApiError } from '@/api/client'
 import { qrGateway, type QrSession } from '@/api/qrGateway'
 import type { Order } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { secondsLeft, skewMessage, skewWarn, useClockSkew } from '@/core/clockSkew'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
@@ -159,8 +160,10 @@ function QrPanel({ order: initial, onPaid, onCancelled, onClose }: Omit<Props, '
     }
   }
 
-  const expiresAt = Date.parse(session?.expiresAt ?? qr.expiresAt)
-  const left = Math.max(0, Math.round((expiresAt - now) / 1000))
+  // [2026-12-23 10:59 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 4: đếm ngược theo giờ máy chủ kế toán (giờ máy + độ lệch đo được) — hạn mã do
+  // máy chủ đặt theo giờ của nó; máy chủ / máy thu ngân lệch giờ thì trước đây báo hết hạn ngay. Lệch > 1 phút → cảnh báo đỏ (đóng góp)
+  const skewMs = useClockSkew((s) => s.skewMs)
+  const left = secondsLeft(session?.expiresAt ?? qr.expiresAt, now, skewMs)
   const expired = left === 0 || session?.status === 'expired'
   const isSplit = order.payment.mode === 'split'
 
@@ -175,6 +178,12 @@ function QrPanel({ order: initial, onPaid, onCancelled, onClose }: Omit<Props, '
           Khách quét mã, giữ nguyên nội dung chuyển khoản. Tiền về, đơn tự chốt.
         </DialogDescription>
       </DialogHeader>
+
+      {skewWarn(skewMs) && (
+        <p role="alert" data-testid="qr-clock-skew" className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm font-medium text-destructive">
+          {skewMessage(skewMs!)}
+        </p>
+      )}
 
       {openError ? (
         <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">

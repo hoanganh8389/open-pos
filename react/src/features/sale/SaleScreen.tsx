@@ -39,7 +39,7 @@ import { PageTabHost } from './legacy/PageTabHost'
 import { ExchangeBanner, PendingOrderBanner } from './parts/SaleBanners'
 import { SaleFooterCompact } from './parts/SaleFooterCompact'
 import { CheckoutDialogs, NoteDialog, PromoQuickDialog } from './parts/SaleDialogs'
-import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
+import { ClockSkewWarning, ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 // [2026-11-30 09:55 AM Võ Hoàng] NT-BH-073: đơn giao trả trước — nút Giao hàng, phí ship cộng vào tổng phải trả (đóng góp)
 import { localBusinessDate, missingReason } from '@/features/checkout/checkout'
 import { useCodePoolKeeper } from '@/features/fallback/codePool'
@@ -404,6 +404,7 @@ export default function SaleScreen() {
                 onSaleSourceChange={(code) => setSaleSource(tab.id, code)}
               />
               <ConnectionWarning bootError={boot.isError} catalog={catalog.data} />
+              <ClockSkewWarning />
             </div>
           </section>
 
