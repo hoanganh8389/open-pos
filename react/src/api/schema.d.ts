@@ -1757,6 +1757,224 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/pos/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Khởi động màn bán từ bảng WP (chi nhánh, người dùng, hình thức TT bảng G4b / Tiền mặt, kênh bán, phiên bản danh mục)
+         * @description Như GET /pos/bootstrap của kế toán. Khác: reservedCodes.sale rỗng (WP chưa cấp số — G5), openShift là ca theo ngày, returnPolicy mặc định 3 ngày / same_shop, features tắt (cài đặt BH17 chưa kéo về WP). lastSale / lastReturn nhận rồi bỏ qua.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Trống hoặc đúng mã chi nhánh của site */
+                    branch?: string;
+                    lastSale?: number;
+                    lastReturn?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bootstrap */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BootstrapEnvelope"];
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/pos/catalog/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh mục bán của site từ bảng mạng (tgs_catalog_table) + giá / ĐVT theo bảng giá của site (TGS_POS_Price_List) */
+        get: {
+            parameters: {
+                query?: {
+                    branch?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Danh mục, version dạng wp-{số mã}-{lần sửa} */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["CatalogSnapshot"];
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/pos/catalog/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tìm mặt hàng (mã, mã vạch, tên đủ mọi từ) trong danh mục WP, tối đa 50 */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    branch?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["ProductList"];
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/pos/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tồn của site theo mã — sổ local_ledger đã duyệt (loại 1/2/3/21) + chuyển kho mạng; held 0, z 0, có thể âm */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Tối đa 200 mã */
+                    skus?: string;
+                    branch?: string;
+                    /** @description WP chưa có kho quà riêng — gift = tồn của site */
+                    scope?: "sale" | "gift";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Tồn */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["StockLevel"][];
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/pos/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tra khách — local_ledger_person (loại 2) của site rồi global_customer_directory; q rỗng = khách mua gần nhất ở site; tối đa 20 */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    scope?: "branch" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Khách, SĐT trùng đúng đứng đầu */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["Customer"][];
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tgs-pos/v1/cskh": {
         parameters: {
             query?: never;

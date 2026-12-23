@@ -900,6 +900,111 @@ paths:
                 properties:
                   ok: { const: true }
                   data: { $ref: '#/components/schemas/CorePolicyList' }
+  # [2026-12-23 Nguyễn Văn Thủy] G3 (KE-HOACH-DOC-LAP-KE-TOAN §5): API đọc ở WP CÙNG HỢP ĐỒNG với /pos/* của kế toán — cùng đường sau
+  # tiền tố, cùng khuôn { ok, data } và khuôn G1 (react/src/api/inbound/schemas.ts). Chỉ đọc, chưa nối màn bán (React vẫn gọi kế toán).
+  # Cookie đăng nhập + nonce wp_rest, quyền dùng POS ở site đang mở (TGS_POS_Permission::site_access_error); `branch` khác chi nhánh của
+  # site → 403 POS-AUTH-FORBIDDEN_BRANCH. Lỗi: khuôn WpError kèm { ok: false, error: { code, message } }. Header X-TGS-POS-Source: wp;
+  # X-TGS-POS-Fallback liệt kê nguồn dự phòng đã dùng (payment=cash-only, channel=pos-list, stock-gift=sale…).
+  /tgs-pos/v1/pos/bootstrap:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — bán độc lập (G3, chỉ đọc)]
+      summary: Khởi động màn bán từ bảng WP (chi nhánh, người dùng, hình thức TT bảng G4b / Tiền mặt, kênh bán, phiên bản danh mục)
+      description: >-
+        Như GET /pos/bootstrap của kế toán. Khác: reservedCodes.sale rỗng (WP chưa cấp số — G5), openShift là ca theo ngày, returnPolicy
+        mặc định 3 ngày / same_shop, features tắt (cài đặt BH17 chưa kéo về WP). lastSale / lastReturn nhận rồi bỏ qua.
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: branch, in: query, schema: { type: string, maxLength: 32 }, description: Trống hoặc đúng mã chi nhánh của site }
+        - { name: lastSale, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: lastReturn, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Bootstrap
+          content: { application/json: { schema: { $ref: '#/components/schemas/BootstrapEnvelope' } } }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/pos/catalog/snapshot:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — bán độc lập (G3, chỉ đọc)]
+      summary: Danh mục bán của site từ bảng mạng (tgs_catalog_table) + giá / ĐVT theo bảng giá của site (TGS_POS_Price_List)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: branch, in: query, schema: { type: string, maxLength: 32 } }
+      responses:
+        '200':
+          description: Danh mục, version dạng wp-{số mã}-{lần sửa}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/CatalogSnapshot' }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/pos/catalog/search:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — bán độc lập (G3, chỉ đọc)]
+      summary: Tìm mặt hàng (mã, mã vạch, tên đủ mọi từ) trong danh mục WP, tối đa 50
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: branch, in: query, schema: { type: string, maxLength: 32 } }
+      responses:
+        '200': { $ref: '#/components/responses/ProductList' }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/pos/stock:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — bán độc lập (G3, chỉ đọc)]
+      summary: Tồn của site theo mã — sổ local_ledger đã duyệt (loại 1/2/3/21) + chuyển kho mạng; held 0, z 0, có thể âm
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: skus, in: query, schema: { type: string, maxLength: 4000 }, description: Tối đa 200 mã, cách nhau dấu phẩy }
+        - { name: branch, in: query, schema: { type: string, maxLength: 32 } }
+        - { name: scope, in: query, schema: { type: string, enum: [sale, gift], default: sale }, description: WP chưa có kho quà riêng — gift = tồn của site }
+      responses:
+        '200':
+          description: Tồn
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { type: array, items: { $ref: '#/components/schemas/StockLevel' } }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/pos/customers:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — bán độc lập (G3, chỉ đọc)]
+      summary: Tra khách — local_ledger_person (loại 2) của site rồi global_customer_directory; q rỗng = khách mua gần nhất ở site; tối đa 20
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: scope, in: query, schema: { type: string, enum: [branch, all], default: branch } }
+      responses:
+        '200':
+          description: Khách, SĐT trùng đúng đứng đầu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { type: array, items: { $ref: '#/components/schemas/Customer' } }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
   # Các đường dưới đây là REST của website (tgs_pos TGS_POS_Backoffice_Rest): cookie đăng nhập + nonce wp_rest, quyền dùng POS ở
   # site đang mở. Phản hồi theo khuôn REST của WP (không bọc ok / data); lỗi là WpError.
   /tgs-pos/v1/cskh:

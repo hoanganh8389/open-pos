@@ -1366,3 +1366,27 @@ Gốc feat/pos-tich-hop-framework-dot2 (2311b0ec); origin/dev không đổi kể
 | WP tạm: test-cong-tac-noi-ke-toan · mac-dinh-react · legacy-script-loader · header-menu · bridge-trace-rest · hieu-ung-dip-le · phieu-chuyen-tien-theo-shop · hang-rao-cau-join | 64/64 (0 SKIP) · 15/15 · 6/6 · 9/9 · 8/8 · 20/20 · 10/10 · 14/14 |
 
 Sau khi chạy: tắt 6 máy php -S của WP tạm; trả thư mục plugin từ tar (355 tệp, trùng danh sách); wp-config trùng bản trước (tạm thêm điều kiện TGS_TEST_NO_API_BASE lúc chạy); xoá bảng phase_test, nạp lại dump trước lượt, dump lại so: 0 dòng khác (480419 byte, 177 bảng, 0 người dùng sec_* / cttest_*); tắt MariaDB tạm. Không đụng CSDL site thật, không bật Docker.
+
+## G3 · API đọc ở WP cùng hợp đồng kế toán · 23/12/2026 · feat/pos-g3-api-doc-wp
+
+Gốc feat/pos-tich-hop-framework-dot3 (0242761f); origin/dev không có commit mới (e3e28c51 đã nằm trong gốc). Chỉ commit trên máy, chưa đẩy. Chưa nối vào màn bán (đường bán không đổi, React và dist không đổi).
+
+Năm route chỉ đọc `GET /wp-json/tgs-pos/v1/pos/{bootstrap, catalog/snapshot, catalog/search, stock, customers}` (includes/class-tgs-pos-doc-lap-rest.php) trả cùng khuôn `{ ok:true, data }` như `/pos/*` của kế toán; lỗi giữ khuôn WP và thêm `{ ok:false, error:{ code, message } }` khi qua HTTP. Quyền: cookie + nonce như mọi route POS, cổng site TGS_POS_Rest_Guard / TGS_POS_Permission::site_access_error (403 POS-AUTH-FORBIDDEN_SITE), chưa đăng nhập 401, `branch` khác chi nhánh của shop 403 POS-AUTH-FORBIDDEN_BRANCH, shop chưa có mã chi nhánh 503 POS-WP-BRANCH_MISSING. Nguồn: bảng mạng (tgs_catalog_table → TGS_POS_Catalog_Table → base_prefix), Bảng gốc / bảng giá qua TGS_POS_Price_List, sổ local_ledger của shop, khách local_ledger_person + global_customer_directory. tsm / cầu nối chỉ gọi sau class_exists / function_exists. Mã con (HSD, clip, chương trình, chia) bị loại; mã Z (biến thể internal) giữ dù có mã cha, như kế toán.
+
+| Lệnh | Kết quả |
+|---|---|
+| npm run check | tsc, ESLint, contract:check (43 lời gọi), Vitest 174 tệp 1630/1630 (wpG3.test.ts 7: 5 phản hồi WP qua inspectInbound = null; guard vẫn chặn thuế 37, giá âm, trùng mã, chi nhánh lạ, mã không hỏi) |
+| npm run gates · gates:test (PHP 8.2.29) | 18/18 (GATE-7 snapshot +7 đăng ký: 5 route G3, rest_post_dispatch thứ hai, rest_api_init +2; kèm 2 đăng ký có sẵn của đợt 3 chưa vào snapshot) · 27/27 |
+| php -l mọi tệp PHP tracked | 194/194 |
+| check-wp-rest-contract.mjs · check-api-contract (fingerprint mới) · node --test tools/*.test.mjs + check-api-contract.test | 94 ↔ 98 · khớp · 19 + 4 |
+| PHP độc lập | route parity 149/149 · network-pos-permissions 17 · price-rules đạt |
+| WP tạm: tests/test-doc-lap-rest.php tsm bật · tsm TẮT (P-0) | 75/75 · 77/77; snapshot trùng byte hai chế độ; 6 mã chép từ phản hồi kế toán local-staging: giá, thuế, ĐVT, tỉ lệ, ĐVT mặc định, biến thể, gửi thuế, itemId, mã vạch trùng 100%; tồn duyệt / chưa duyệt / âm / shop khác; khách shop khác không lộ; SQLi trong q trả rỗng |
+| WP tạm: test-security-matrix.php (6 máy php -S) | 2731/0 (115 thao tác REST, 129 action AJAX; +130 ca G3: mỗi route nhân viên đúng shop 200, nhân viên / quản trị shop khác 403 POS-AUTH-FORBIDDEN_SITE kèm { ok:false }, ẩn danh 401, branch shop khác 403 POS-AUTH-FORBIDDEN_BRANCH, nonce người khác / cookie hết hạn / phiên huỷ, thăm dò sqli / union / SLEEP / xss); KNOWN SEC-05 2, SEC-04 1, AJAX-OPEN 8 như cũ |
+| WP tạm: 9 bộ REST | 268/268 |
+| WP tạm: vòng đời (plugin gốc của bản WP tạm → nhánh G3) · chu trình | 7/7 · 17/17 (139 bảng, 27 tuỳ chọn site, 9 mạng; 0 tuỳ chọn mới) |
+| Hiệu năng: danh mục thật (bản chép 6 bảng mạng của site local bằng SELECT / mysqldump, nạp vào WP tạm) | snapshot 7.584 mã, 2,5 MB JSON (300 KB gzip), 195–400 ms trong tiến trình PHP (5 lần), đỉnh bộ nhớ 82 MB; search 20–48 ms (50 kết quả); stock 200 mã 7–13 ms; bootstrap 13–23 ms; customers 4–8 ms |
+| So WP ↔ kế toán (tools/so-sanh-doc-lap.mjs, mẫu kế toán local-staging 346 mã vì kế toán thật đang tắt) | 344/346 mã có ở WP; 16 dòng lệch trường chính ở 13 mã: thuế chưa kéo 9 (WP null, kế toán 8 — SYNC_TAX tắt, G4 xử lý), giá ĐVT 3 + giá cơ bản 2 (100021001 325.000 ↔ 293.000, 160219002 14.000 ↔ 13.000, R1A Lốc 400.000 ↔ chưa đặt), thiếu ở WP 2 (11005100103Z, SHIPNOUNIT chưa kéo); 7.238 mã chỉ có ở WP (hàng HTSoft cũ, mẫu kế toán nhỏ). So trên UAT với kế toán thật còn mở |
+
+Sau khi chạy: tắt 6 máy php -S và MariaDB tạm của lượt này; nạp lại dump trước lượt (177 bảng); trả thư mục plugin từ tar; xoá bản WP tạm. Không ghi CSDL site thật (chỉ SELECT / mysqldump đọc 6 bảng danh mục), không bật Docker.
+
+**Còn mở:** so trên UAT với kế toán thật; payment chỉ có Tiền mặt khi chưa có bảng hình thức TT của G4b (đánh dấu `X-TGS-POS-Fallback: payment=cash-only`); tồn Z chưa tách (z = 0), held = 0; WP chưa có cột khai thuế riêng (declareTax = sendTax); returnPolicy / features / kho quà lấy mặc định; ca và dải số (reservedCodes rỗng) thuộc G5.

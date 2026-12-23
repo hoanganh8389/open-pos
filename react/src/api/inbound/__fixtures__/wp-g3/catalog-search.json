@@ -1,0 +1,31 @@
+[
+    {
+        "id": "01MACQBF4FK67KM8NVXXNGTMVJ",
+        "sku": "G3T-4909411086299",
+        "name": "Trà Sữa Kirin Milk Nhật 1500ml",
+        "unitName": "Chai",
+        "price": 59000,
+        "taxRate": null,
+        "groupCode": "G3T-TK-TRA-CAFE-NUOC-NGOT",
+        "barcode": "",
+        "itemId": "01MACQBF4FK67KM8NVXXNGTMVJ",
+        "parentItemId": null,
+        "variant": "normal",
+        "sendTax": true,
+        "declareTax": true,
+        "units": [
+            {
+                "unit": "Chai",
+                "ratio": 1,
+                "price": 59000,
+                "isDefault": true
+            },
+            {
+                "unit": "Thùng",
+                "ratio": 8,
+                "price": 472000,
+                "isDefault": false
+            }
+        ]
+    }
+]

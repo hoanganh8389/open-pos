@@ -1,0 +1,141 @@
+{
+    "branch": {
+        "code": "TEST02",
+        "name": "Shop 2",
+        "taxCode": "",
+        "address": ""
+    },
+    "user": {
+        "id": "0",
+        "name": "g3_staff2",
+        "roles": []
+    },
+    "menu": [
+        "sale",
+        "orders",
+        "shift",
+        "overview"
+    ],
+    "paymentMethods": [
+        {
+            "code": "TM",
+            "name": "Tiền mặt",
+            "kind": "cash",
+            "accountingCode": "TM"
+        }
+    ],
+    "exportReasons": [
+        {
+            "code": "XBA",
+            "name": "Xuất bán"
+        }
+    ],
+    "saleSources": [
+        {
+            "code": "Gần shop",
+            "name": "Gần shop",
+            "kind": "offline"
+        },
+        {
+            "code": "Giới thiệu",
+            "name": "Giới thiệu",
+            "kind": "offline"
+        },
+        {
+            "code": "Hotline",
+            "name": "Hotline",
+            "kind": "offline"
+        },
+        {
+            "code": "Zalo",
+            "name": "Zalo",
+            "kind": "offline"
+        },
+        {
+            "code": "Website",
+            "name": "Website",
+            "kind": "offline"
+        },
+        {
+            "code": "Khác",
+            "name": "Khác",
+            "kind": "offline"
+        },
+        {
+            "code": "Facebook CT",
+            "name": "Facebook CT",
+            "kind": "offline"
+        },
+        {
+            "code": "Facebook CN",
+            "name": "Facebook CN",
+            "kind": "offline"
+        },
+        {
+            "code": "IG-Tik Tok CT",
+            "name": "IG-Tik Tok CT",
+            "kind": "offline"
+        },
+        {
+            "code": "IG-Tik Tok CN",
+            "name": "IG-Tik Tok CN",
+            "kind": "offline"
+        },
+        {
+            "code": "Livestream CT",
+            "name": "Livestream CT",
+            "kind": "offline"
+        },
+        {
+            "code": "Livestream CN",
+            "name": "Livestream CN",
+            "kind": "offline"
+        },
+        {
+            "code": "TMĐT-Shopee",
+            "name": "TMĐT-Shopee",
+            "kind": "offline"
+        },
+        {
+            "code": "TMĐT-Lazada",
+            "name": "TMĐT-Lazada",
+            "kind": "offline"
+        }
+    ],
+    "minTotal": 0,
+    "returnPolicy": {
+        "days": 3,
+        "crossShop": "same_shop"
+    },
+    "openShift": {
+        "id": "ngay-2026-12-23",
+        "openedAt": "2026-12-23T00:00:00+07:00"
+    },
+    "requireOpenShift": false,
+    "reservedCodes": {
+        "sale": []
+    },
+    "coreVersion": "",
+    "catalogVersion": "wp-fixture",
+    "promotionsVersion": "",
+    "warehouses": {
+        "sale": "",
+        "gift": null,
+        "giftIssue": null
+    },
+    "codeFormat": "legacy",
+    "manualPromo": false,
+    "features": {
+        "customerEdit": false,
+        "stockOthers": false,
+        "sellOnCredit": false,
+        "onlineOrders": false,
+        "invoiceHold": false,
+        "shipCollect": false,
+        "giftZ": true
+    },
+    "receipt": {
+        "logoUrl": "",
+        "website": ""
+    }
+}

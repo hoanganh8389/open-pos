@@ -346,6 +346,8 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-thiet-lap-rest.php';
     // [2026-11-25 Võ Hoàng] Màn React tạo / sửa đề nghị chuyển kho — REST chạy đúng AJAX cũ tgs_pos_poa_* (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-de-nghi-rest.php';
+    // [2026-12-23 Nguyễn Văn Thủy] G3 — API đọc ở WP cùng hợp đồng /pos/* của kế toán, chỉ đọc, chưa nối màn bán (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-doc-lap-rest.php';
     // [2026-11-26 Võ Hoàng] Đề nghị điều chuyển (POS React): tồn + chi nhánh nhận đọc từ kế toán (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-de-nghi-ketoan.php';
     // Bản sao sổ từ kế toán: app Core tgs-wp gửi sự kiện máy bán (webhook ký HMAC) → local_ledger của shop (D17).

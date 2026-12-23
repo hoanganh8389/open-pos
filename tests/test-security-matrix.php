@@ -522,6 +522,52 @@ check('POS-SEC-09: ẩn danh gọi check_payment_status → 400 "0"', $sec09anon
 check('POS-SEC-09: tgs_pos_regenerate_payment_qr vẫn đăng ký (chỉ gỡ đúng một action)', in_array('tgs_pos_regenerate_payment_qr', $ajax_actions, true));
 
 /* ------------------------------------------------------------------ */
+/* 5c. G3 — API đọc ở WP cùng hợp đồng kế toán (tgs-pos/v1/pos/*)      */
+/* ------------------------------------------------------------------ */
+
+// [2026-12-23 Nguyễn Văn Thủy] G3: chỉ thành viên đúng shop đọc được shop đó; không có đường đọc shop khác qua tham số branch; lỗi mang
+// khuôn kế toán { ok:false, error } qua HTTP (rest_post_dispatch). Các route này cũng đã nằm trong vòng 1–2 (liệt kê lúc chạy) (đóng góp)
+if (class_exists('TGS_POS_Doc_Lap_Rest')) {
+    switch_to_blog($SITE); $g3_b2 = TGS_POS_Doc_Lap_Rest::branch_code(); restore_current_blog();
+    switch_to_blog($OTHER); $g3_b3 = TGS_POS_Doc_Lap_Rest::branch_code(); restore_current_blog();
+    check('G3: hai shop có mã chi nhánh khác nhau', $g3_b2 !== '' && $g3_b3 !== '' && strtoupper($g3_b2) !== strtoupper($g3_b3), "$g3_b2 / $g3_b3");
+    $g3 = ['/tgs-pos/v1/pos/bootstrap' => [], '/tgs-pos/v1/pos/catalog/snapshot' => [], '/tgs-pos/v1/pos/catalog/search' => ['q' => 'zz'],
+        '/tgs-pos/v1/pos/stock' => ['skus' => 'ZZSEC000'], '/tgs-pos/v1/pos/customers' => ['q' => '0912']];
+    foreach ($g3 as $route => $q) {
+        $own = rest('GET', $SITE, $route, $S['staff2'], ['query' => $q]);
+        check("G3 nhân viên shop đọc shop mình → 200 { ok:true }: $route", $own['status'] === 200 && ($own['json']['ok'] ?? null) === true, $own['status'] . ' ' . substr($own['body'], 0, 200));
+        $own3 = rest('GET', $OTHER, $route, $S['staff3'], ['query' => $q]);
+        check("G3 nhân viên shop khác đọc shop CỦA MÌNH → 200: $route", $own3['status'] === 200 && ($own3['json']['ok'] ?? null) === true, $own3['status'] . ' ' . substr($own3['body'], 0, 200));
+        foreach (['staff3' => $SITE, 'admin2' => $OTHER] as $who => $blog) {
+            $x = rest('GET', $blog, $route, $S[$who], ['query' => $q]);
+            check("G3 thành viên shop khác bị 403 POS-AUTH-FORBIDDEN_SITE + khuôn { ok:false, error }: $who → site $blog $route",
+                site_gate($x) && ($x['json']['ok'] ?? null) === false && ($x['json']['error']['code'] ?? '') === 'POS-AUTH-FORBIDDEN_SITE', $x['status'] . ' ' . substr($x['body'], 0, 200));
+        }
+        $anon = rest('GET', $SITE, $route, null, ['query' => $q]);
+        check("G3 chưa đăng nhập → 401 + { ok:false }: $route", $anon['status'] === 401 && ($anon['json']['ok'] ?? null) === false, $anon['status'] . ' ' . substr($anon['body'], 0, 200));
+        if ($route !== '/tgs-pos/v1/pos/customers') {
+            $cross = rest('GET', $SITE, $route, $S['staff2'], ['query' => $q + ['branch' => $g3_b3]]);
+            check("G3 branch của shop khác → 403 POS-AUTH-FORBIDDEN_BRANCH, không trả dữ liệu: $route",
+                $cross['status'] === 403 && ($cross['json']['code'] ?? '') === 'POS-AUTH-FORBIDDEN_BRANCH' && !isset($cross['json']['data']['items']), $cross['status'] . ' ' . substr($cross['body'], 0, 200));
+        }
+    }
+    $boot2 = rest('GET', $SITE, '/tgs-pos/v1/pos/bootstrap', $S['staff2']);
+    $boot3 = rest('GET', $OTHER, '/tgs-pos/v1/pos/bootstrap', $S['staff3']);
+    check('G3 bootstrap trả đúng chi nhánh của site đang mở', ($boot2['json']['data']['branch']['code'] ?? '') === $g3_b2 && ($boot3['json']['data']['branch']['code'] ?? '') === $g3_b3);
+    foreach ([['/tgs-pos/v1/pos/catalog/search', 'q'], ['/tgs-pos/v1/pos/customers', 'q'], ['/tgs-pos/v1/pos/stock', 'skus']] as [$route, $param]) {
+        foreach ($probes as $kind => $payload) {
+            $r = rest('GET', $SITE, $route, $S['staff2'], ['query' => [$param => $payload]]);
+            $sqlerr = preg_match('/SQL syntax|mysqli|WordPress database error|You have an error in your SQL/i', $r['body']);
+            check("G3 thăm dò $kind không lỗi / không SQL / JSON: $route", $r['status'] < 500 && !$sqlerr && stripos($r['type'], 'application/json') !== false, $r['status'] . ' ' . substr($r['body'], 0, 200));
+            if ($kind === 'sleep') check("G3 thăm dò SLEEP không làm trễ: $route", $r['ms'] < 2500, $r['ms'] . 'ms');
+            if (strpos($kind, 'sqli') === 0 && $route !== '/tgs-pos/v1/pos/stock') check("G3 thăm dò $kind không mở rộng kết quả: $route", ($r['json']['data'] ?? null) === [], substr($r['body'], 0, 200));
+        }
+    }
+} else {
+    check('G3: lớp TGS_POS_Doc_Lap_Rest có nạp', false);
+}
+
+/* ------------------------------------------------------------------ */
 /* 6. Dọn dẹp + kết quả                                                */
 /* ------------------------------------------------------------------ */
 

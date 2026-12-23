@@ -1,0 +1,165 @@
+{
+    "items": [
+        {
+            "id": "01M7BZ0Z892VEJ4S8H5124DJZN",
+            "sku": "G3T-100021001",
+            "name": "Biomil Plus 1 400g",
+            "unitName": "Lon",
+            "price": 293000,
+            "taxRate": 8,
+            "groupCode": "",
+            "barcode": "5412996110352",
+            "itemId": "01M7BZ0Z892VEJ4S8H5124DJZN",
+            "parentItemId": null,
+            "variant": "normal",
+            "sendTax": true,
+            "declareTax": true,
+            "units": [
+                {
+                    "unit": "Lon",
+                    "ratio": 1,
+                    "price": 293000,
+                    "isDefault": true
+                }
+            ]
+        },
+        {
+            "id": "01M7ENDW9333YFYV1H93YAV0XK",
+            "sku": "G3T-11005100103Z",
+            "name": "Bình sữa quà tặng (không gửi thuế)",
+            "unitName": "Cái",
+            "price": 0,
+            "taxRate": 8,
+            "groupCode": "",
+            "barcode": "",
+            "itemId": "01M7ENDW9333YFYV1H93YAV0XK",
+            "parentItemId": null,
+            "variant": "internal",
+            "sendTax": false,
+            "declareTax": false,
+            "units": []
+        },
+        {
+            "id": "01M7D4YSW2MMANDE26EAZWDBPM",
+            "sku": "G3T-160219002",
+            "name": "Kun XX Mì DD Thịt Nướng Phô Mai 53gx24",
+            "unitName": "Hộp",
+            "price": 13000,
+            "taxRate": 8,
+            "groupCode": "",
+            "barcode": "8936025375505",
+            "itemId": "01M7D4YSW2MMANDE26EAZWDBPM",
+            "parentItemId": null,
+            "variant": "normal",
+            "sendTax": true,
+            "declareTax": true,
+            "units": [
+                {
+                    "unit": "Hộp",
+                    "ratio": 1,
+                    "price": 13000,
+                    "isDefault": true
+                }
+            ]
+        },
+        {
+            "id": "01MACQBD97DE7KFERE0PAT0CSV",
+            "sku": "G3T-4209892217824",
+            "name": "Bút ký Pentel BL57 0.7mm xanh",
+            "unitName": "Cây",
+            "price": 0,
+            "taxRate": null,
+            "groupCode": "G3T-TK-VAT-TU-TIEU-HAO",
+            "barcode": "4209892217824",
+            "itemId": "01MACQBD97DE7KFERE0PAT0CSV",
+            "parentItemId": null,
+            "variant": "normal",
+            "sendTax": true,
+            "declareTax": true,
+            "units": [
+                {
+                    "unit": "Cây",
+                    "ratio": 1,
+                    "price": null,
+                    "isDefault": true
+                }
+            ]
+        },
+        {
+            "id": "01MACQBF4FK67KM8NVXXNGTMVJ",
+            "sku": "G3T-4909411086299",
+            "name": "Trà Sữa Kirin Milk Nhật 1500ml",
+            "unitName": "Chai",
+            "price": 59000,
+            "taxRate": null,
+            "groupCode": "G3T-TK-TRA-CAFE-NUOC-NGOT",
+            "barcode": "",
+            "itemId": "01MACQBF4FK67KM8NVXXNGTMVJ",
+            "parentItemId": null,
+            "variant": "normal",
+            "sendTax": true,
+            "declareTax": true,
+            "units": [
+                {
+                    "unit": "Chai",
+                    "ratio": 1,
+                    "price": 59000,
+                    "isDefault": true
+                },
+                {
+                    "unit": "Thùng",
+                    "ratio": 8,
+                    "price": 472000,
+                    "isDefault": false
+                }
+            ]
+        },
+        {
+            "id": "01MACQBFX6GFCAN71X7X9NZGFM",
+            "sku": "G3T-8809041428826",
+            "name": "Nước Gạo Rice Milk Hàn Quốc 1.5l",
+            "unitName": "Chai",
+            "price": 55000,
+            "taxRate": null,
+            "groupCode": "G3T-TK-TRA-CAFE-NUOC-NGOT",
+            "barcode": "8809041428826",
+            "itemId": "01MACQBFX6GFCAN71X7X9NZGFM",
+            "parentItemId": null,
+            "variant": "normal",
+            "sendTax": true,
+            "declareTax": true,
+            "units": [
+                {
+                    "unit": "Chai",
+                    "ratio": 1,
+                    "price": 55000,
+                    "isDefault": true
+                },
+                {
+                    "unit": "Thùng",
+                    "ratio": 12,
+                    "price": 588000,
+                    "isDefault": false
+                }
+            ]
+        },
+        {
+            "id": "G3T-CHILDZ",
+            "sku": "G3T-CHILDZ",
+            "name": "G3T CHILDZ",
+            "unitName": "",
+            "price": 0,
+            "taxRate": null,
+            "groupCode": "",
+            "barcode": "",
+            "itemId": null,
+            "parentItemId": null,
+            "variant": "internal",
+            "sendTax": false,
+            "declareTax": false,
+            "units": []
+        }
+    ],
+    "version": "wp-fixture",
+    "cursor": "wp-fixture"
+}
