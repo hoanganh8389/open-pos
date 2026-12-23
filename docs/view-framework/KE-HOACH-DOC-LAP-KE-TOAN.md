@@ -451,7 +451,7 @@ Thứ tự: G0 (ký) ‖ G1 + G2 + G3 + G4 làm ngay → (ADR đã ký, đã bá
 - [x] C2 BH10 lúc WP sập được để Chưa thu tiền (nợ ở kế toán TK 131), ngoại lệ "không nợ, không dư" — anh Hoàng chốt 23/12/2026.
 - [x] Shop đã nối = dấu "đã từng nối kế toán" lưu ở POS; tắt cầu nối không chặn bán, xuống bán dự phòng (P-0) — anh Hoàng chốt 23/12/2026; làm ở nhánh `feat/pos-ban-bo-msw-sec09`.
 - [ ] Kiểm khi làm G6b: khoá API cầu nối có `phieu-ban:read` chưa; `GET /docs/:id` có số bản sổ không (UNKNOWN).
-- [ ] Đếm lại số mã lệch thuế (449 theo bridge, D19 ghi 1.021).
+- [ ] Đếm lại số mã lệch thuế (449 theo bridge, D19 ghi 1.021). **G4a 23/12 (đã làm phần đọc được):** hai số khác ảnh chụp WP + khác phạm vi, không so được; 1.021 mã D19 nay đã sửa bên WP; lệch so với kế toán thật = UNKNOWN (Docker tắt), cận dưới 341 mã WP chưa khai (mã mới bridge kéo về khi `SYNC_TAX` tắt). Đếm chuẩn bằng `wp tgs-acc tax-diff` khi bật kế toán — open-ketoan-bridge `docs/G4A-CONG-KIEM-DU-LIEU-CHU.md` (nhánh `feat/g4a-cong-kiem-du-lieu-chu`, chưa đẩy).
 
 ---
 
@@ -572,6 +572,6 @@ Chạy trên máy local và UAT, bản gộp dev mới nhất, dựng `build:hyb
 4. **P-0 ý 4 "POS tự đứng, không có kế toán thì nhập tay tsm".** Q1 mặc định chặn site chưa từng nối. Không trái P-0 vì tắt công tắc là về đúng P-0, nhưng TGS mặc định chặn. Hiện trạng trái P-0: tắt plugin cầu nối / mất cấu hình thì POS coi là "chưa nối" và chặn bán; sửa (chốt 23/12/2026) bằng dấu "đã từng nối" lưu ở POS, tắt cầu nối thì xuống bán dự phòng — nhánh `feat/pos-ban-bo-msw-sec09`.
 5. **~~Kế toán bán thay cần màn bán ở kế toán~~ — đã gỡ 23/12/2026 theo góp ý anh Hoàng: dùng BH10 có sẵn.** open-ketoan đã có BH10 (phiếu bán nhập tay, có Loại bán = Bán lẻ, khách lẻ, thu tiền ngay), số `BH` + yyMM + 6 số theo cửa hàng, vốn tách khỏi số đơn POS; phiếu duyệt đã tự về `local_ledger` qua sự kiện + cầu nối. Không cần màn mới, không cần dãy `KT`, không việc ở repo open-ketoan. Còn vênh nhỏ: hướng dẫn ghi "bán lẻ tại quầy đi máy bán POS" (cần câu ngoại lệ lúc WP sập), C1 và C2 ở §4.3 đã chốt 23/12/2026 (đơn POS trả lúc WP sập: chờ POS lên lại trả ở POS; hàng BH10 trả: sang kế toán BH11; BH10 được ghi nợ ở kế toán).
 6. **D2 / Q17 cũ (khách thuộc kế toán).** Q7 đổi sang tạo ở WP. ADR G0 ghi đè.
-7. **Số mã lệch thuế:** bridge ghi 449, D19 (30/10) ghi 1.021. Cần đếm lại trước G4.
+7. **Số mã lệch thuế:** bridge ghi 449, D19 (30/10) ghi 1.021. Cần đếm lại trước G4. *(G4a 23/12: xem mục kiểm ở trên; điều kiện bật `SYNC_TAX` là `wp tgs-acc tax-diff` báo LỆCH 0.)*
 8. **D8/D21 "chuyển cả mạng cùng lúc".** Q11 không shop thử, khớp tinh thần; nhưng kế hoạch giữ công tắc theo shop để quay về từng shop.
 9. **"POS không nợ, không dư" (29/11, luật TGS).** Chốt 23/12/2026: BH10 kế toán lập lúc WP/POS sập được để *Chưa thu tiền* như bán buôn — ngoại lệ vì phiếu do kế toán lập, không phải POS. Nợ ở kế toán (TK 131); bản sao về WP không tạo nợ trong ca / két POS.
