@@ -3,6 +3,7 @@ import { request } from './client'
 import { submitOrder } from './orders'
 import type { OrderDraft } from './types'
 
+
 afterEach(() => vi.unstubAllGlobals())
 
 function respond(body: unknown, status = 200, id = 'trace-123') {
@@ -30,7 +31,8 @@ it('keeps the server request ID while normalizing accounting errors', async () =
 
 it('does not settle or repeat a payment on a mismatched order snapshot', async () => {
   const mock = respond({ ok: true, data: { order: { id: 'other', code: 'X' }, nextReservedCodes: [] } })
-  await expect(submitOrder({ id: 'expected' } as OrderDraft, 'key')).rejects.toMatchObject({ code: 'BAD_RESPONSE', requestId: 'trace-123' })
+  // G1: bản chụp đơn thiếu / lệch bị lớp kiểm api/inbound chặn trước (mã POS-API-BAD_RESPONSE), vẫn giữ mã yêu cầu, không gửi lại.
+  await expect(submitOrder({ id: 'expected' } as OrderDraft, 'key')).rejects.toMatchObject({ code: 'POS-API-BAD_RESPONSE', requestId: 'trace-123' })
   expect(mock).toHaveBeenCalledTimes(1)
 })
 
