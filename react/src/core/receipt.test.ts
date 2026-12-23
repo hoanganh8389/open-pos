@@ -152,9 +152,9 @@ describe('bill: tiền ship thu hộ + hoá đơn chờ kế toán', () => {
     expect(r.payment.map((x) => x.value)).toEqual(['692.000', '700.000', '8.000'])
   })
 
-  it('đơn chờ kế toán phát hành: cuối bill ghi "Hoá đơn: kế toán phát hành sau"; đơn thường không có', () => {
+  it('chốt 23/12: đơn chờ kế toán phát hành cũng không in dòng "Hoá đơn: kế toán phát hành sau"', () => {
     const r = buildReceipt({ ...order, einvoiceHold: { status: 'waiting' } }, { store: { name: 'Shop 1' }, cashier: 'A' })
-    expect(r.footer.flat()).toContain('Hoá đơn: kế toán phát hành sau')
+    expect(r.footer.flat()).not.toContain('Hoá đơn: kế toán phát hành sau')
     expect(m0().footer.flat()).not.toContain('Hoá đơn: kế toán phát hành sau')
   })
 })
