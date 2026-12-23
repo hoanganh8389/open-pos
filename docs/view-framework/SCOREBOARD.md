@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-22 · Phase 9 · 9a3d56895199fbe4698af1b9c73d94485685e888 · hybrid · tích hợp đợt 2 (feat/pos-tich-hop-framework-dot2) · kiểm thử cục bộ
+2026-12-23 · Phase 9 · 7c7996e2a172fc00929f62fc56f0692de47393e8 · hybrid · tích hợp đợt 3 (feat/pos-tich-hop-framework-dot3) · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 48.6% · 35/72
 - Nghiệm thu · 11.1% · 8/72
@@ -13,8 +13,8 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - Legacy đã bỏ · 90.1% · 82/91
 - Legacy còn lại · 9
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1523/1523
-- E2E React · 99.9% · 767/768
+- Vitest · 100.0% · 1623/1623
+- E2E React · 100.0% · 199/199
 - E2E WP giả lập · 100.0% · 3/3
 - REST multisite · 100.0% · 268/268
 - CI/CD · Cục bộ đạt · GitHub Actions bị chặn do billing
@@ -32,4 +32,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 40.7% · 11/27 | 18.5% · 5/27 |
 
-Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot2 (đã dựng vào thư mục tgs_pos của site local), rồi PR vào dev theo thứ tự: sửa nhỏ đợt 2, Theo dõi sản phẩm, PR đường bán vá quyền (riêng, I-0); gộp nhánh feat/pos-test-branch-changed-trang-trang (test BRANCH_CHANGED, sửa POS-TEST-05 (1)(2), ngoại lệ 3 action AJAX); tìm nguyên nhân kết nối bị từ chối của POS-TEST-05 (3).
+Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot3 (đã dựng vào thư mục tgs_pos của site local; gồm đợt 2 + test BRANCH_CHANGED + G1 kiểm phản hồi kế toán + bỏ MSW / SEC-09 / công tắc bắt buộc nối kế toán / dấu đã từng nối + kế hoạch độc lập kế toán); chưa đẩy main / dev, chờ báo rồi PR theo thứ tự; còn mở POS-TEST-05 (3), G4 biên độ giá, đường bán độc lập G3+G5.

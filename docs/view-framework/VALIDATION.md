@@ -1335,3 +1335,34 @@ Hoàng duyệt 23/12: sửa giới hạn ghi ở mục Q1 (shop đã nối mà p
 Sau khi chạy: tắt 6 máy php -S của WP tạm; nạp lại dump CSDL trước lượt, so dump: 0 dòng khác (480419 byte, 177 bảng, 0 người dùng sec_* / cttest_*, 0 dấu đã nối trước khi nạp lại); thư mục plugin 355 tệp; trả thư mục plugin từ tar; wp-config trùng bản trước (tạm thêm điều kiện TGS_TEST_NO_API_BASE lúc chạy); tắt MariaDB tạm. Không đụng CSDL site thật, không bật Docker kế toán; mã cầu nối của site local chỉ được đọc.
 
 **Còn mở:** nút "Xoá dấu đã nối" chỉ thử trong tiến trình PHP (WP tạm không mở được wp-admin qua HTTP). Shop có dấu mà mất luôn TGS_POS_API_BASE (hằng của mạng) vẫn mở vỏ theo yêu cầu "có dấu luôn mở", nhưng React khi đó không có gốc kế toán — hành vi bán dự phòng trong trường hợp này chưa được kiểm. Đường bán độc lập G3+G5 vẫn chưa có.
+
+## Tích hợp đợt 3 · 23/12/2026 · feat/pos-tich-hop-framework-dot3
+
+Gốc feat/pos-tich-hop-framework-dot2 (2311b0ec); origin/dev không đổi kể từ đợt 2 (0 commit mới, đã nằm trong 2311b0ec). Chỉ commit trên máy, chưa đẩy. Bốn lần gộp --no-ff: 2a3b8306 (feat/pos-test-branch-changed-trang-trang, không xung đột), d5d34428 (feat/pos-g1-kiem-du-lieu-ke-toan), 5d35124d (feat/pos-ban-bo-msw-sec09), a0e7e393 (docs/pos-ke-hoach-doc-lap-ke-toan, không xung đột); dist dựng lại 7c7996e2.
+
+| Xung đột | Cách gỡ |
+|---|---|
+| react/dist (đổi tên tài sản, manifest, index.html) ở lần gộp G1 và MSW | Không sửa tay: tạm giữ dist của HEAD trong commit gộp, sau cùng `npm run build:hybrid` trên bản gộp và commit 7c7996e2 |
+| CHANGELOG.md, VALIDATION.md | Hợp: giữ đủ dòng / mục của mọi nhánh theo thứ tự gộp |
+| REGRESSIONS.md | Hợp theo khoá dòng: POS-SEC-04/05 lấy bản có ngoại lệ chủ repo duyệt 23/12; POS-SEC-09 lấy bản đã gỡ action của nhánh MSW; thêm POS-API-BAD_RESPONSE / POS-API-IMPLAUSIBLE (G1) và POS-BUILD-02 (MSW) |
+| Mã nguồn | Không xung đột chữ. includes/class-tgs-pos-react-shell.php có cả `strictInbound` (G1) và `sale_gate` Q1 / dấu đã nối P-0; baseline.json tự gộp (gates xanh, 0 mục cũ thừa) |
+
+| Lệnh | Kết quả |
+|---|---|
+| npm ci · npm run check | đạt: tsc, ESLint, 333 module 0 vòng, contract:check, Vitest 173 tệp 1623/1623 |
+| npm run gates · gates:test (PHP 8.2.29) | 18/18 · 27/27 |
+| php -l mọi tệp PHP tracked | 192/192 |
+| check-wp-rest-contract.mjs · node --test tools (3) + check-api-contract.test | 89 ↔ 93 · 17/17 |
+| PHP độc lập | sec09 15/15 · route parity 149/149 · network-pos-permissions 17 · sec-log-hooks 102 · qr-relay 3/3 · price-rules, promo-migrate, de-nghi-uu-tien-ton đạt |
+| Playwright E2E_PORT=5283 --workers=3 | 199/199 (3,4 phút) |
+| e2e:wp E2E_WP_PORT=5294 → build:hybrid lại | 3/3 · dist trùng byte bản đã commit (0 tệp đổi) |
+| e2e:hybrid | 1/1 |
+| dist hybrid | 144 tệp, 0 mockServiceWorker / msw / setupWorker, 0 dev/api; có lớp kiểm G1 (POS-API-BAD_RESPONSE / POS-API-IMPLAUSIBLE, "inbound rejected") |
+| git archive → build-release.ps1 | ZIP 483 mục, 0 docs/, 0 mockServiceWorker; SHA-256 4E13E0699C362A681802DBB52FF169C646374E32BF792219CD0C1E4B10797663. ZIP đợt 2 dựng lại từ 2311b0ec: 487 mục |
+| Test-PosRelease.Tests.ps1 · Test-PosRelease -PreviousArchive (ZIP 2311b0ec) · GATE-5 --zip | 7/7 · Archive 132 Vite entries, Rollback 454 tệp · PASS (450 mục) |
+| WP tạm: vòng đời (ảnh chụp ZIP 2311b0ec → ZIP đợt 3) · chu trình | 7/7 · 17/17 (139 bảng, 27 tuỳ chọn site, 9 mạng) |
+| WP tạm: 9 bộ REST | 268/268 (41 + 46 + 23 + 51 + 2 + 21 + 34 + 32 + 18) |
+| WP tạm: test-security-matrix.php (6 máy php -S) | 2601/0 (110 thao tác REST, 129 action AJAX; KNOWN SEC-05 2, SEC-04 1, AJAX-OPEN 8 — ngoại lệ đã duyệt). Lượt đầu hỏng do 5/6 máy php -S không khởi động (lỗi cách chạy, kết quả mã 0 kết nối), lượt hai bị ngắt giữa chừng; nạp lại CSDL rồi chạy lại đủ 6 máy |
+| WP tạm: test-cong-tac-noi-ke-toan · mac-dinh-react · legacy-script-loader · header-menu · bridge-trace-rest · hieu-ung-dip-le · phieu-chuyen-tien-theo-shop · hang-rao-cau-join | 64/64 (0 SKIP) · 15/15 · 6/6 · 9/9 · 8/8 · 20/20 · 10/10 · 14/14 |
+
+Sau khi chạy: tắt 6 máy php -S của WP tạm; trả thư mục plugin từ tar (355 tệp, trùng danh sách); wp-config trùng bản trước (tạm thêm điều kiện TGS_TEST_NO_API_BASE lúc chạy); xoá bảng phase_test, nạp lại dump trước lượt, dump lại so: 0 dòng khác (480419 byte, 177 bảng, 0 người dùng sec_* / cttest_*); tắt MariaDB tạm. Không đụng CSDL site thật, không bật Docker.
