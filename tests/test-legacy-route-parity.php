@@ -87,6 +87,44 @@ foreach ($retired as $asset) {
     expect(!str_contains($loader, $asset) && !is_file(TMDPOS_PLUGIN_PATH . $asset),
         "retired report asset is absent from loader and release source: $asset");
 }
+// Legacy JS batch 22/12: only scripts with no loader left are retired. Scan every shipped text source
+// (PHP, JS, CSS, JSON, templates, React bundle) except docs and tests for the exact file name.
+function shipped_sources() {
+    $skip = '#/(\.git|node_modules|docs|tests|react/src|react/e2e[^/]*|react/scripts|react/public)(/|$)#';
+    $out = [];
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(TMDPOS_PLUGIN_PATH, FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $file) {
+        $rel = '/' . str_replace('\\', '/', substr($file->getPathname(), strlen(TMDPOS_PLUGIN_PATH)));
+        if (preg_match($skip, $rel) || !preg_match('/\.(php|js|mjs|css|json|html|ps1)$/', $rel)) continue;
+        $out[$rel] = file_get_contents($file->getPathname());
+    }
+    return $out;
+}
+$sources = shipped_sources();
+foreach (['assets/js/pos-order-recon.js', 'assets/js/pos-shift-close.js'] as $asset) {
+    $name = basename($asset);
+    $hits = array_keys(array_filter($sources, fn($code) => str_contains($code, $name)));
+    expect(!is_file(TMDPOS_PLUGIN_PATH . $asset) && $hits === [],
+        "retired legacy script has no file and no shipped reference: $asset" . ($hits ? ' (' . implode(', ', $hits) . ')' : ''));
+}
+// The remaining scripts of the batch still have a live loader: the Pos Expiring page renders the shared
+// PHP layout (no React route), and the front enqueue hook adds the font-scale and auto-reload scripts.
+$layout = file_get_contents(TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php');
+expect(str_contains(file_get_contents(TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php'), 'partials/pos-layout-common.php')
+    && !isset($routes['pos-expiring.php']), 'Pos Expiring stays a PHP page that renders the shared legacy layout');
+foreach (['pos-ui-system', 'pos-pagination', 'pos-order-detail-modal', 'pos-return-modal', 'pos-table-excel-tools',
+    'pos-column-resizer', 'pos-smart-grid', 'pos-tab-sync', 'pos-mobile-subpage', 'pos-return-tax-preview'] as $kept) {
+    expect(is_file(TMDPOS_PLUGIN_PATH . "assets/js/$kept.js") && str_contains($layout, "assets/js/$kept.js"),
+        "kept legacy script is still loaded by the shared layout: $kept.js");
+}
+foreach (['pos-font-scale', 'pos-auto-reload'] as $kept) {
+    expect(is_file(TMDPOS_PLUGIN_PATH . "assets/js/$kept.js") && str_contains($loader, "assets/js/$kept.js"),
+        "kept legacy script is still enqueued on POS pages: $kept.js");
+}
+foreach (['pos-ui-system.css', 'pos-column-resizer.css', 'pos-mobile-subpage.css'] as $css) {
+    expect(is_file(TMDPOS_PLUGIN_PATH . "assets/css/$css") && str_contains($layout, "assets/css/$css"),
+        "shared legacy stylesheet is still loaded by the shared layout: $css");
+}
 $sale = simulate('pos-layout-tailwind.php', '');
 expect(trim($sale) === "status=302\n" . rtrim($base, '/') . '/', 'old checkout layout opens the React entry point');
 $embedded = simulate('pos-layout-tailwind.php', '', 'iframe');

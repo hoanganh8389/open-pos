@@ -1,0 +1,55 @@
+{
+  "phpRoots": [
+    "bizgpt-pos.php",
+    "uninstall.php",
+    "index.php"
+  ],
+  "dynamicIncludes": {
+    "bizgpt-pos.php|$viettel_invoice_bootstrap_file": "external",
+    "functions/ajax/class-tgs-pos-ajax-return.php|$fallback_file": "external",
+    "includes/stock-max/class-tgs-pos-stock-max-helper.php|$constants_file": "external",
+    "includes/stock-max/class-tgs-pos-stock-max-helper.php|$source_file": "external",
+    "includes/stock-max/class-tgs-pos-stock-max-helper.php|$hierarchy_file": "external",
+    "includes/stock-max/class-tgs-pos-stock-max-helper.php|$main_file": "external",
+    "includes/cache/bootstrap.php|__DIR__.'/readers/'.$tgs_pos_reader_file": [
+      "includes/cache/readers/class-tgs-pos-site-reader.php",
+      "includes/cache/readers/class-tgs-pos-htsoft-reader.php"
+    ],
+    "includes/class-tgs-pos-quy-rest.php|TMDPOS_PLUGIN_PATH.$file": [
+      "functions/class-tgs-pos-cash-fund-service.php",
+      "functions/ajax/class-tgs-pos-ajax-cash-fund.php",
+      "functions/class-tgs-pos-cash-transfer-service.php",
+      "functions/ajax/class-tgs-pos-ajax-cash-transfer.php"
+    ],
+    "includes/class-tgs-pos-tsm-fallback.php|__DIR__.'/tsm-fallback/'.self::CLASSES[$class]": [
+      "includes/tsm-fallback/class-tgs-item-variant.php"
+    ],
+    "includes/class-tgs-pos-shop-theme.php|$path": "shop-theme"
+  },
+  "authPrimitives": [
+    "is_user_logged_in",
+    "current_user_can",
+    "user_can",
+    "hash_equals",
+    "wp_verify_nonce",
+    "check_ajax_referer",
+    "is_super_admin"
+  ],
+  "capabilityPrimitives": [
+    "current_user_can",
+    "user_can",
+    "is_super_admin",
+    "hash_equals"
+  ],
+  "nonceCalls": [
+    "check_ajax_referer",
+    "wp_verify_nonce",
+    "check_admin_referer"
+  ],
+  "publicRoutes": {},
+  "publicAjax": {
+    "tgs_pos_check_session": "Session probe used by logged-out tabs to detect expiry; returns login state only (include/class-tmdpos-init.php).",
+    "tgs_pos_log_logout_reason": "Intentionally open logout diagnostics log; control characters stripped and file capped at 1 MB (include/class-tmdpos-init.php:622). Finding GATE-4-F5 keeps it under review.",
+    "tgs_pos_vtb_list_transactions": "Handler verifies the nonce and rejects anonymous users with 403 before any work; nopriv hook is redundant (finding GATE-4-F5)."
+  }
+}

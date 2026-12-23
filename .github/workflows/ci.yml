@@ -30,7 +30,9 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: node scripts/check-wp-rest-contract.mjs
-      - run: node --test scripts/check-api-contract.test.mjs ../tools/reconcile-pos.test.mjs ../tools/reconcile-fallback.test.mjs ../tools/trace-legacy-scripts.test.mjs
+      - run: node --test scripts/check-api-contract.test.mjs ../tools/reconcile-pos.test.mjs ../tools/reconcile-fallback.test.mjs ../tools/trace-legacy-scripts.test.mjs scripts/gates/gates.test.mjs
+      # Cổng kiến trúc §17 / §22 (RULE-1..11, GATE-1/2/4/5/6/7/11): lỗi mới so với scripts/gates/baseline.json thì đỏ.
+      - run: npm run gates
       - run: php -n ../tests/test-price-rules.php
       - run: php -n ../tests/test-legacy-route-parity.php
       - run: node ../docs/view-framework/report.mjs
@@ -71,3 +73,5 @@ jobs:
           ./tgs_pos/tools/Test-PosRelease.Tests.ps1
           ./tgs_pos/build-release.ps1
           ./tgs_pos/tools/Test-PosRelease.ps1 -Archive ./tgs_pos-release.zip
+          node ./tgs_pos/react/scripts/gates/run-gates.mjs --only GATE-5 --zip ./tgs_pos-release.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
