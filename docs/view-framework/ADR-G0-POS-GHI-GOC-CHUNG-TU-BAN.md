@@ -48,17 +48,18 @@ G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trư�
 - Kế toán thấy đơn trễ (theo nhịp outbox), không còn "cùng transaction" như D1. Báo cáo kế toán theo ngày phải chờ outbox về 0.
 - WP chịu tải ghi đơn và khoá tồn theo SKU.
 - Cần đối soát hằng đêm hai chiều WP ↔ kế toán, chạy từ ngày đầu.
-- Kế toán phải có dãy số riêng và màn bán thay khi `/pos/` không mở được (việc ở open-ketoan).
+- Khi `/pos/` không mở được, kế toán bán bằng **BH10 (Bán lẻ) có sẵn** ở open-ketoan, số `BH` + yyMM + 6 số theo cửa hàng (sửa 23/12/2026 theo góp ý anh Hoàng: dùng BH10 có sẵn — không màn mới, không dãy riêng, không việc ở open-ketoan). WP phải kéo bù các phiếu đó khi lên lại (G6b).
 - Luật hoá đơn 01/12 cần một ngoại lệ có ghi lại khi mất internet (§6).
 
 ## 4. Luật ranh giới tin cậy
 
 1. Mọi dữ liệu kéo từ kế toán/bridge qua kiểm schema và kiểm hợp lý (giá ≥ 0, thuế trong tập cho phép, số mã đổi một lần dưới ngưỡng, giá đổi quá biên độ vào hàng chờ duyệt). Không đạt thì giữ bản cũ và báo.
 2. Kế toán **không** được tạo, sửa, xoá chứng từ mang số dãy POS. Sự kiện kế toán gửi về cho chứng từ POS chỉ cập nhật meta biên nhận (`ketoan_status`, `ketoan_receipt`).
-3. Chứng từ có `origin = ketoan` (bán thay, dãy KT) được kéo về nhưng:
-   - chỉ nhận số dãy KT đúng chi nhánh
-   - khoá chống trùng bằng UUID đơn + `Idempotency-Key`
-   - không bao giờ đụng chứng từ dãy POS
+3. Phiếu BH10 / BH11 kế toán lập (nguồn `ketoan`, docKey `phieu-ban:<id>`) được kéo về làm bản sao, nhưng:
+   - chỉ nhận phiếu đúng chi nhánh của site
+   - khoá chống trùng `pg:<id>` + số bản (và số BH); ghi lại nhiều lần vẫn một chứng từ
+   - bản sao không vào outbox gửi kế toán
+   - không bao giờ đụng chứng từ mang số đơn POS
    - đơn ngoài khoảng POS được ghi nhận là sập, hoặc tổng/số dòng bất thường, vào hàng "chờ xem" trước khi trừ tồn
 4. Máy bán không tin phản hồi chưa qua kiểm schema (zod) trước khi dùng hay lưu cache.
 5. Dấu "site đã từng nối kế toán" chỉ WP ghi, không tự xoá, kế toán không có đường xoá.
@@ -66,13 +67,14 @@ G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trư�
 
 ## 5. Không gian số
 
-| Loại | Dãy POS (WP cấp) | Dãy kế toán bán thay | Ghi chú |
+| Loại | Số POS (WP cấp) | Số kế toán lúc WP sập | Ghi chú |
 |---|---|---|---|
-| Bán | ví dụ `CN01BT000123` | ví dụ `CN01KT000123` | Ví dụ do anh Hoàng đưa |
-| Hoàn, đổi, thu | theo `codeFormat` hiện có | tiền tố riêng của kế toán | **Chốt tiền tố thật khi làm G5/G6b** |
+| Bán | theo `codeFormat` hiện có của POS | BH10: `BH` + yyMM + 6 số theo cửa hàng × loại × tháng (bảng `code_counters`) | Dãy BH sẵn có (open-ketoan `modules/phieu-ban/README.md:14`), vốn tách khỏi số POS |
+| Trả | theo `codeFormat` hiện có của POS | BH11: `TL` + yyMM + 6 số | Đơn POS trả lúc WP sập: không trả ở kế toán, chờ POS lên lại trả ở POS (chốt 23/12/2026). Hàng BH10 trả ở POS: chờ chốt (kế hoạch §4.3 C1 ii) |
+| Thu | theo `codeFormat` hiện có của POS | Không có số phiếu thu riêng: thu ngay trên phiếu BH10 | Chờ chốt C2 |
 
 - WP có bộ đếm theo shop, cấp dải cho từng máy (có hạn). Hết dải khi mất mạng thì dùng mã tạm `DP…` như NT-BH-077.
-- WP từ chối ghi đơn POS mang tiền tố dãy kế toán; kế toán từ chối cấp số dãy POS.
+- WP từ chối ghi đơn POS mang số dạng `BH…`/`TL…` ở đường POS. Kế toán không cấp số POS.
 - Kế toán nhận số của POS, không cấp lại.
 - Đối soát hằng đêm báo số bỏ trống, số trùng, đơn thiếu ở một phía.
 
@@ -115,7 +117,7 @@ G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trư�
 > - POS (WordPress từng shop) sẽ là nơi **ghi gốc chứng từ bán** trong `local_ledger`, thay cho D1/D2/D17 (27–30/10). Kế toán nhận đơn qua outbox, trước mắt bằng `POST /m/pos/orders` có `offlineCreatedAt` đã có sẵn.
 > - **Kế toán vẫn là nơi duy nhất ghi sổ cái**, Accounting Kernel không đổi.
 > - Lý do: kế toán sập, bị hack hay mất mạng thì quầy vẫn phải bán đủ; sau này làm app máy tính.
-> - Cần phía kế toán: (1) dãy số bán thay riêng (ví dụ `CN01KT…`) khi POS sập, POS sẽ kéo các đơn đó về; (2) về sau bật `sync/inbound` để đổi sang phong bì chứng từ chuẩn; (3) xác nhận đơn lệch vẫn vào `pending_approval` chứ không bị từ chối.
+> - Cần phía kế toán: (1) khi POS sập, kế toán bán bằng BH10 có sẵn (số `BH…`), POS kéo các phiếu đó về qua sự kiện `phieu-ban.doc.recorded` đang có + quét bù `GET /m/phieu-ban/docs` — không xin thêm gì ở lõi; (2) về sau bật `sync/inbound` để đổi sang phong bì chứng từ chuẩn; (3) xác nhận đơn lệch vẫn vào `pending_approval` chứ không bị từ chối.
 > - ADR: `docs/view-framework/ADR-G0-POS-GHI-GOC-CHUNG-TU-BAN.md` (open-pos). Anh có góp ý gì cho phần lõi thì em chỉnh trước khi làm.
 
 ## 10. Ký
