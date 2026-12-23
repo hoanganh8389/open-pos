@@ -35,12 +35,10 @@ describe('G3: phản hồi WP qua khuôn G1 (inspectInbound)', () => {
     expect(bootstrap.reservedCodes.sale).toEqual([])
   })
 
-  it('chốt 23/12: hình thức TT từ bảng cũ (nguồn legacy), có Tiền mặt TM, bỏ ghi nợ; bootstrap theo cài đặt (bắt buộc ca → openShift null) vẫn qua G1', () => {
-    expect(bootstrap.sources).toMatchObject({ payment: 'legacy', setting: 'default', catalog: 'bridge' })
-    const codes = bootstrap.paymentMethods.map((m) => m.code)
-    expect(codes).toContain('TM')
-    expect(bootstrap.paymentMethods.every((m) => m.kind !== 'credit' && m.kind !== 'offset')).toBe(true)
-    expect(bootstrap.paymentMethods.filter((m) => m.code !== 'TM').every((m) => m.code.startsWith('WP-PM-') && m.accountingCode === '')).toBe(true)
+  it('chốt 23/12: chưa có bảng G4b → chỉ Tiền mặt TM (không lùi về bảng cũ), trả khác shop mặc định cùng MST như kế toán; bootstrap bắt buộc ca (openShift null) vẫn qua G1', () => {
+    expect(bootstrap.sources).toMatchObject({ payment: 'cash-only', setting: 'default', catalog: 'bridge' })
+    expect(bootstrap.paymentMethods).toEqual([{ code: 'TM', name: 'Tiền mặt', kind: 'cash', accountingCode: 'TM' }])
+    expect(bootstrap.returnPolicy).toEqual({ days: 3, crossShop: 'same_tax_code' })
     const set = { ...clone(bootstrap), requireOpenShift: true, openShift: null, returnPolicy: { days: 5, crossShop: 'same_tax_code' }, warehouses: { sale: '', gift: 'KKM01', giftIssue: null } }
     expect(inspectInbound(ctx('/pos/bootstrap', { query: { branch: BR } }), set)).toBeNull()
   })

@@ -18,8 +18,9 @@
  * đọc bảng, không gọi lớp nào của cầu nối. Mọi lời gọi lớp ngoài tệp này đều bọc class_exists / function_exists.
  *
  * Chốt anh Hoàng 23/12/2026 (G3):
- *  1. Hình thức TT: bảng G4b tgs_acc_md_payment_method → bảng cũ {base}global_payment_method → chỉ Tiền mặt. Nguồn đã dùng: header
- *     X-TGS-POS-Sources `payment=g4b|legacy|cash-only` + bootstrap.sources.payment.
+ *  1. Hình thức TT: CHỜ bảng G4b tgs_acc_md_payment_method (mã = mã kế toán) → không có thì chỉ Tiền mặt. KHÔNG lùi về bảng cũ
+ *     {base}global_payment_method (không có mã kế toán → đơn gửi về kế toán ở G5 không khớp). Bán độc lập chỉ có tiền mặt cho tới khi
+ *     G4b kéo được bảng HTTT. Nguồn: header X-TGS-POS-Sources `payment=g4b|cash-only` + bootstrap.sources.payment.
  *  2. Danh mục chỉ gồm mã cầu nối đã kéo (global_product_status = '1' — cầu nối ghi '1' / '0', hàng HTSoft cũ ghi 'publish'); hiện lại mã
  *     cũ bằng hằng TGS_POS_DOC_LAP_SHOW_LEGACY hoặc tuỳ chọn MẠNG tgs_pos_doc_lap_show_legacy (chỉ quản trị mạng đổi được), mặc định ẩn.
  *  3. Mã con: như kế toán — bizcity-open-ketoan modules/pos/api/catalog.ts:33 chỉ lọc `is_active IS NOT FALSE AND no_sale IS NOT TRUE`,
@@ -756,8 +757,8 @@ final class TGS_POS_Doc_Lap_Rest
     }
 
     /**
-     * Hình thức TT (chốt 23/12): bảng G4b {base}tgs_acc_md_payment_method (cầu nối kéo từ kế toán, mã = mã kế toán) → bảng cũ
-     * {base}global_payment_method (POS / HTSoft) → chỉ Tiền mặt. Bỏ ghi nợ / đối trừ như kế toán bootstrap-get.ts (D-MP-7).
+     * Hình thức TT (chốt 23/12): bảng G4b {base}tgs_acc_md_payment_method (cầu nối kéo từ kế toán, mã = mã kế toán) → chỉ Tiền mặt.
+     * Không dùng bảng cũ global_payment_method (không có mã kế toán). Bỏ ghi nợ / đối trừ như kế toán bootstrap-get.ts (D-MP-7).
      */
     public static function payment_methods()
     {
@@ -781,71 +782,9 @@ final class TGS_POS_Doc_Lap_Rest
             self::$sources['payment'] = 'g4b';
             return array_values($out);
         }
-        $legacy = $wpdb->base_prefix . 'global_payment_method';
-        if (self::table_exists($legacy) && self::has_column($legacy, 'pm_name')) {
-            $w = [];
-            if (self::has_column($legacy, 'is_deleted')) {
-                $w[] = 'is_deleted = 0';
-            }
-            if (self::has_column($legacy, 'pm_status')) {
-                $w[] = 'pm_status = 1';
-            }
-            $order = self::has_column($legacy, 'sort_order') ? 'sort_order, pm_id' : 'pm_id';
-            $cols = 'pm_id, pm_name' . (self::has_column($legacy, 'via_bank') ? ', via_bank' : '') . (self::has_column($legacy, 'via_qrcode') ? ', via_qrcode' : '');
-            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-            $rows = (array) $wpdb->get_results("SELECT {$cols} FROM `{$legacy}`" . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . " ORDER BY {$order}", ARRAY_A);
-            foreach ($rows as $r) {
-                $m = self::legacy_payment($r);
-                if ($m && !isset($out[$m['code']])) {
-                    $out[$m['code']] = $m;
-                }
-            }
-        }
-        if ($out) {
-            self::$sources['payment'] = 'legacy';
-            self::$fallbacks[] = 'payment=legacy';
-            return array_values($out);
-        }
         self::$sources['payment'] = 'cash-only';
         self::$fallbacks[] = 'payment=cash-only';
         return [['code' => 'TM', 'name' => 'Tiền mặt', 'kind' => 'cash', 'accountingCode' => 'TM']];
-    }
-
-    /**
-     * Một dòng bảng cũ global_payment_method → khuôn hình thức TT của kế toán { code, name, kind, accountingCode }. Bảng cũ không có mã
-     * kế toán nên: Tiền mặt → mã TM (mã kế toán chuẩn); còn lại code = "WP-PM-<pm_id>", accountingCode = '' (KHÔNG map được — G5 phải
-     * đối chiếu tay khi gửi đơn về kế toán). kind theo tên / cờ: QR (via_qrcode hoặc tên "QR…"), thẻ (tên "POS…"), voucher (tên có
-     * "voucher" / "PMH"), Tiền mặt, còn lại chuyển khoản (như paymentKind của kế toán: mã lạ = transfer). Bỏ (null): Công nợ (ghi nợ),
-     * Đối trừ công nợ (đối trừ) — như kế toán; "Đa HTTT" (gộp nhiều hình thức, kế toán không có khái niệm này → UNKNOWN, không đưa ra).
-     * Không map: discount_rate, bank_id / bank_label, payment_unit, show_shortcut, is_default, note.
-     *
-     * @return array|null
-     */
-    public static function legacy_payment(array $r)
-    {
-        $id = (int) ($r['pm_id'] ?? 0);
-        $name = trim((string) ($r['pm_name'] ?? ''));
-        if ($id <= 0 || $name === '') {
-            return null;
-        }
-        $n = strtolower(function_exists('remove_accents') ? remove_accents($name) : $name);
-        $n = preg_replace('/\s+/', ' ', str_replace(['đ', 'Đ'], 'd', $n));
-        if (strpos($n, 'doi tru') !== false || strpos($n, 'cong no') === 0 || strpos($n, 'da httt') === 0 || strpos($n, 'da hinh thuc') === 0) {
-            return null;
-        }
-        if ($n === 'tien mat' || strpos($n, 'tien mat') === 0) {
-            return ['code' => 'TM', 'name' => $name, 'kind' => 'cash', 'accountingCode' => 'TM'];
-        }
-        if (!empty($r['via_qrcode']) || strpos($n, 'qr') === 0) {
-            $kind = 'qr';
-        } elseif ($n === 'pos' || strpos($n, 'pos ') === 0) {
-            $kind = 'card';
-        } elseif (strpos($n, 'voucher') !== false || strpos($n, 'pmh') === 0) {
-            $kind = 'voucher';
-        } else {
-            $kind = 'transfer';
-        }
-        return ['code' => 'WP-PM-' . $id, 'name' => $name, 'kind' => $kind, 'accountingCode' => ''];
     }
 
     /** Cột bắt buộc của bảng G4b {base}tgs_acc_md_sale_setting (open-ketoan-bridge c3e3ddd, class-tgs-acc-masterdata-sync.php KINDS['sale_setting'] + cột chung). */
@@ -938,8 +877,9 @@ final class TGS_POS_Doc_Lap_Rest
 
     /**
      * Hàm thuần: dòng tenant / kho quà (+ kết quả return_policy của cầu nối nếu có) → phần bootstrap, cùng luật kế toán (settings.ts,
-     * domain/returns.ts, bootstrap-get.ts:105-122). Không có dòng tenant → mặc định WP (3 ngày, same_shop, không bắt buộc ca, tính năng tắt
-     * trừ giftZ). Kho quà / kho bán lấy từ dòng kho quà của chi nhánh (kế toán đã kiểm KKM / đang dùng, lỗi ở gift_issue).
+     * domain/returns.ts, bootstrap-get.ts:105-122). Không có dòng tenant → mặc định của kế toán (chốt 23/12): 3 ngày
+     * (settings.ts:72), trả khác shop cùng MST — returnCrossShop mặc định true (settings.ts:77, áp ở :148) → acceptsOtherShop → same_tax_code
+     * (bootstrap-get.ts:107, domain/returns.ts:221-222); không bắt buộc ca, tính năng tắt trừ giftZ. Kho quà / kho bán lấy từ dòng kho quà của chi nhánh (kế toán đã kiểm KKM / đang dùng, lỗi ở gift_issue).
      */
     public static function settings_from_rows($tenant, $gift, $branch, $helper = null)
     {
@@ -960,11 +900,13 @@ final class TGS_POS_Doc_Lap_Rest
                     $days = (int) $d;
                 }
             }
-            $on = $tenant['return_cross_shop'] !== null && $tenant['return_cross_shop'] !== '' ? (bool) (int) $tenant['return_cross_shop'] : !empty($v['returnCrossShop']);
+            // Giá trị lạ / thiếu → mặc định kế toán true (settings.ts:148).
+            $on = $tenant['return_cross_shop'] !== null && $tenant['return_cross_shop'] !== '' ? (bool) (int) $tenant['return_cross_shop']
+                : (is_bool($v['returnCrossShop'] ?? null) ? $v['returnCrossShop'] : true);
             $off = array_map('strval', is_array($v['returnCrossShopOffShops'] ?? null) ? $v['returnCrossShopOffShops'] : []);
             $policy = ['days' => max(0, min(60, $days)), 'crossShop' => $on && !in_array((string) $branch, $off, true) ? 'same_tax_code' : 'same_shop'];
         } else {
-            $policy = ['days' => 3, 'crossShop' => 'same_shop'];
+            $policy = ['days' => 3, 'crossShop' => 'same_tax_code']; // mặc định kế toán (chốt 23/12)
         }
         $f = static function ($k) use ($feat) { return ($feat[$k] ?? null) === true; };
         $logo = is_string($v['receiptLogoUrl'] ?? null) ? substr(trim($v['receiptLogoUrl']), 0, 500) : '';

@@ -1431,3 +1431,18 @@ Bỏ cách đọc đoán khoá. Bảng `{base}tgs_acc_md_sale_setting` đọc đ
 
 Sau khi chạy: nạp lại dump trước lượt và so khớp, trả thư mục plugin, tắt MariaDB tạm của lượt, xoá bản WP tạm. CSDL thật không đụng, không bật Docker.
 
+### G3 · chốt 3 câu còn lại · 23/12/2026
+
+| Chốt | Đã làm | Căn cứ |
+|---|---|---|
+| Mặc định trả khác shop khi chưa có cài đặt | Giống kế toán: `same_tax_code` (cho trả ở shop khác cùng MST). Dòng tenant thiếu `returnCrossShop` cũng mặc định true | kế toán modules/pos/api/settings.ts:77 (`returnCrossShop: true`), :148 (giá trị lạ → mặc định), bootstrap-get.ts:107, domain/returns.ts:221-222 |
+| Hình thức thanh toán | Chờ bảng G4b: chuỗi chỉ còn `tgs_acc_md_payment_method` → Tiền mặt. Bỏ mức lùi bảng cũ `global_payment_method` và phần map `WP-PM-<id>` (bảng cũ không có mã kế toán, đơn gửi về kế toán ở G5 sẽ không khớp). Header `payment=g4b\|cash-only`. **Bán độc lập chỉ có tiền mặt cho tới khi G4b kéo được bảng hình thức thanh toán** | — |
+| Công tắc hiện mã HTSoft cũ | Không làm màn; giữ hằng `TGS_POS_DOC_LAP_SHOW_LEGACY` / tuỳ chọn mạng `tgs_pos_doc_lap_show_legacy` | — |
+
+| Lệnh | Kết quả |
+|---|---|
+| WP tạm (cổng 33990): test-doc-lap-rest.php tsm bật · tsm TẮT | 93/93 · 95/95 (site thử có 18 dòng ở bảng cũ global_payment_method → vẫn chỉ Tiền mặt TM, nguồn payment=cash-only; mặc định same_tax_code; dòng tenant thiếu returnCrossShop → same_tax_code) |
+| npm run check · gates · gates:test · php -l | 1631/1631 · 18/18 · 27/27 · 194/194 (WP REST contract 94 ↔ 98, node tools 19/19). Hai lượt check trước đó (17:05, 17:15) có 2–3 ca hết giờ 5 s ở khoChuyen / PaymentTransactionsPage / maxRequest; chạy riêng đạt, và cùng các ca đó cũng hết giờ trên commit trước (306c398e) — không do thay đổi này |
+
+Sự cố: máy tắt giữa lượt (17:19) làm hỏng index của worktree và ghi đè CHANGELOG.md / VALIDATION.md bằng byte 0 (chưa commit). Đã dựng lại index từ HEAD (`git reset`, tệp làm việc giữ nguyên), lấy lại hai tệp tài liệu từ HEAD rồi ghi lại phần mới; `git fsck --connectivity-only` sạch.
+
