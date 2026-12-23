@@ -2,7 +2,9 @@
 
 Ngày lập: 23/12/2026. Gốc khảo sát: nhánh `feat/pos-tich-hop-framework-dot2` @2311b0ec. Có xem thêm nhánh `feat/pos-ban-bo-msw-sec09` @692d7e50 và các repo cùng máy: bizcity-open-ketoan, open-silk, tgs_shop_management, open-ketoan-bridge, tgs-viettel-invoice. Tất cả chỉ đọc.
 
-Đây là **tài liệu kế hoạch**. Chưa có dòng mã nào được viết. Mỗi giai đoạn sẽ làm thành PR riêng sau khi anh Hoàng chốt các câu ở §7.
+Đây là **tài liệu kế hoạch**. Chưa có dòng mã nào được viết. Mỗi giai đoạn sẽ làm thành PR riêng.
+
+**Cập nhật 23/12:** anh Hoàng đã chốt Q1–Q11 (§7). Quyết định đảo D1/D2/D17 viết thành ADR [ADR-G0-POS-GHI-GOC-CHUNG-TU-BAN.md](ADR-G0-POS-GHI-GOC-CHUNG-TU-BAN.md), trạng thái **chờ anh Hoàng ký**. G1–G4 làm được ngay (không đổi nơi ghi gốc). G5 trở đi chờ ADR được ký và đã báo anh Hoàng Anh. Danh sách UAT ở §9.
 
 > Yêu cầu của anh Hoàng (23/12): "Mục tiêu POS là độc lập với bên kế toán. Hiện vẫn đang bị phụ thuộc ít, cần tạo plan để làm được việc độc lập này. Dữ liệu cần lưu vào local_ledger và các bảng ở multisite để đứng độc lập được. Dù kế toán bị hack, sập hay mất mạng thì vẫn bán hàng độc lập. Sau này muốn làm thành một app cài máy tính để bán thì vẫn được."
 
@@ -26,7 +28,7 @@ Ngày lập: 23/12/2026. Gốc khảo sát: nhánh `feat/pos-tich-hop-framework-
    - không đổi/hoàn, không voucher, không điểm, không ghi nợ, không ship thu hộ
    - khuyến mãi chỉ lấy kết quả cũ đã nhớ của đúng giỏ đó
    - phải mở được màn bán trong ngày khi còn mạng thì mới có bản khởi động lưu trên máy
-3. **Mục tiêu của anh đảo ngược D17.** Sau khi đổi, POS (WordPress + `local_ledger` + bảng mạng) là **nơi ghi gốc của chứng từ bán**. Kế toán thành **bên nhận** qua hàng chờ gửi (outbox).
+3. **Mục tiêu của anh đảo ngược D1/D2/D17 (đã chốt 23/12, ADR G0).** Sau khi đổi, POS (WordPress + `local_ledger` + bảng mạng) là **nơi ghi gốc của chứng từ bán**. Kế toán thành **bên nhận** qua hàng chờ gửi (outbox) và vẫn là **nơi duy nhất ghi sổ cái**.
    - Điều này khớp luật P-0 ý 4 (phụ thuộc một chiều open-pos ← tsm ← bridge ← open-ketoan).
    - Vẫn giữ nguyên tắc "Accounting Kernel duy nhất ghi sổ cái" của lõi. POS ghi **chứng từ bán**; kế toán vẫn là nơi **định khoản / ghi sổ cái** từ chứng từ đó.
 4. **Có một lợi thế lớn.** Kế toán đã nhận được đơn "bán lúc mất mạng" (`offlineCreatedAt`):
@@ -52,7 +54,10 @@ Ngày lập: 23/12/2026. Gốc khảo sát: nhánh `feat/pos-tich-hop-framework-
 | M2 | Kế toán trả dữ liệu sai hoặc bị chiếm quyền thì không làm sai đơn đang bán, không ghi đè được sổ bán của shop | T2 "kế toán trả dữ liệu sai" |
 | M3 | Mất mạng hoàn toàn ở cửa hàng thì vẫn bán tiền mặt, in bill, có số thật. Có mạng lại thì tự gửi bù, không trùng, không mất | T3 "mất mạng hoàn toàn" |
 | M4 | Kế toán sống lại thì mọi chứng từ POS sang đủ, đúng một lần, đối soát khớp | T4 "đối soát khi có lại" |
-| M5 | Lõi bán chạy được ngoài WordPress, cùng hợp đồng API, để làm app cài máy tính | Giai đoạn G9 |
+| M5 | Lõi bán chạy được ngoài WordPress, cùng hợp đồng API, để làm app cài máy tính | Giai đoạn G11 |
+| M6 | POS/WordPress sập thì kế toán bán thay bằng dãy số riêng; POS có lại thì kéo đủ các đơn đó về `local_ledger`, trừ tồn, không trùng | T6 "kế toán bán thay" |
+| M7 | Mất internet thì hoá đơn điện tử không mất: có mạng trong ngày thì tự phát hành; qua ngày thì vào hàng chờ của kế toán | T7 "hàng chờ hoá đơn" |
+| M8 | Site **chưa từng** nối kế toán không bán được (khi công tắc bắt buộc bật); site **đã nối** mà kế toán sập/bị hack/mất mạng vẫn bán | T8 "công tắc bắt buộc nối kế toán" |
 
 ### 1.2 Nguyên tắc
 
@@ -72,6 +77,8 @@ Ngày lập: 23/12/2026. Gốc khảo sát: nhánh `feat/pos-tich-hop-framework-
    - Mọi chứng từ có số phiên bản; gửi sai thứ tự không ghi đè bản mới.
 5. **Đối soát là bắt buộc.** Mọi chứng từ ở POS phải tìm thấy ở kế toán, hoặc nằm trong danh sách chờ có lý do. Công cụ `tools/reconcile-pos.mjs` có sẵn được mở rộng làm việc này (`docs/view-framework/RECONCILIATION.md`).
 6. **I-0 vẫn giữ.** Mọi giai đoạn đụng luồng bán, logic bán hay sổ đều là **PR riêng**, có test trước và sau, có đường quay về.
+7. **Mỗi bên một dãy số.** WordPress cấp số POS (ví dụ `CN01BT…`); kế toán khi bán thay chỉ dùng dãy của mình (ví dụ `CN01KT…`). Không bên nào cấp số trong dãy của bên kia.
+8. **"Đã từng nối" khác "đang nối".** Công tắc "Bắt buộc nối kế toán mới cho bán" chỉ xét site **đã từng** nối kế toán hay chưa. Kế toán đang sập không bao giờ là lý do chặn bán.
 
 ---
 
@@ -103,15 +110,15 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
 | Thanh toán tiền mặt / nhiều hình thức | Trong đơn | Có (dự phòng) | `useCheckout.ts:117` | Như trên |
 | QR chuyển khoản | Mã QR + kiểm sao kê ở WP (`/tgs-pos/v1/qr/*`); xác nhận đơn ở kế toán `POST /orders/:id/qr/confirm` | Không: dự phòng chặn QR | `includes/class-tgs-pos-qr-gateway.php:4-15`; `useCheckout.ts:117` | WP tự đánh dấu đơn đã thu; báo kế toán qua outbox |
 | Ghi nợ, ship thu hộ | Kế toán | Không (chặn ở dự phòng) | `useCheckout.ts:119,121` | WP (nợ chỉ khi công tắc cho phép) |
-| Voucher, điểm | Module `voucher`, `loyalty` của kế toán | Không (chặn ở dự phòng) | `api/client.ts:164-172`; `useCheckout.ts:122-126` | Cần chốt (§7 Q6) |
+| Voucher, điểm | Module `voucher`, `loyalty` của kế toán | Không (chặn ở dự phòng) | `api/client.ts:164-172`; `useCheckout.ts:122-126` | Giữ ở kế toán: chỉ dùng khi kế toán trả lời được; điểm cộng khi đơn tới kế toán (chốt Q6) |
 | In bill | Trình duyệt, iframe 80mm | Có | `features/receipt/printReceipt.ts:3-8` | Giữ; bản máy tính in thẳng ESC/POS |
 | Mở / chốt ca | `POST /m/pos/shifts/open`, `/close` (`mod_pos.shifts`) | Không: bán dự phòng cần ca đang mở trong bản lưu; chốt ca bị chặn khi còn đơn dự phòng chưa gửi (NT-BH-112) | `fallbackStore.ts:28-37`; kế toán `shift-close.ts:22` | Bảng ca ở WP |
 | Hoàn / đổi | `POST /m/pos/returns`, `/exchanges`, `/return-approvals` | Không | `useCheckout.ts:116` | `local_ledger` (loại 11, 3) ở WP |
-| Hoá đơn điện tử Viettel | Plugin `tgs-viettel-invoice` ở WP phát hành từ `local_ledger`; cài đặt kéo từ kế toán mỗi giờ, có bản đệm | Có, khi còn internet và đơn đã vào `local_ledger` (kể cả đơn dự phòng) | `tgs-viettel-invoice/includes/class-tgs-viettel-invoice-ketoan-settings.php:3-12`; `class-tgs-pos-fallback.php:2-5` | Giữ; mất internet thì xếp hàng (§7 Q4) |
+| Hoá đơn điện tử Viettel | Plugin `tgs-viettel-invoice` ở WP phát hành từ `local_ledger`; cài đặt kéo từ kế toán mỗi giờ, có bản đệm | Có, khi còn internet và đơn đã vào `local_ledger` (kể cả đơn dự phòng) | `tgs-viettel-invoice/includes/class-tgs-viettel-invoice-ketoan-settings.php:3-12`; `class-tgs-pos-fallback.php:2-5` | Giữ; mất internet thì xếp hàng theo §4.3 (chốt Q4) |
 | Báo cáo bán, tồn, sổ kho, thẻ kho, quỹ | REST WP đọc `local_ledger` (bản sao); vài báo cáo đọc kế toán (`/m/pos/reports/*`, `ketoan-orders`) | Phần đọc WP: Có | `docs/view-framework/API-CONTRACTS.md` dòng `/tgs-pos/v1/stock-*`, `/pos/reports/*` | WP. Báo cáo kế toán để ở kế toán |
 | Quỹ két, chuyển tiền | Bảng WP (`class-tgs-pos-cash-fund-service.php:146`) | Có | | Giữ |
 | Chuyển kho, đề nghị, xuất điều chỉnh, đăng ký max | Lẫn lộn: phiếu WP + phiếu Core (`coreKhoTransfer`, `coreMaxRequests`, `deNghiKetoan`) | Một phần | `.env.hybrid` | Không thuộc đường bán. Để giai đoạn sau |
-| Vỏ `/pos/` | Không có `TGS_POS_API_BASE …/m` thì báo "Cửa hàng chưa nối phần mềm kế toán" (nhánh bỏ MSW) | Không | `includes/class-tgs-pos-react-shell.php:147-151`; nhánh `feat/pos-ban-bo-msw-sec09` commit 21afb6f0 | Chế độ "POS tự đứng": mở màn bán với API của WP |
+| Vỏ `/pos/` | Không có `TGS_POS_API_BASE …/m` thì báo "Cửa hàng chưa nối phần mềm kế toán" (nhánh bỏ MSW) | Không | `includes/class-tgs-pos-react-shell.php:147-151`; nhánh `feat/pos-ban-bo-msw-sec09` commit 21afb6f0 | Công tắc theo site "Bắt buộc nối kế toán mới cho bán" (chốt Q1): bật + chưa từng nối → màn báo; đã nối → màn bán API WP; tắt → bán bằng dữ liệu tsm |
 
 ### 2.3 Hôm nay, khi kế toán gặp sự cố
 
@@ -175,15 +182,15 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
 | Khuyến mãi | Bridge chưa kéo chương trình BH18 từ `policy_registry` về WP. Cần bảng định nghĩa ở WP, engine chạy tại máy, kiểm lại tại WP. Engine TS có sẵn nhưng cần đối chiếu với Core (§7 Q3) |
 | Khách | Ghi khách ở WP trước; đẩy `partners/upsert` qua outbox; khoá trùng SĐT ở WP |
 | Đơn | Endpoint ghi gốc ở WP. Trong một giao dịch MySQL: idempotency, số phiếu, kiểm giá/thuế/tổng bằng luật đã chép, trừ tồn, ghi phiếu bán + xuất + thu, ghi outbox |
-| Số phiếu | Bộ đếm theo shop ở WP, cấp dải cho từng máy (giống `code_reservations`). Ai là nơi cấp số: §7 Q2 |
+| Số phiếu | Bộ đếm theo shop ở WP, cấp dải cho từng máy (giống `code_reservations`). Dãy riêng cho kế toán bán thay; kéo đơn kế toán về (chốt Q2, §4.3) |
 | Ca, quỹ | Bảng ca ở WP; chốt ca tính từ `local_ledger` của ca |
 | Hoàn / đổi | Ghi `local_ledger` loại hoàn/nhập lại ở WP; duyệt hoàn ở WP |
 | QR | WP tự xác nhận đơn đã thu (dữ liệu ngân hàng đã có ở WP); báo kế toán qua outbox |
-| Voucher / điểm | Đang hoàn toàn ở kế toán. Phải chọn: chỉ dùng khi có kế toán, hay chép sổ điểm về WP (§7 Q6) |
-| Hoá đơn điện tử | Đã gần độc lập. Còn thiếu: chính sách khi mất internet và bí mật Viettel (đã ở WP) |
+| Voucher / điểm | Giữ ở kế toán (chốt Q6). Thiếu: điểm của đơn bán lúc kế toán sập phải được cộng khi đơn tới kế toán (việc của module Khánh) |
+| Hoá đơn điện tử | Đã gần độc lập. Còn thiếu: hàng chờ phát hành khi mất internet, mốc cuối ngày, màn hàng chờ cho kế toán (chốt Q4, §4.3) |
 | Gửi kế toán | Outbox ở WP, bộ gửi chạy nền (cron / Action Scheduler), biên nhận, hàng "chết", màn xem |
 | Ranh giới tin cậy | Kiểm schema/hợp lý cho dữ liệu kéo về; khoá đường kế toán ghi vào chứng từ bán |
-| Vỏ | Chế độ "tự đứng": shop chưa nối kế toán vẫn mở màn bán bằng API của WP (thay màn "chưa nối kế toán" của nhánh bỏ MSW) |
+| Vỏ | Công tắc "Bắt buộc nối kế toán mới cho bán" + dấu "đã từng nối" (chốt Q1). Tắt công tắc thì shop không kế toán vẫn bán bằng dữ liệu tsm (P-0) |
 
 ---
 
@@ -268,31 +275,51 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
 | Danh mục, giá, thuế, khuyến mãi | Nguồn dữ liệu chủ thắng (kế toán qua bridge, hoặc tsm nhập tay khi không có kế toán), nhưng chỉ khi qua cổng kiểm. Đơn đã bán giữ giá lúc bán |
 | Khách | Tạo ở POS mang mã = SĐT (như hiện nay). Trùng SĐT thì gộp theo SĐT; thông tin đổi từ hai phía thì bản sửa sau thắng theo từng trường, có nhật ký (§7 Q7) |
 
-**Số phiếu.**
+**Số phiếu (chốt Q2).**
 
 - Bộ đếm theo shop ở WP (`{prefix}tgs_pos_counters`, khoá `kind + business_date/năm`).
-- WP cấp **dải cho từng máy** (giống `code_reservations`: máy, hết hạn, đã dùng). Máy mất mạng dùng dải đã giữ; hết dải mới dùng mã tạm `DP…` (giữ cơ chế NT-BH-077).
-- Số WP cấp là số chính thức. Kế toán **nhận số của POS**, không cấp lại (§7 Q2).
+- WP cấp **dải cho từng máy** (giống `code_reservations`: máy, hết hạn, đã dùng). Ví dụ máy Q1 của CN01 giữ `CN01BT000201–CN01BT000250`. Máy mất mạng dùng dải đã giữ; hết dải mới dùng mã tạm `DP…` (giữ cơ chế NT-BH-077).
+- Số WP cấp là số chính thức. Kế toán **nhận số của POS**, không cấp lại.
+- **Hai dãy không giao nhau.** POS dùng tiền tố POS (ví dụ `CN01BT000123`). Kế toán khi bán thay dùng tiền tố riêng (ví dụ `CN01KT000123`) và bộ đếm của kế toán. WP từ chối ghi đơn POS mang tiền tố KT; kế toán từ chối cấp số BT. Tiền tố thật của từng loại chứng từ (bán, hoàn, đổi, thu) chốt trong ADR G0 §5 theo `codeFormat` hiện có.
 
-**Hoá đơn điện tử khi mất kết nối.**
+**Kế toán bán thay khi POS/WordPress sập (chốt Q2).**
 
-- Kế toán chết nhưng còn internet: WP phát hành Viettel như hiện nay (đã chạy từ `local_ledger`, cài đặt dùng bản đệm).
-- Mất internet hoàn toàn: không phát hành được. Luật "phát hành ngay tại quầy, không điền sau / không hoãn" (chốt 01/12) cần một **ngoại lệ có ghi lại**: bill in ghi "hoá đơn sẽ gửi sau", đơn xếp hàng phát hành ngay khi có mạng, theo đúng ngày bán (§7 Q4).
+- Khi `/pos/` không mở được (WP sập, hosting lỗi), kế toán bán ở màn bán của kế toán, số `CN01KT…`, tồn trừ ở kế toán như hôm nay.
+- POS có lại: bộ kéo ở WP lấy các đơn có `origin = ketoan` của chi nhánh (theo con trỏ thời gian + trang) và ghi vào `local_ledger`:
+  - khoá chống trùng: UUID đơn của kế toán + `Idempotency-Key`; kéo lại nhiều lần vẫn chỉ một chứng từ
+  - meta `origin = ketoan`, `ketoan_doc_no = CN01KT…`; ghi phiếu bán + xuất kho (trừ tồn) + thu
+  - không bao giờ sửa hay xoá chứng từ POS (`BT`); đơn KT trùng số với chứng từ đã có thì dừng và báo
+  - tồn âm sau khi kéo vẫn ghi (hàng đã giao), gắn cờ "quá tồn do bán thay"
+  - đơn KT có ngày nằm ngoài khoảng POS được ghi nhận là sập, hoặc tổng bất thường, vào hàng "chờ xem" thay vì bỏ qua (ranh giới tin cậy, ADR G0 §4)
+- Đối soát hằng đêm (G6) so cả hai chiều: đơn BT phải có ở kế toán, đơn KT phải có ở `local_ledger`. Thiếu hoặc lệch tiền/dòng thì báo.
+
+**Hoá đơn điện tử khi mất kết nối (chốt Q4).**
+
+| Tình huống | Xử lý |
+|---|---|
+| Có internet (kế toán sống hay chết) | Phát hành ngay tại quầy như luật 01/12. WP phát hành Viettel từ `local_ledger`, cài đặt dùng bản đệm |
+| Mất internet | Đơn vẫn bán. Hoá đơn vào **hàng chờ** (trên máy nếu WP cũng không tới được; ở WP nếu chỉ Viettel không tới được). Bill in dòng "Hoá đơn điện tử sẽ được phát hành sau, tra cứu tại …" |
+| Có mạng lại **trong cùng ngày bán** | Tự phát hành, giữ ngày bán. Ghi nhật ký ngoại lệ (đơn, giờ bán, giờ phát hành, lý do "mất mạng") |
+| Qua mốc cuối ngày vẫn chưa phát hành | Không tự phát hành nữa. Hoá đơn chuyển sang **"Hàng chờ hoá đơn — kế toán"**. Kế toán xem danh sách, bấm phát hành từng hoá đơn hoặc theo lô, **bắt buộc ghi lý do**; nhật ký ghi ai, lúc nào, lý do |
+
+- Máy mất mạng qua đêm: khi gửi bù về WP, đơn có ngày bán trước hôm nay đi thẳng vào hàng chờ kế toán, không tự phát hành.
+- Mốc cuối ngày mặc định 23:59 giờ Việt Nam, khai theo site.
+- **Cần hỏi kế toán trưởng:** cách ghi **ngày lập hoá đơn** khi phát hành sang ngày sau cho đúng quy định (giữ ngày bán hay ghi ngày phát hành). Chưa có câu trả lời thì hàng chờ kế toán **không** tự điền ngày; kế toán chọn khi bấm phát hành.
 
 ### 4.4 Luật ghi chứng từ nằm ở đâu
 
 - Hôm nay luật tính tiền ở TS (`pos-core`) nhưng luật **ghi sổ** (đơn → phiếu bán/xuất/thu/bill Z) ở PHP (`order-mapper`). Luật kiểm lại khi nhận đơn thì nằm ở kế toán (TS).
-- Đề xuất:
-  - Dần đưa **luật kiểm đơn** (giá theo bảng giá, thuế, tổng, quyền giảm tay, quà phải có chương trình) vào `pos-core` dưới dạng hàm thuần, có bộ ca kiểm dùng chung.
-  - Bản WP chép đúng các luật đó sang PHP, kiểm bằng **cùng bộ ca JSON** (golden fixtures) để chứng minh khớp.
+- **Đã chốt (Q8):** WP kiểm lại đơn bằng **PHP**, chép từ `pos-core` (TS).
+  - Ví dụ việc kiểm: máy gửi đơn 3 hộp SUA400 tổng 1.000đ (bị sửa) thì WP tính lại theo bảng giá ra 648.000đ và từ chối.
+  - Luật kiểm đơn (giá theo bảng giá, thuế, tổng, quyền giảm tay, quà phải có chương trình) để thành hàm thuần trong `pos-core`.
+  - **Bộ ~1.000 giỏ mẫu** (golden set, JSON) chạy trên cả TS và PHP. Lệch **1 đồng** ở bất kỳ giỏ nào là cổng đỏ, không được gộp.
   - App máy tính sau này chạy thẳng bản TS.
-- Lựa chọn khác (chạy Node cạnh WP) ở §7 Q8.
 
-### 4.5 App cài máy tính (sau, giai đoạn G9)
+### 4.5 App cài máy tính (sau, giai đoạn G11)
 
 | Hạng mục | Đề xuất |
 |---|---|
-| Vỏ | Tauri (nhẹ, Rust) hoặc Electron (Node sẵn, chạy được `pos-core` ở tiến trình chính). Chọn ở §7 Q9 |
+| Vỏ | Tauri (nhẹ, Rust) hoặc Electron (Node sẵn, chạy được `pos-core` ở tiến trình chính). Chốt ở G11 (Q9) |
 | CSDL tại máy | SQLite với cùng hình dạng bảng sổ (`local_ledger*`, ca, bộ đếm, outbox, idempotency) |
 | Server tại máy | Phục vụ đúng hợp đồng POS Local API trên `127.0.0.1`; React dùng lại nguyên |
 | Đồng bộ | Máy → WP (hoặc thẳng kế toán) bằng outbox như §4.3. Dữ liệu chủ kéo từ WP/tsm. Số phiếu: máy nhận dải từ WP |
@@ -308,37 +335,45 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
 Quy ước:
 - **ĐB** = đụng luồng bán, logic bán hay sổ: PR riêng theo I-0, test trước/sau, có công tắc để quay về.
 - Cỡ: S ≈ 1–3 ngày, M ≈ 1–2 tuần, L ≈ 3–6 tuần.
-- Mọi công tắc mới mặc định **tắt**, bật theo shop (`tgs_pos_source_mode`: `ketoan` | `local`).
+- Công tắc theo shop `tgs_pos_source_mode`: `ketoan` | `local`, mặc định `ketoan`. Đây là **đường quay về tức thì**: chuyển về `ketoan` là màn bán đi đường cũ ngay, chứng từ `local` đã ghi vẫn đi outbox.
+- Công tắc theo site `tgs_pos_require_ketoan` ("Bắt buộc nối kế toán mới cho bán"): **mặc định bật cho TGS** (ngoại lệ duy nhất với quy ước "công tắc mới mặc định tắt"). Chỉ quản trị mạng đổi được.
+- Không có shop thử (chốt Q11). Thử trên máy local và UAT theo §9, đạt hết mới chạy thật. Bù lại: công tắc `ketoan`/`local` theo shop, **đối soát hằng đêm từ ngày đầu**, UAT §9 dày hơn.
 
-Bộ ca nghiệm thu dùng chung (chạy ở mọi giai đoạn ĐB):
+Bộ ca nghiệm thu dùng chung (chạy ở mọi giai đoạn ĐB; dữ liệu mẫu ở §9):
 
 - **T1 Tắt kế toán vẫn bán:** chặn mạng tới kế toán (firewall/hosts) và F5 đầu ngày. Phải mở được màn bán, bán đủ các loại thanh toán đã bật, in bill, số đúng dải, chốt ca được.
-- **T2 Kế toán trả dữ liệu sai:** giả lập bridge/kế toán trả giá 0, giá ×100, thuế 37 %, danh mục rỗng, JSON hỏng, và sự kiện `pos.order.cancelled` giả. Kết quả phải là: bản cũ giữ nguyên, có cảnh báo, chứng từ bán không đổi.
+- **T2 Kế toán trả dữ liệu sai:** giả lập bridge/kế toán trả giá 0, giá ×100, thuế 37 %, danh mục rỗng, JSON hỏng, sự kiện `pos.order.cancelled` giả, đơn KT giả. Kết quả: bản cũ giữ nguyên, có cảnh báo, chứng từ bán POS không đổi.
 - **T3 Mất mạng hoàn toàn:** ngắt mạng máy bán. Bán tiền mặt, in bill số thật, đóng/mở trình duyệt, có mạng lại thì tự gửi bù. Không trùng, không mất (đếm theo id).
-- **T4 Đối soát khi có lại:** sau T1/T3, bật kế toán. Outbox về 0 dòng `pending`, `reconcile-pos.mjs` mã thoát 0, các dòng `pending_approval` có lý do.
+- **T4 Đối soát khi có lại:** sau T1/T3/T6, bật kế toán. Outbox về 0 dòng `pending`, `reconcile-pos.mjs` mã thoát 0, các dòng `pending_approval` có lý do.
 - **T5 Trùng / gửi lại:** bấm hai lần, mất phản hồi giữa chừng, gửi lại cùng key, gửi sai thứ tự phiên bản. Kết quả: không trùng chứng từ, không trùng số.
+- **T6 Kế toán bán thay:** tắt WP, kế toán bán số `KT`, bật WP lại, kéo về. Đủ đơn, trừ tồn đúng, kéo hai lần không trùng, không đụng chứng từ `BT`.
+- **T7 Hàng chờ hoá đơn:** mất internet, có lại trong ngày (tự phát hành) và qua ngày (vào hàng chờ kế toán, phát hành tay có lý do).
+- **T8 Công tắc bắt buộc nối kế toán:** site chưa từng nối bị chặn; site đã nối mà kế toán sập vẫn bán; tắt công tắc thì bán bằng dữ liệu tsm.
+- **TG Bộ 1.000 giỏ mẫu:** TS và PHP cho cùng kết quả đến từng đồng (Q8).
 
 | GĐ | Nội dung | ĐB? | Cỡ | Nghiệm thu | Quay về |
 |---|---|---|---|---|---|
-| **G0** | ADR "POS là nơi ghi gốc chứng từ bán" thay D1/D2/D17 (giữ "kernel kế toán duy nhất ghi sổ cái"); chốt các câu §7; thêm câu hỏi review "tắt kế toán thì POS còn bán không?" vào LUAT-TOI-THUONG | Không (tài liệu) | S | Anh Hoàng duyệt | – |
-| **G1** | **Ranh giới tin cậy, phần đọc:** kiểm schema (zod, đã có trong React) cho `bootstrap`, `catalog/snapshot`, `policies/evaluate` + kiểm hợp lý giá/thuế trước khi lưu cache; bản cũ giữ nếu bản mới không đạt | Có (dữ liệu vào màn bán) | M | T2 phần máy bán; test đơn vị cho từng ca dữ liệu sai | Công tắc `strictInbound` |
-| **G2** | **Khoá đường ghi ngược:** `ketoan-events` chỉ ghi được chứng từ có nguồn kế toán; với shop `local`, sự kiện đơn POS chỉ cập nhật meta biên nhận, không ghi đè / xoá mềm phiếu; ghi nhật ký, cảnh báo khi kế toán gửi khác nội dung POS đã ghi | Có (sổ) | S–M | T2 phần sự kiện giả; test PHP | Công tắc theo shop |
-| **G3** | **API đọc ở WP** (cùng hợp đồng): `bootstrap`, `catalog/snapshot`, `catalog/search`, `stock`, `customers` (tra) từ bảng mạng + `local_ledger`. Chưa nối màn bán; chạy song song để so | Không (API mới, chỉ đọc) | M | So snapshot WP vs kế toán trên shop thử: lệch giá/thuế/ĐVT = 0 hoặc có danh sách giải thích | Xoá route |
-| **G4** | **Bridge kéo đủ dữ liệu chủ có phiên bản + cổng kiểm:** thêm chương trình KM BH18, hạn mức, kênh bán, hình thức TT; (Q5) thuế; hàng "chờ duyệt" khi đổi bất thường. Làm ở open-ketoan-bridge + tsm, POS chỉ đọc | Không (ở bridge) | M–L | Tắt bridge thì tsm vẫn nhập tay; T2 phần kéo | Tắt lịch kéo |
-| **G5** | **Ghi gốc đơn ở WP:** `POST /tgs-pos/v1/pos/orders` dùng `order-mapper` hiện có. Trong một giao dịch MySQL: bảng idempotency, cấp số theo shop, khoá tồn theo SKU, kiểm giá/thuế/tổng/quyền giảm tay (chép luật, golden fixtures chung với kế toán), ghi phiếu bán/xuất/thu + outbox. Bảng ca ở WP; mở/chốt ca ở WP. Hàng rào ghi cho phép bộ ghi này. Màn bán chọn gốc API theo `tgs_pos_source_mode` | **Có** | L | T1, T5; so 100 đơn mẫu với kết quả của kế toán cho cùng giỏ (tiền, thuế, bill Z) | Công tắc về `ketoan`; chứng từ đã ghi vẫn đi outbox |
-| **G6** | **Outbox → kế toán (bước 1):** bộ gửi nền, gửi `POST /m/pos/orders` kèm `offlineCreatedAt`, biên nhận, hàng chết, màn xem/phát lại; mở rộng `reconcile-pos.mjs` cho cặp WP ↔ kế toán; đối soát hằng đêm | **Có** (sổ) | M–L | T4, T5; báo cáo đối soát hằng đêm | Dừng bộ gửi (dữ liệu nằm chờ, không mất) |
-| **G7** | **Khuyến mãi tại chỗ:** đọc định nghĩa từ bảng WP (G4), engine `pos-core/promo` tính ở máy, WP kiểm lại khi nhận đơn, hạn mức trừ ở WP; đối chiếu với Core `policies/evaluate` bằng bộ ca | **Có** | L | Bộ ca BH18 cho kết quả giống Core; T1 có khuyến mãi | Công tắc quay về Core evaluate |
-| **G8** | **Hoàn / đổi, khách, QR, ghi nợ ở WP:** hoàn/đổi ghi `local_ledger` loại 11/3 + duyệt hoàn; tạo/sửa khách ghi WP rồi outbox; QR xác nhận ở WP; ghi nợ theo công tắc | **Có** | L | T1 cho từng nghiệp vụ; T4 | Công tắc từng nghiệp vụ |
+| **G0** | ADR [G0](ADR-G0-POS-GHI-GOC-CHUNG-TU-BAN.md) "POS ghi gốc chứng từ bán" thay D1/D2/D17. Anh Hoàng ký, báo anh Hoàng Anh **trước G5**. Sau khi ký: thêm câu review "tắt kế toán thì POS còn bán không?" vào LUAT-TOI-THUONG | Không (tài liệu) | S | Chữ ký trong ADR + tin đã gửi anh Hoàng Anh | – |
+| **G1** | **Ranh giới tin cậy, phần đọc:** kiểm schema (zod, đã có trong React) cho `bootstrap`, `catalog/snapshot`, `policies/evaluate` + kiểm hợp lý giá/thuế trước khi lưu cache; bản cũ giữ nếu bản mới không đạt. *Làm được ngay* | Có (dữ liệu vào màn bán) | M | T2 phần máy bán; test đơn vị cho từng ca dữ liệu sai | Công tắc `strictInbound` |
+| **G2** | **Khoá đường ghi ngược:** `ketoan-events` chỉ ghi được chứng từ có nguồn kế toán (`KT`); với shop `local`, sự kiện đơn POS chỉ cập nhật meta biên nhận, không ghi đè / xoá mềm phiếu; ghi nhật ký, cảnh báo khi kế toán gửi khác nội dung POS đã ghi. *Làm được ngay* | Có (sổ) | S–M | T2 phần sự kiện giả; test PHP | Công tắc theo shop |
+| **G3** | **API đọc ở WP** (cùng hợp đồng): `bootstrap`, `catalog/snapshot`, `catalog/search`, `stock`, `customers` (tra) từ bảng mạng + `local_ledger`. Chưa nối màn bán; chạy song song để so. *Làm được ngay* | Không (API mới, chỉ đọc) | M | So snapshot WP vs kế toán trên UAT: lệch giá/thuế/ĐVT = 0 hoặc có danh sách giải thích | Xoá route |
+| **G4** | **Bridge kéo đủ dữ liệu chủ có phiên bản + cổng kiểm:** thêm chương trình KM BH18 (định nghĩa, Q3), hạn mức, kênh bán, hình thức TT. **Thuế (Q5):** xử lý 449 mã lệch trước, rồi bật `SYNC_TAX` sau cổng kiểm (thuế ngoài tập cho phép hoặc đổi quá ngưỡng → chờ duyệt, giữ bản cũ). Làm ở open-ketoan-bridge + tsm, POS chỉ đọc. *Làm được ngay* | Không (ở bridge) | M–L | Tắt bridge thì tsm vẫn nhập tay; T2 phần kéo; báo cáo lệch thuế = 0 trước khi bật | Tắt lịch kéo |
+| **G5** | **Ghi gốc đơn ở WP:** `POST /tgs-pos/v1/pos/orders` dùng `order-mapper` hiện có. Trong một giao dịch MySQL: bảng idempotency, cấp số dãy `BT` theo shop + dải theo máy, khoá tồn theo SKU, kiểm giá/thuế/tổng/quyền giảm tay bằng luật PHP (Q8), ghi phiếu bán/xuất/thu + outbox. Bảng ca ở WP; mở/chốt ca ở WP. Hàng rào ghi cho phép bộ ghi này. Màn bán chọn gốc API theo `tgs_pos_source_mode`. **Chờ ADR ký** | **Có** | L | T1, T5, **TG đỏ là chặn**; so 100 đơn mẫu với kết quả của kế toán cho cùng giỏ (tiền, thuế, bill Z) | Công tắc về `ketoan`; chứng từ đã ghi vẫn đi outbox |
+| **G6** | **Outbox → kế toán (bước 1) + đối soát hằng đêm:** bộ gửi nền, gửi `POST /m/pos/orders` kèm `offlineCreatedAt`, biên nhận, hàng chết, màn xem/phát lại; mở rộng `reconcile-pos.mjs` cho cặp WP ↔ kế toán; **đối soát hằng đêm chạy từ ngày đầu** chạy thật, báo cho anh Hoàng khi lệch | **Có** (sổ) | M–L | T4, T5; báo cáo đối soát hằng đêm | Dừng bộ gửi (dữ liệu nằm chờ, không mất) |
+| **G6b** | **Kế toán bán thay + kéo về (Q2):** kế toán đổi bộ đếm bán sang dãy `KT` (việc ở open-ketoan, báo chủ repo); WP từ chối số `KT` ở đường POS; bộ kéo đơn `origin = ketoan` về `local_ledger` (idempotent, trừ tồn, cờ quá tồn, hàng "chờ xem"); đối soát hai chiều BT/KT | **Có** (sổ, tồn) | M | T6, T4, T2 (đơn KT giả) | Tắt bộ kéo (đơn KT nằm ở kế toán, kéo lại sau được) |
+| **G7** | **Khuyến mãi tại chỗ (Q3):** đọc định nghĩa từ bảng WP (G4), engine `pos-core/promo` tính ở máy, WP kiểm lại khi nhận đơn (PHP, trong TG), hạn mức trừ ở WP; đối chiếu với Core `policies/evaluate` bằng bộ ca BH18 | **Có** | L | Bộ ca BH18 cho kết quả giống Core; T1 có khuyến mãi | Công tắc quay về Core evaluate |
+| **G8** | **Hoàn / đổi, khách, QR, ghi nợ ở WP:** hoàn/đổi ghi `local_ledger` loại 11/3 + duyệt hoàn; **khách (Q7)** tạo ở WP mã = SĐT, đẩy `partners/upsert` qua outbox, kế toán gộp theo SĐT; QR xác nhận ở WP; ghi nợ theo công tắc | **Có** | L | T1 cho từng nghiệp vụ; T4 | Công tắc từng nghiệp vụ |
 | **G9a** | **Mất mạng ở máy:** hàng đợi trên máy gửi bù về **WP** (không về kế toán); dải số do WP cấp; bản khởi động/danh mục/KM lưu nhiều ngày có hạn; khách hay dùng lưu máy | **Có** | M | T3 | Công tắc |
-| **G9b** | **Vỏ tự đứng:** shop không có `TGS_POS_API_BASE` mở màn bán ở chế độ `local` thay cho "chưa nối kế toán" | Có (vỏ) | S | Shop không nối kế toán bán được; T1 | Về màn báo |
-| **G10** | **Voucher / điểm** theo kết quả Q6 | Có | M–L | Tuỳ Q6 | Công tắc |
-| **G11** | **App máy tính** (thử nghiệm): vỏ Tauri/Electron, SQLite, server tại máy cùng hợp đồng, ghép máy, in ESC/POS, tự cập nhật | Có | L+ | T1–T5 chạy trên app; chạy song song 1 shop | Dùng lại trình duyệt |
+| **G9b** | **Công tắc "Bắt buộc nối kế toán mới cho bán" (Q1):** option site `tgs_pos_require_ketoan` (mặc định bật cho TGS) + dấu `tgs_pos_ketoan_linked_at` ghi một lần khi site lần đầu bắt tay kế toán thành công và kéo đủ danh mục qua cổng kiểm. Bật + chưa có dấu → màn "Cửa hàng chưa nối phần mềm kế toán". Có dấu → bán `local` dù kế toán đang sập. Tắt → bán bằng dữ liệu tsm (P-0). Dấu không tự xoá; kế toán không xoá được | Có (vỏ) | S | T8; T1 | Tắt công tắc |
+| **G9c** | **Hàng chờ hoá đơn (Q4):** hàng chờ trên máy + ở WP; tự phát hành khi có mạng trong ngày; qua mốc cuối ngày thì chuyển "Hàng chờ hoá đơn — kế toán", phát hành tay bắt buộc lý do, nhật ký. **Chờ kế toán trưởng trả lời cách ghi ngày lập** | **Có** (hoá đơn) | M | T7 | Tắt hàng chờ: hành vi như hôm nay |
+| **G10** | **Voucher / điểm (Q6):** giữ ở kế toán, chỉ dùng khi kế toán trả lời được; điểm của đơn bán lúc kế toán sập được cộng khi đơn tới kế toán. Việc ở module của Khánh — **báo Khánh trước** | Có | S–M | T1 (voucher/đổi điểm bị chặn, có câu báo); T4 (điểm cộng sau) | Công tắc |
+| **G11** | **App máy tính:** chốt công nghệ (Q9) rồi làm vỏ, SQLite, server tại máy cùng hợp đồng, ghép máy, in ESC/POS, tự cập nhật | Có | L+ | T1–T8 chạy trên app | Dùng lại trình duyệt |
 
-Thứ tự đề xuất: G0 → G1 + G2 (an toàn trước, nhỏ) → G3 → G4 → G5 → G6 → G9b → G7 → G8 → G9a → G10 → G11.
+Thứ tự: G0 (ký) ‖ G1 + G2 + G3 + G4 làm ngay → (ADR đã ký, đã báo anh Hoàng Anh) → G5 + G6 + G6b → G9b → G9c → G7 → G8 → G9a → G10 → G11.
 
-- G5 và G6 phải lên cùng một đợt cho shop thử. Có G5 mà không có G6 thì kế toán thiếu số liệu.
+- G5, G6 (gồm đối soát hằng đêm) và G6b lên **cùng một đợt chạy thật**. Có G5 mà không có G6 thì kế toán thiếu số liệu; không có G6b thì đơn kế toán bán thay không về sổ shop.
 - Mỗi giai đoạn ĐB làm PR riêng cho main và (mặc định) ot-chuong như quy ước hiện có.
-- Không giai đoạn nào xoá đường cũ trước khi shop thử chạy ổn ≥ 2 tuần và đối soát khớp.
+- Không giai đoạn nào xoá đường cũ (`ketoan`) trước khi chạy thật ổn ≥ 2 tuần và đối soát hằng đêm khớp liên tục.
 
 ---
 
@@ -346,81 +381,160 @@ Thứ tự đề xuất: G0 → G1 + G2 (an toàn trước, nhỏ) → G3 → G4
 
 | Rủi ro | Mức | Giảm thiểu |
 |---|---|---|
-| Hai engine tính tiền/KM (PHP ở WP, TS ở kế toán/máy) lệch nhau | Cao | Golden fixtures dùng chung; kế toán vẫn nhận đơn lệch và ghi `pending_approval` thay vì từ chối; đối soát hằng đêm |
-| Đổi nguồn sự thật giữa chừng làm trùng hoặc mất chứng từ | Cao | Công tắc theo shop; chuyển vào đầu ngày sau chốt ca; id đơn và key giữ nguyên ở mọi đường; `tgs_pos_mirror` biết phiếu nào đã có |
-| Số phiếu trùng giữa WP và kế toán trong giai đoạn chuyển | Cao | Một nơi cấp số cho mỗi shop tại mỗi thời điểm (Q2); kế toán nhận số POS; báo cáo "số bỏ trống" tiếp tục |
-| Bán quá tồn vì tồn WP là bản sao chậm hoặc nhiều máy cùng bán | Trung bình | Khoá SKU ở WP; tồn trừ trong cùng giao dịch ghi đơn; mất mạng thì cho bán và gắn cờ như hiện nay |
-| Thuế ở bảng mạng lệch kế toán (449–1.021 mã) | Cao | Chốt Q5 trước G5; chạy báo cáo lệch thuế trước khi bật shop |
+| Hai engine tính tiền/KM (PHP ở WP, TS ở máy/kế toán) lệch nhau | Cao | Bộ 1.000 giỏ mẫu, lệch 1 đồng là đỏ (Q8); kế toán vẫn nhận đơn lệch và ghi `pending_approval`; đối soát hằng đêm |
+| Không có shop thử, lỗi lộ ra ở chạy thật | Cao | UAT §9 đủ T1–T8; công tắc `ketoan`/`local` theo shop để quay về tức thì; đối soát hằng đêm từ ngày đầu; theo dõi sát tuần đầu |
+| Đổi nguồn sự thật giữa chừng làm trùng hoặc mất chứng từ | Cao | Chuyển vào đầu ngày sau chốt ca; id đơn và key giữ nguyên ở mọi đường; `tgs_pos_mirror` biết phiếu nào đã có |
+| Số phiếu trùng giữa WP và kế toán | Cao | Hai dãy riêng `BT`/`KT`, mỗi bên từ chối dãy của bên kia; báo cáo "số bỏ trống" tiếp tục |
+| Kế toán bị chiếm quyền bơm đơn `KT` giả để trừ tồn shop | Trung bình | Chỉ nhận `KT` đúng chi nhánh; đơn ngoài khoảng POS sập hoặc bất thường vào "chờ xem"; không bao giờ đụng chứng từ `BT`; đối soát |
+| Bán quá tồn vì tồn WP là bản sao chậm, nhiều máy cùng bán, hoặc đơn KT kéo về muộn | Trung bình | Khoá SKU ở WP; tồn trừ trong cùng giao dịch ghi đơn; mất mạng / bán thay thì cho bán và gắn cờ |
+| Thuế ở bảng mạng lệch kế toán (449 mã theo bridge; D19 ghi 1.021) | Cao | Đếm lại và xử lý hết trước khi bật `SYNC_TAX`; cổng kiểm thuế (G4) |
 | Kế toán bị chiếm quyền đẩy dữ liệu chủ độc (giá 0) qua bridge | Trung bình | Cổng kiểm + hàng chờ duyệt (G4); máy bán kiểm lần nữa (G1) |
-| WP (MySQL dùng chung multisite) chịu tải ghi đơn của mọi shop | Trung bình | Giao dịch ngắn, khoá theo SKU, không khoá bảng; đo tải trên bản sao dữ liệu thật trước khi bật nhiều shop |
+| WP (MySQL dùng chung multisite) chịu tải ghi đơn của mọi shop | Trung bình | Giao dịch ngắn, khoá theo SKU, không khoá bảng; đo tải trên bản sao dữ liệu thật ở UAT |
 | Outbox chết lâu, kế toán thiếu số liệu để khai thuế | Trung bình | Màn hàng chờ, cảnh báo khi quá X giờ, chốt ca/chốt ngày nhắc |
-| Hoá đơn điện tử phát hành muộn khi mất internet trái luật "phát hành ngay" | Trung bình | Q4: ngoại lệ có ghi lại, phát hành đúng ngày bán khi có mạng |
-| Khối lượng lớn, đụng I-0 nhiều lần | Cao | Chia PR nhỏ như bảng §5; mỗi PR có T1–T5 liên quan |
+| Hoá đơn phát hành sang ngày sau ghi sai ngày lập | Trung bình | Hỏi kế toán trưởng trước G9c; hàng chờ kế toán không tự điền ngày; nhật ký đủ |
+| Khối lượng lớn, đụng I-0 nhiều lần | Cao | Chia PR nhỏ như bảng §5; mỗi PR có T liên quan |
 | Kế toán (repo khác) chưa bật `sync/inbound` | Thấp | Bước 1 dùng `POST /m/pos/orders` đã có |
 
 ---
 
-## 7. Câu hỏi cần anh Hoàng chốt
+## 7. Đã chốt 23/12
 
-**Q1. Shop chưa nối kế toán mở `/pos/` thì thấy gì?** (thay cho màn "Cửa hàng chưa nối phần mềm kế toán" của nhánh bỏ MSW)
-- A. Mở màn bán chế độ `local`: bán bằng dữ liệu tsm (nhập tay) và ghi `local_ledger`. Cần xong G3 + G5. Từ giờ tới lúc đó vẫn hiện màn báo.
-- B. Giữ màn báo vĩnh viễn; chỉ shop có kế toán mới bán.
-- **Đề xuất A** (đúng P-0 ý 4 và mục tiêu độc lập). Bản bỏ MSW giữ màn báo tạm thời, vì bán trên dữ liệu giả còn tệ hơn.
+| # | Câu | Anh Hoàng chốt | Ảnh hưởng kế hoạch |
+|---|---|---|---|
+| Q10 | Đảo D1/D2/D17 | POS (WordPress) ghi gốc chứng từ bán trong `local_ledger`; kế toán nhận qua outbox, vẫn là nơi duy nhất ghi sổ cái. **Anh Hoàng ký ADR**, báo anh Hoàng Anh trước G5. G1–G4 làm ngay | ADR G0; G5 chờ ký |
+| Q1 | Shop chưa nối kế toán | Site **chưa từng** nối kế toán thì không cho bán. Làm bằng công tắc theo site "Bắt buộc nối kế toán mới cho bán", mặc định bật cho TGS; tắt thì vẫn bán bằng dữ liệu tsm (giữ P-0, app máy tính sau này). Site **đã nối** mà kế toán sập/bị hack/mất mạng **vẫn phải bán** | G9b, T8 |
+| Q2 | Ai cấp số | WP cấp, dải theo máy. POS sập thì kế toán bán thay bằng tiền tố riêng (ví dụ `CN01KT000123` vs `CN01BT…`); POS có lại thì kéo về `local_ledger` (`origin = ketoan`, idempotent), trừ tồn; đối soát hằng đêm báo thiếu/lệch | §4.3, G6b, T6 |
+| Q4 | Hoá đơn khi mất internet | Có mạng: phát hành ngay. Mất mạng: xếp hàng; có lại trong ngày thì tự phát hành giữ ngày bán; hết ngày vẫn mất thì chuyển kế toán, kế toán phát hành tay có lý do. **Cần hỏi kế toán trưởng** cách ghi ngày lập hoá đơn khi phát hành sang ngày sau | §4.3, G9c, T7 |
+| Q3 | Khuyến mãi | Định nghĩa kéo về WP, engine TS tính tại máy, WP kiểm lại (khớp D14) | G4, G7 |
+| Q5 | Thuế | Kế toán là nguồn; xử lý 449 mã lệch rồi bật đồng bộ thuế có cổng kiểm | G4 |
+| Q6 | Voucher, điểm | Chỉ dùng khi kế toán trả lời được; điểm vẫn được cộng khi đơn tới kế toán. **Báo Khánh** (chủ module) | G10 |
+| Q7 | Khách | Tạo ở WP (mã = SĐT), đẩy kế toán qua outbox, kế toán gộp theo SĐT | G8 |
+| Q8 | Luật kiểm đơn ở WP | PHP chép từ `pos-core` TS, bộ ~1.000 giỏ mẫu chạy cả hai, lệch 1 đồng là đỏ | §4.4, G5, TG |
+| Q9 | Công nghệ app máy tính | Chốt ở G11 | G11 |
+| Q11 | Thử ở đâu | Không có shop thử: thử local/UAT rồi chạy thật. Bù: công tắc `ketoan`/`local` theo shop, đối soát hằng đêm từ ngày đầu, UAT §9 | §5, §9 |
 
-**Q2. Ai cấp số phiếu bán / hoàn?**
-- A. WP cấp (bộ đếm theo shop, dải theo máy); kế toán nhận số POS.
-- B. Kế toán cấp như hiện nay; WP chỉ dùng dải đã xin trước.
-- C. Mỗi máy tự sinh số có tiền tố máy.
-- **Đề xuất A.** B vẫn phụ thuộc kế toán; C làm số khó đọc và lệch quy ước hiện có.
+**Việc báo / hỏi còn treo**
 
-**Q3. Khuyến mãi tính ở đâu khi bán?**
-- A. Định nghĩa chương trình kéo về WP, engine TS tính tại máy, WP kiểm lại; Core vẫn là nơi khai báo (BH18).
-- B. Vẫn gọi Core `policies/evaluate`; mất kết nối thì dùng kết quả đã nhớ (như hiện nay).
-- **Đề xuất A** (đúng D14 đã chốt 30/10: "phải đủ khuyến mãi khi offline"). Cần đối chiếu engine bằng bộ ca.
-
-**Q4. Hoá đơn điện tử khi mất internet hoàn toàn?**
-- A. Bill in ghi "hoá đơn gửi sau"; phát hành tự động ngay khi có mạng, đúng ngày bán; ghi nhật ký ngoại lệ.
-- B. Không cho bán đơn cần xuất hoá đơn có thông tin người mua khi mất mạng; khách lẻ vẫn bán.
-- **Đề xuất A + phần "người mua có MST" của B** (khách lẻ phát hành sau, khách có MST đề nghị chờ mạng).
-
-**Q5. Thuế suất lấy từ đâu?**
-- A. Kế toán là nguồn, bật lại đồng bộ thuế qua bridge sau khi xử lý xong danh sách lệch.
-- B. tsm là nguồn, kế toán theo.
-- **Đề xuất A**, kèm cổng kiểm: thuế ngoài tập cho phép thì không nhận.
-
-**Q6. Voucher và điểm thành viên?**
-- A. Chỉ dùng khi có kế toán (giữ nguyên chặn ở chế độ mất kết nối).
-- B. Chép sổ điểm và voucher về WP, POS trừ tại chỗ, đẩy kế toán sau (rủi ro tiêu trùng trên nhiều máy khi mất mạng).
-- **Đề xuất A** cho giai đoạn này. B làm sau khi G5–G8 ổn. Lưu ý: Khánh phụ trách voucher/điểm, cần báo Khánh.
-
-**Q7. Khách hàng gốc ở đâu?**
-- A. POS tạo ở WP (mã = SĐT), đẩy kế toán qua outbox; kế toán sửa thì kéo về.
-- B. Kế toán là gốc, POS chỉ tạo được khi có kế toán.
-- **Đề xuất A.**
-
-**Q8. Luật kiểm đơn ở server WP viết bằng gì?**
-- A. PHP, chép từ TS, có golden fixtures chung.
-- B. Chạy Node cạnh WP (dùng thẳng `pos-core`).
-- C. Không kiểm lại ở WP, tin máy bán; kế toán kiểm sau.
-- **Đề xuất A** (hosting WP hiện có, không thêm tiến trình). C không chấp nhận được về tài chính.
-
-**Q9. Công nghệ app máy tính?**
-- A. Tauri + SQLite.
-- B. Electron + SQLite (chạy được `pos-core` ở server tại máy dễ hơn).
-- C. Chưa chốt, làm G0–G9 trước.
-- **Đề xuất C, nghiêng về B** khi tới G11.
-
-**Q10. Thay đổi D1/D2/D17 (27–30/10) có cần anh Hoàng Anh (chủ lõi) duyệt không?**
-- Quyết định đó gắn với kế toán và tài liệu chung. Đề xuất: G0 viết ADR, anh Hoàng ký, báo anh Hoàng Anh trước khi làm G5.
-
-**Q11. Shop thử đầu tiên và thời điểm?**
-- Đề xuất: một shop TGS ít đơn, bật `local` đầu ngày sau chốt ca, chạy song song đối soát 2 tuần.
+- [ ] Anh Hoàng ký ADR G0.
+- [ ] Gửi anh Hoàng Anh (chủ lõi) tin báo, trước G5 (bản nháp trong ADR G0 §9).
+- [ ] Báo Khánh: voucher/điểm giữ ở kế toán, chỉ dùng khi kế toán trả lời được; cần cộng điểm cho đơn tới muộn (đơn bán lúc kế toán sập, đơn `offlineCreatedAt`) và không cộng trùng khi gửi lại.
+- [ ] Hỏi kế toán trưởng: ngày lập hoá đơn khi phát hành sang ngày sau.
+- [ ] Hỏi chủ repo open-ketoan: đổi bộ đếm bán của kế toán sang dãy `KT`, và màn bán thay của kế toán khi `/pos/` không mở được (§10 điểm 5).
+- [ ] Đếm lại số mã lệch thuế (449 theo bridge, D19 ghi 1.021).
 
 ---
 
 ## 8. Không làm trong kế hoạch này
 
 - Không bỏ kế toán, không chuyển việc định khoản/sổ cái sang POS.
-- Không đổi màn bán, nút hay luồng thao tác của thu ngân, ngoài câu báo trạng thái.
+- Không đổi màn bán, nút hay luồng thao tác của thu ngân, ngoài câu báo trạng thái (mất kết nối, hoá đơn gửi sau, voucher/điểm tạm không dùng được).
 - Không làm lại phiếu kho, chuyển kho, đăng ký max (để sau khi đường bán độc lập xong).
 - Không thêm phụ thuộc cứng mới vào tsm hay bridge (mọi lời gọi có đường lùi `class_exists` / bảng mạng).
+- Không chép voucher/điểm về WP.
+
+---
+
+## 9. Danh sách UAT trước khi chạy thật
+
+Chạy trên máy local và UAT, bản gộp dev mới nhất, dựng `build:hybrid`. Mỗi dòng ghi: người chạy, ngày, kết quả, bằng chứng (ảnh màn hình, mã đơn, dòng SQL). **Một dòng đỏ là không chạy thật.**
+
+**Dữ liệu mẫu dùng chung**
+
+| Thứ | Giá trị |
+|---|---|
+| Chi nhánh | `CN01`, máy `Q1` và `Q2` |
+| Hàng | `SUA400` sữa hộp 400g, giá niêm yết 216.000đ (đã gồm thuế 8 %), tồn 20 hộp; `BINH01` bình nước (quà), tồn 5 |
+| Giỏ chuẩn | 3 × `SUA400` = 648.000đ; thuế tách ngược 48.000đ, trước thuế 600.000đ |
+| Khuyến mãi | "Mua 2 `SUA400` tặng 1 `BINH01`" đang chạy ở BH18 |
+| Khách | Mới: `0912345678`; cũ: `0987654321` có 500 điểm, voucher `VC50K` 50.000đ |
+| Dải số | WP cấp cho `Q1`: `CN01BT000201–CN01BT000250`; cho `Q2`: `CN01BT000251–CN01BT000300` |
+| Dãy kế toán bán thay | `CN01KT000001…` |
+
+**T1 — Tắt kế toán vẫn bán**
+
+- [ ] 1.1 Chặn kế toán trong `hosts`, F5 đầu ngày: màn bán mở, có danh mục, giá `SUA400` = 216.000đ.
+- [ ] 1.2 Bán giỏ chuẩn tiền mặt 648.000đ: bill số `CN01BT000201`, có quà `BINH01` (KM tính tại máy), tồn `SUA400` còn 17, `BINH01` còn 4.
+- [ ] 1.3 Bán chuyển khoản QR và nhiều hình thức: ghi `local_ledger`, outbox có dòng `pending`.
+- [ ] 1.4 Hoàn 1 hộp của đơn 1.2: phiếu hoàn ghi WP, tồn lên 18.
+- [ ] 1.5 Tạo khách mới `0912345678` lúc kế toán tắt: tạo được, mã = SĐT.
+- [ ] 1.6 Khách `0987654321` đưa `VC50K` hoặc đổi 200 điểm: bị chặn, câu báo "Voucher/điểm cần kết nối kế toán", đơn vẫn bán được không voucher.
+- [ ] 1.7 Chốt ca được; số tiền ca = tổng đơn tiền mặt.
+
+**T2 — Kế toán trả dữ liệu sai / bị chiếm quyền**
+
+- [ ] 2.1 Bridge trả giá `SUA400` = 0: giữ 216.000đ, có cảnh báo, hàng "chờ duyệt".
+- [ ] 2.2 Giá ×100 (21.600.000đ): như 2.1.
+- [ ] 2.3 Thuế 37 %: không nhận, giữ 8 %.
+- [ ] 2.4 Danh mục rỗng / JSON hỏng: giữ bản cũ, máy bán vẫn bán.
+- [ ] 2.5 Gửi `pos.order.cancelled` giả cho `CN01BT000201`: phiếu không bị xoá, có nhật ký cảnh báo.
+- [ ] 2.6 Kế toán đẩy đơn `CN01KT000099` mang ngày ngoài khoảng POS sập: vào "chờ xem", chưa trừ tồn.
+- [ ] 2.7 Kế toán đẩy đơn mang số `CN01BT000210` (dãy POS): bị từ chối.
+
+**T3 — Mất mạng hoàn toàn ở máy**
+
+- [ ] 3.1 Rút mạng `Q1`, bán 5 đơn tiền mặt: bill số `CN01BT000202–206`.
+- [ ] 3.2 Đóng trình duyệt, mở lại: 5 đơn còn trong hàng đợi.
+- [ ] 3.3 Cắm mạng: 5 đơn lên WP, đúng id, không trùng; `Q2` bán cùng lúc không trùng số với `Q1`.
+- [ ] 3.4 Hết dải khi mất mạng: đơn mang mã tạm `DP…`, có số thật khi gửi bù.
+
+**T4 — Đối soát khi có lại**
+
+- [ ] 4.1 Bật kế toán sau T1/T3: outbox về 0 `pending` trong thời hạn đặt.
+- [ ] 4.2 `reconcile-pos.mjs` mã thoát 0; đơn lệch giá/tồn có `pending_approval` kèm lý do.
+- [ ] 4.3 Đối soát hằng đêm chạy tự động, ra báo cáo, cố ý xoá 1 đơn ở kế toán thì báo thiếu.
+- [ ] 4.4 Khách `0912345678` sang kế toán, không trùng đối tác; sửa tên ở kế toán thì kéo về đúng.
+- [ ] 4.5 Điểm của đơn 1.2 (khách cũ) được cộng sau khi đơn tới kế toán, gửi lại không cộng hai lần.
+
+**T5 — Trùng / gửi lại**
+
+- [ ] 5.1 Bấm "Thanh toán" hai lần: một đơn, một số.
+- [ ] 5.2 Cắt phản hồi sau khi WP ghi: gửi lại cùng key ra cùng đơn.
+- [ ] 5.3 Gửi phiên bản 2 rồi phiên bản 1: bản 2 giữ nguyên.
+
+**T6 — Kế toán bán thay khi POS/WordPress sập**
+
+- [ ] 6.1 Tắt WP. Kế toán bán 2 đơn cho CN01: `CN01KT000001` (2 × `SUA400` = 432.000đ), `CN01KT000002` (1 × `SUA400`).
+- [ ] 6.2 Bật WP: bộ kéo ghi 2 đơn vào `local_ledger`, `origin = ketoan`, tồn `SUA400` giảm 3.
+- [ ] 6.3 Chạy bộ kéo lần hai: không thêm chứng từ, tồn không đổi.
+- [ ] 6.4 Kế toán bán quá tồn (tồn WP còn 1, đơn KT 2 hộp): vẫn ghi, cờ "quá tồn do bán thay".
+- [ ] 6.5 POS bán tiếp sau khi kéo: số vẫn là `CN01BT…` nối dải, không đụng dãy `KT`.
+- [ ] 6.6 Đối soát hằng đêm: đủ cả `BT` và `KT` ở hai phía.
+
+**T7 — Hàng chờ hoá đơn điện tử**
+
+- [ ] 7.1 Có internet: đơn giỏ chuẩn phát hành ngay, in mã tra cứu (như hôm nay).
+- [ ] 7.2 Ngắt internet 10:00, bán đơn khách lẻ 648.000đ: bill in "Hoá đơn sẽ phát hành sau", hoá đơn ở hàng chờ.
+- [ ] 7.3 Có mạng 15:00 cùng ngày: tự phát hành, ngày bán giữ nguyên, nhật ký ghi giờ bán + giờ phát hành + lý do.
+- [ ] 7.4 Ngắt internet 21:00 đến sáng hôm sau: qua mốc cuối ngày, hoá đơn chuyển "Hàng chờ hoá đơn — kế toán", không tự phát hành.
+- [ ] 7.5 Kế toán phát hành tay không ghi lý do: bị chặn. Có lý do: phát hành được, nhật ký đủ người/giờ/lý do.
+- [ ] 7.6 Máy mất mạng qua đêm, gửi bù sáng hôm sau: đơn ngày trước vào thẳng hàng chờ kế toán.
+- [ ] 7.7 Kế toán sập nhưng còn internet: vẫn phát hành ngay (cài đặt Viettel dùng bản đệm).
+
+**T8 — Công tắc bắt buộc nối kế toán**
+
+- [ ] 8.1 Site mới chưa từng nối, công tắc bật: `/pos/` hiện "Cửa hàng chưa nối phần mềm kế toán", không bán được.
+- [ ] 8.2 Nối kế toán, kéo danh mục xong: dấu `tgs_pos_ketoan_linked_at` có giá trị, bán được.
+- [ ] 8.3 Tắt kế toán (hoặc giả lập bị hack, trả 500 / dữ liệu rác): vẫn bán, dấu không mất.
+- [ ] 8.4 Tắt công tắc trên site chưa nối: bán bằng dữ liệu tsm nhập tay.
+- [ ] 8.5 Kế toán gửi lệnh xoá dấu: không có đường nào làm được.
+
+**TG — Bộ 1.000 giỏ mẫu**
+
+- [ ] Chạy TS và PHP trên cùng 1.000 giỏ (có KM, quà, giảm tay, đổi ĐVT, thuế 0/5/8/10/KCT, làm tròn): 0 giỏ lệch.
+
+**Quay về**
+
+- [ ] Chuyển `CN01` từ `local` về `ketoan` giữa ngày: màn bán đi đường cũ ngay, chứng từ `local` đã ghi vẫn sang kế toán, không trùng số.
+
+---
+
+## 10. Điểm vênh với luật hiện có (anh Hoàng cần biết)
+
+1. **Hoá đơn "phát hành ngay tại quầy, không điền sau / không hoãn" (01/12).** Q4 tạo ngoại lệ khi mất internet. ADR G0 ghi rõ đây là ngoại lệ có ghi lại; luật 01/12 cần thêm câu ngoại lệ sau khi kế toán trưởng trả lời về ngày lập.
+2. **D14 "cùng một code TS chạy ở máy và ở server".** Q8 cho WP kiểm lại bằng PHP, tức là hai bản code. Bộ 1.000 giỏ mẫu là cách giữ khớp; ADR G0 ghi D14 được sửa phần "server".
+3. **"Mọi cài đặt ở open-ketoan, website chỉ đọc" (25/11).** Công tắc "Bắt buộc nối kế toán" và `tgs_pos_source_mode` phải nằm ở WP (vì chúng dùng đúng lúc không có hoặc mất kế toán). Đề xuất ghi ngoại lệ: hai công tắc vận hành này ở WP, chỉ quản trị mạng đổi.
+4. **P-0 ý 4 "POS tự đứng, không có kế toán thì nhập tay tsm".** Q1 mặc định chặn site chưa từng nối. Không trái P-0 vì tắt công tắc là về đúng P-0, nhưng TGS mặc định chặn.
+5. **Kế toán bán thay cần màn bán ở kế toán.** Hôm nay màn bán React được WP phục vụ ở `/pos/`; WP sập thì không mở được. Kế toán phải có màn bán riêng (hoặc phục vụ bản React từ kế toán) và bộ đếm dãy `KT`. Việc này ở repo open-ketoan, cần chủ repo chốt.
+6. **D2 / Q17 cũ (khách thuộc kế toán).** Q7 đổi sang tạo ở WP. ADR G0 ghi đè.
+7. **Số mã lệch thuế:** bridge ghi 449, D19 (30/10) ghi 1.021. Cần đếm lại trước G4.
+8. **D8/D21 "chuyển cả mạng cùng lúc".** Q11 không shop thử, khớp tinh thần; nhưng kế hoạch giữ công tắc theo shop để quay về từng shop.
