@@ -3,6 +3,7 @@ import { ApiError, KETOAN_MODULE, api } from '../client'
 import { submitOrder } from '../orders'
 import { useSession } from '../session'
 import { BOOT } from '@/app/boot'
+import { noteServerTime } from '@/core/clockSkew'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { loadBootSnapshot, saveBootSnapshot } from '@/features/fallback/bootSnapshot'
 import { useFallback } from '@/features/fallback/store'
@@ -20,7 +21,10 @@ export function useBootstrap() {
       const branch = useSession.getState().branchCode ?? BOOT?.branchCode ?? null
       const day = localBusinessDate()
       try {
+        const sentAt = Date.now()
         const data = await api.get<Bootstrap>('/pos/bootstrap', { branch: branch ?? undefined }, signal)
+        // [2026-12-23 10:59 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 4: đo lệch giờ máy chủ kế toán (chỉ bản vừa tải, không đo bản lưu) (đóng góp)
+        noteServerTime(data?.serverNow, sentAt, Date.now(), 'serverNow')
         void saveBootSnapshot(data, day)
         // [2026-12-12 Võ Hoàng] Nối lại được máy chủ → tắt chế độ dự phòng tự bật (bật tay thì giữ; còn đơn chờ gửi thì vòng gửi bù tắt) (đóng góp)
         useFallback.getState().noteSuccess()

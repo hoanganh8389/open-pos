@@ -1,5 +1,6 @@
 import type { ApiErrorBody } from '@tgs/pos-core'
 import { BOOT, type WebsiteCodeSeq } from '@/app/boot'
+import { noteServerTime } from '@/core/clockSkew'
 import { messageFor } from '@/core/messages/vi'
 import { getDeviceId, useSession } from './session'
 import type { ApiEnvelope, AuthTokens, PageMeta } from './types'
@@ -170,12 +171,17 @@ async function send(path: string, rawOpts: RequestOptions): Promise<Response> {
   if (branchCode) headers['X-Branch'] = branchCode
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey
   try {
-    return await fetch(url(moduleRoute(path), opts.query, opts.base), {
+    const sentAt = Date.now()
+    const res = await fetch(url(moduleRoute(path), opts.query, opts.base), {
       method: opts.method ?? 'GET',
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       signal: opts.signal,
     })
+    // [2026-12-23 10:59 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 4: đo lệch giờ theo header Date của API (khi chưa có serverNow của
+    // bootstrap; khác nguồn gốc mà máy chủ không mở header thì trình duyệt trả null → bỏ qua) (đóng góp)
+    noteServerTime(res.headers?.get?.('Date'), sentAt, Date.now(), 'dateHeader')
+    return res
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
     throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Không kết nối được máy chủ' })
