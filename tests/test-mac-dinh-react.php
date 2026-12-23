@@ -43,9 +43,8 @@ try {
     $html = (string) ob_get_clean();
     check('màn báo chưa nối có tiêu đề + cách nối', strpos($html, 'Cửa hàng chưa nối phần mềm kế toán') !== false && strpos($html, 'Cổng kế toán') !== false);
     check('màn báo chưa nối không nạp máy bán / màn cũ', strpos($html, 'id="root"') === false && strpos($html, '__POS_BOOT__') === false);
-    // [2026-12-23] RULE-4-F1: bản dựng hybrid commit ở dist không mang API giả → shop không có gốc kế toán thì báo chưa nối.
-    $dist = defined('TGS_POS_REACT_DIST_DIR') ? TGS_POS_REACT_DIST_DIR : TMDPOS_PLUGIN_PATH . 'react/dist';
-    check('bundle_has_mock_api theo dist/mockServiceWorker.js', TGS_POS_React_Shell::bundle_has_mock_api() === is_readable($dist . '/mockServiceWorker.js'));
+    // [2026-12-23] RULE-4-F1 + Q1: cổng mở màn bán không còn đọc "bản dựng có API giả" (bỏ bundle_has_mock_api) — xem test-cong-tac-noi-ke-toan.php.
+    check('bỏ đường mở màn bán bằng API giả (bundle_has_mock_api)', !method_exists('TGS_POS_React_Shell', 'bundle_has_mock_api') && method_exists('TGS_POS_React_Shell', 'sale_gate'));
 
     // Màn bán PHP cũ: template_include đổi hướng về /pos/ (bắt wp_redirect để không exit)
     $to = null;
