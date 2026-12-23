@@ -1,6 +1,6 @@
 # Ma trận PHP và JS · 1f5a077ebde980fe537ba39856f3c7be05db01fc
 
-KEEP giữ nguyên tích hợp, công cụ hoặc thư viện. MIGRATE là ứng viên cần kiểm tra tương đương. GENERATED là đầu ra build. UNKNOWN cần truy vết. REMOVE đã chứng minh tương đương và loại khỏi bản phát hành. Mẫu số legacy = REMOVE + MIGRATE + UNKNOWN. Trước 22/12 bảng ghi 103 (64 REMOVE + 39 MIGRATE) nhưng bỏ sót 4 UNKNOWN vẫn còn trong bản phát hành, nên PROGRESS báo còn 39 trong khi bảng còn 43. Chủ chốt 22/12: toàn bộ templates/front/partials/shop-theme/* (yêu cầu ghi 15 tệp, cây nguồn và bảng thực có 13) và 3 admin-views (qr-config-overview, qr-config-shop, site-pos-permissions) chuyển MIGRATE → KEEP vì đang phục vụ, ra khỏi mẫu số. Tổng 16 tệp ra khỏi mẫu số. Mẫu số mới 64 + 23 + 4 = 91; đã bỏ 64/91, còn 27 (23 MIGRATE + 4 UNKNOWN).
+KEEP giữ nguyên tích hợp, công cụ hoặc thư viện. MIGRATE là ứng viên cần kiểm tra tương đương. GENERATED là đầu ra build. UNKNOWN cần truy vết. REMOVE đã chứng minh tương đương và loại khỏi bản phát hành. Mẫu số legacy = REMOVE + MIGRATE + UNKNOWN. Trước 22/12 bảng ghi 103 (64 REMOVE + 39 MIGRATE) nhưng bỏ sót 4 UNKNOWN vẫn còn trong bản phát hành, nên PROGRESS báo còn 39 trong khi bảng còn 43. Chủ chốt 22/12: toàn bộ templates/front/partials/shop-theme/* (yêu cầu ghi 15 tệp, cây nguồn và bảng thực có 13) và 3 admin-views (qr-config-overview, qr-config-shop, site-pos-permissions) chuyển MIGRATE → KEEP vì đang phục vụ, ra khỏi mẫu số. Tổng 16 tệp ra khỏi mẫu số. Mẫu số mới 64 + 23 + 4 = 91; đã bỏ 64/91, còn 27 (23 MIGRATE + 4 UNKNOWN). Sau lô 22/12 (gỡ pos-order-recon.js, pos-shift-close.js): 66 + 21 + 4 = 91, còn 25.
 WordPress multisite thử nghiệm đã nạp 100 tệp PHP khớp SHA-256 sau chuẩn hóa CRLF. Xem trace.php và runtime.json. Nguồn nạp tĩnh chỉ chứng minh có đường dẫn trong mã.
 Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú thích. Cần kiểm tra loader động, hook, lịch chạy, người dùng bên ngoài và rollback trước khi xóa.
 
@@ -47,7 +47,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-mobile-subpage.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:91 |
 | assets/js/pos-notes.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-order-detail-modal.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:72 |
-| assets/js/pos-order-recon.js | MIGRATE | Ứng viên giao diện | — |
+| assets/js/pos-order-recon.js | REMOVE | Loader cuối là pos-orders.php (xoá ở 8c358923); React OrdersPage giữ màn Đơn hàng | Không còn tham chiếu trong nguồn phát hành, plugin anh em, theme; test-legacy-route-parity, test-legacy-script-loader, e2e:wp (22/12) |
 | assets/js/pos-order.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
 | assets/js/pos-pagination.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:71 |
 | assets/js/pos-payment.js | REMOVE | React checkout supersedes the removed PHP checkout renderer | The last in-repo runtime loader was pos-layout-tailwind.php (removed in 8c358923). |
@@ -60,7 +60,7 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | assets/js/pos-return-tax-preview.js | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-einvoice-thao-tac-rest.php:5, templates/front/partials/pos-layout-common.php:107 |
 | assets/js/pos-sales-collection-report.js | REMOVE | React thay thế và route parity đạt | 88026e7025d10073d7774019a3ce40ad0fa0b679 |
 | assets/js/pos-shelf-layout.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
-| assets/js/pos-shift-close.js | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-compact-account.php:37 |
+| assets/js/pos-shift-close.js | REMOVE | Loader cuối là pos-layout-tailwind.php (xoá ở 8c358923); partial pos-compact-account.php không còn được nạp; React mở route shift | Không còn tham chiếu trong nguồn phát hành, plugin anh em, theme; test-legacy-route-parity, test-legacy-script-loader, e2e:wp (22/12) |
 | assets/js/pos-smart-grid.js | MIGRATE | Ứng viên giao diện | 2 · templates/front/partials/pos-layout-common.php:78, templates/front/partials/pos-layout-common.php:84 |
 | assets/js/pos-split-payment.js | REMOVE | Orphaned checkout script | Checkout renderer and bundle removed; fixture generators read pinned Git source when applicable. |
 | assets/js/pos-stats-dashboard.js | REMOVE | React backoffice screen retained | Legacy enqueue and views verified |
@@ -483,3 +483,18 @@ Eight checkout scripts have no remaining runtime loader after b1147284. The POS 
 - 14 JS MIGRATE trong assets/js (pos-auto-reload … pos-ui-system) được chủ đồng ý gỡ khi đã chứng minh hết loader; việc gỡ làm ở lượt riêng, chưa thực hiện trong lần gộp main → dev này.
 - 4 JS UNKNOWN (ajax.js, gift-product-functions.js, tgs-barcode-scanner.js, tgs-pos-lot-handler.js) giữ nguyên tới khi có bằng chứng HAR/thiết bị (LEGACY-TRACE.md).
 - Tệp đường bán (LUAT-TOI-THUONG I-0) không refactor; mọi thay đổi framework đi qua PR vào dev.
+
+## Lô 14 JS MIGRATE · 22/12 · gỡ 2, giữ 12
+
+Chủ đồng ý gỡ 14 JS "hết loader" nhưng chỉ khi chứng minh từng tệp. Kết quả rà (nguồn phát hành, nạp động, plugin anh em và theme trong wp-content, bản phát hành) cho thấy tiền đề "hết loader" chỉ đúng với 2 tệp:
+
+- Gỡ assets/js/pos-order-recon.js (loader cuối: templates/front/pos-orders.php, xoá ở 8c358923) và assets/js/pos-shift-close.js (loader cuối: templates/front/pos-layout-tailwind.php, xoá ở 8c358923; partial pos-compact-account.php còn nút gọi window.TGSShiftClose có kiểm tồn tại nhưng partial không được include ở đâu; React mở route shift).
+- Giữ 12 tệp vì còn loader sống: trang "Pos Expiring" (tạo khi kích hoạt plugin, không có trong LEGACY_ROUTES, test-mac-dinh-react chốt "trang phụ chưa có màn React giữ nguyên") render templates/front/pos-expiring.php → partials/pos-layout-common.php nạp pos-ui-system, pos-pagination, pos-order-detail-modal, pos-return-modal, pos-table-excel-tools, pos-column-resizer, pos-smart-grid, pos-tab-sync, pos-mobile-subpage, pos-return-tax-preview; layout gọi wp_head() nên Tmdpos_Init::front_style_script enqueue thêm pos-font-scale và pos-auto-reload (slug pos-expiring nằm trong danh sách trang POS).
+- 3 CSS dùng chung (pos-ui-system.css, pos-column-resizer.css, pos-mobile-subpage.css) vẫn do pos-layout-common nạp nên giữ. Không có CSS riêng nào của 2 tệp đã gỡ (CSS của chúng nằm inline).
+- 4 UNKNOWN (ajax.js, gift-product-functions.js, tgs-barcode-scanner.js, tgs-pos-lot-handler.js) giữ nguyên.
+
+Đếm mới: mẫu số 91 = 66 REMOVE + 21 MIGRATE + 4 UNKNOWN; đã bỏ 66/91, còn 25.
+
+Kiểm: test-legacy-route-parity 56/56 (quét nguồn phát hành không còn tên 2 tệp, chốt 12 tệp + 3 CSS còn loader), test-legacy-script-loader 6/6 trên WP tạm (thêm 2 tệp vào danh sách retired, thêm kịch bản pos-expiring), e2e:wp 3/3 (route shift và orders không tải tệp nào trong lô 14). ZIP phát hành không còn 2 tệp, còn đủ 12 tệp và 4 UNKNOWN. Rollback: khôi phục 2 tệp từ 733c68b3 (git checkout 733c68b3 -- assets/js/pos-order-recon.js assets/js/pos-shift-close.js); không có loader nào cần khôi phục cùng.
+
+Muốn gỡ 12 tệp còn lại cần làm màn React cho "Theo dõi sản phẩm" (TGS_POS_Expiring_Products, wp_ajax tgs_pos_get_expiring_products), thêm pos-expiring.php vào LEGACY_ROUTES, rồi gỡ cả cụm pos-expiring.php + pos-layout-common.php + 3 partial + 12 JS + 3 CSS trong một PR. Chi tiết ở pending/legacy.md.

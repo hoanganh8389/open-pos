@@ -61,12 +61,13 @@ $ticket = TGS_POS_React_Shell::ticket();
 check('cấp được vé', is_string($ticket) && strpos($ticket, '.') !== false);
 $body = json_decode(base64_decode(strtr(explode('.', (string) $ticket)[0], '-_', '+/')), true);
 $perms = (array) ($body['perms'] ?? []);
-$kho = ['kho:chuyen-kho-xem', 'kho:chuyen-kho-lap'];
+$kho = ['kho:transfer-read', 'kho:transfer-create']; // mã mới (kế toán 0264); vé mang thêm mã cũ cho kế toán chưa đổi
 $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
 if (preg_match('#/m/?$#', $base)) {
     check('vé có quyền KHO01 xem / lập', !array_diff($kho, $perms), wp_json_encode($perms));
-    check('vé KHÔNG có quyền sửa / nhận / huỷ phiếu chuyển kho', !array_intersect(['kho:chuyen-kho-sua', 'kho:chuyen-kho-nhan', 'kho:chuyen-kho-huy'], $perms), wp_json_encode($perms));
-    check('vẫn giữ quyền bán + quyền MH17', in_array('pos:sell', $perms, true) && in_array('mua-hang:dang-ky-max-lap', $perms, true));
+    check('vé KHÔNG có quyền sửa phiếu chuyển kho', !array_intersect(['kho:transfer-update', 'kho:chuyen-kho-sua'], $perms), wp_json_encode($perms));
+    check('vé mang cả mã cũ cho kế toán chưa đổi mã', in_array('kho:chuyen-kho-xem', $perms, true) && in_array('xuat-dieu-chinh:phieu-xem', $perms, true), wp_json_encode($perms));
+    check('vẫn giữ quyền bán + quyền MH17', in_array('pos:sell', $perms, true) && in_array('mua-hang:max-stock-request-create', $perms, true));
 } else {
     check('gốc API không phải module pos → vé không mang quyền', $perms === []);
 }

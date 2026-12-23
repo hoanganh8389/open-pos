@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "lint:all": "eslint .",
     "check": "npm run typecheck && npm run lint && npm run architecture && npm run contract:check && npm run test",
-    "architecture": "node scripts/check-architecture.mjs",
+    "architecture": "node scripts/check-architecture.mjs && node --test scripts/check-architecture.test.mjs",
     "contract:check": "node scripts/check-api-contract.mjs",
     "gates": "node scripts/gates/run-gates.mjs",
     "gates:test": "node --test scripts/gates/gates.test.mjs",

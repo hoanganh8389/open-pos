@@ -24,7 +24,7 @@ function check_loader($label, $positive, $enqueue)
     $scripts = wp_scripts();
     $scripts->all_deps($scripts->queue);
     $unknown = ['ajax.js', 'gift-product-functions.js', 'tgs-barcode-scanner.js', 'tgs-pos-lot-handler.js'];
-    $retired = ['pos-bctk-reports.js', 'pos-return-payment-modal.js', 'pos-vietinbank-transactions.js', 'pos-stock-max.js', 'pos-stock-max-new.js', 'pos-stock-report.js', 'pos-internal-transfers.js'];
+    $retired = ['pos-bctk-reports.js', 'pos-return-payment-modal.js', 'pos-vietinbank-transactions.js', 'pos-stock-max.js', 'pos-stock-max-new.js', 'pos-stock-report.js', 'pos-internal-transfers.js', 'pos-order-recon.js', 'pos-shift-close.js'];
     $pluginPath = wp_parse_url(TMDPOS_PLUGIN_URL, PHP_URL_PATH);
     $seenPositive = false;
     foreach (array_unique(array_merge($scripts->queue, $scripts->to_do)) as $handle) {
@@ -47,6 +47,8 @@ $routes = [
     'pos-stock-card' => 'pos-auto-reload.js',
     'pos-stock-max-existing' => 'pos-auto-reload.js',
     'pos-vietinbank-transactions' => 'pos-auto-reload.js',
+    // Pos Expiring has no React route and still renders the shared PHP layout.
+    'pos-expiring' => 'pos-font-scale.js',
 ];
 foreach ($routes as $slug => $positive) {
     $query = new WP_Query();
@@ -59,4 +61,4 @@ $_GET['page'] = 'bizgpt-tmd-pos';
 check_loader('admin POS', 'front-script.js', static function () use ($loader) {
     $loader->admin_scrit_style('toplevel_page_bizgpt-tmd-pos');
 });
-echo "5 PASS, 0 FAIL\n";
+echo "6 PASS, 0 FAIL\n";
