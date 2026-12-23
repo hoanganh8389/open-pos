@@ -7,6 +7,8 @@
  *   2. TẮT + chưa từng nối → không chặn, nhưng chưa có đường bán độc lập (G3+G5) → "Chế độ bán độc lập chưa sẵn sàng", 503, không vỏ
  *      React, không API giả. Filter tgs_pos_standalone_sale_ready = true → mở vỏ.
  *   3. Đã nối nhưng kế toán sập (cầu nối trỏ localhost:9 — cổng đóng) → mở vỏ React (bán dự phòng), 200, cổng KHÔNG gọi kế toán.
+ * [2026-12-23] P-0: dấu "đã từng nối" (tgs_pos_ketoan_linked_at) — cổng thấy đã nối thì ghi một lần (không ghi đè); có dấu thì cầu nối
+ * tắt / mất cấu hình vẫn mở vỏ (bán dự phòng); kích hoạt plugin không tạo dấu; chỉ quản trị mạng xoá tay (có nonce).
  * Quyền đổi công tắc: quản trị mạng (mọi shop) hoặc quản trị đúng shop (manage_options); có nonce theo shop.
  *
  * Chạy trên WP multisite tạm (có blog 2 và 3), không chạy trên site thật:
@@ -36,7 +38,8 @@ if ($CHILD !== '') {
     }
     require dirname(__DIR__, 4) . '/wp-load.php';
     $health = null;
-    if ($down && !class_exists('TGS_Acc_Api_Client')) {
+    // 'lost': có mã cầu nối nhưng mất cấu hình (không địa chỉ / khoá) → ready() sai.
+    if (($down || strpos($CHILD, 'lost') !== false) && !class_exists('TGS_Acc_Api_Client')) {
         $dir = getenv('TGS_BRIDGE_DIR') ?: WP_PLUGIN_DIR . '/open-ketoan-bridge';
         // Chỉ nạp 3 lớp cầu nối cần cho "đã nối?" + gọi thử health (không kích hoạt plugin trên WP tạm).
         $need = ['class-tgs-acc-site.php', 'class-tgs-acc-config.php', 'class-tgs-acc-api-client.php'];
@@ -64,6 +67,8 @@ if ($CHILD !== '') {
     $state = [
         'api_base' => defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : null,
         'bridge' => class_exists('TGS_Acc_Api_Client'),
+        'ready' => TGS_POS_React_Shell::accounting_ready($BLOG),
+        'linked_before' => TGS_POS_React_Shell::linked_at($BLOG),
         'health' => $health,
         'gate' => TGS_POS_React_Shell::sale_gate($BLOG),
     ];
@@ -108,6 +113,7 @@ function run_child($case, array $env = [])
     $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, array_merge(getenv(), $env));
     $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
     proc_close($p);
+    wp_cache_flush(); // tiến trình con đã ghi CSDL: bỏ bộ đệm tuỳ chọn cũ trước khi tiến trình này đọc / ghi tiếp
     if (!preg_match('/^CHILD_RESULT (.+)$/m', $out, $m)) {
         return ['error' => substr($out, -600)];
     }
@@ -118,10 +124,20 @@ class TgsTestDie extends Exception {}
 class TgsTestRedirect extends Exception {}
 
 $OPT = TGS_POS_React_Shell::OPT_REQUIRE_ACCOUNTING;
+$LNK = TGS_POS_React_Shell::OPT_LINKED_AT;
 $orig = [];
+$origLinked = [];
 foreach ([$BLOG, $OTHER] as $b) {
     $orig[$b] = get_blog_option($b, $OPT, null);
+    $origLinked[$b] = get_blog_option($b, $LNK, null);
 }
+// Đọc thẳng từ CSDL (tiến trình con ghi CSDL; bộ đệm tuỳ chọn của tiến trình này có thể cũ).
+$linked = function ($b) use ($LNK) {
+    global $wpdb;
+    $t = is_multisite() ? $wpdb->get_blog_prefix((int) $b) . 'options' : $wpdb->options;
+    $v = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$t} WHERE option_name = %s", $LNK));
+    return $v === null ? null : (string) $v;
+};
 $made = [];
 
 try {
@@ -144,11 +160,31 @@ try {
         foreach (['1', '0'] as $req) {
             $cache->setValue(null, [$BLOG => $ready]);
             update_blog_option($BLOG, $OPT, $req);
+            delete_blog_option($BLOG, $LNK);
             $want = ($uses && $ready) ? 'shell' : ($req === '1' ? 'not_connected' : 'standalone_not_ready');
             $got = TGS_POS_React_Shell::sale_gate($BLOG);
-            check("sale_gate gốc=" . ($uses ? '…/m' : 'không') . " cầu nối=" . ($ready ? 'có' : 'chưa') . " bắt buộc=$req → $want", $got === $want, $got);
+            check("sale_gate chưa có dấu, gốc=" . ($uses ? '…/m' : 'không') . " cầu nối=" . ($ready ? 'có' : 'chưa') . " bắt buộc=$req → $want", $got === $want, $got);
+            $after = $linked($BLOG);
+            if ($uses && $ready) {
+                check("  → đã nối thì ghi dấu đã từng nối (bắt buộc=$req)", (int) $after > time() - 600 && (int) $after <= time(), var_export($after, true));
+            } else {
+                check("  → chưa nối thì KHÔNG ghi dấu (bắt buộc=$req)", $after === null, var_export($after, true));
+            }
         }
     }
+    // Có dấu: cầu nối chưa sẵn sàng vẫn mở vỏ, cả khi công tắc bật lẫn tắt; dấu không bị ghi đè
+    foreach (['1', '0'] as $req) {
+        $cache->setValue(null, [$BLOG => false]);
+        update_blog_option($BLOG, $OPT, $req);
+        update_blog_option($BLOG, $LNK, '12345');
+        check("sale_gate có dấu + cầu nối chưa sẵn sàng, bắt buộc=$req → shell", TGS_POS_React_Shell::sale_gate($BLOG) === 'shell');
+    }
+    if ($uses) {
+        $cache->setValue(null, [$BLOG => true]);
+        TGS_POS_React_Shell::sale_gate($BLOG);
+        check('đã nối lại khi đã có dấu → dấu giữ nguyên (không ghi đè)', $linked($BLOG) === '12345', var_export($linked($BLOG), true));
+    }
+    delete_blog_option($BLOG, $LNK);
     $cache->setValue(null, [$BLOG => false]);
     update_blog_option($BLOG, $OPT, '0');
     add_filter('tgs_pos_standalone_sale_ready', '__return_true');
@@ -160,6 +196,7 @@ try {
     delete_blog_option($BLOG, $OPT);
 
     /* ---------- Ba nhánh chạy thật (tiến trình con, maybe_render) ---------- */
+    delete_blog_option($BLOG, $LNK);
     // 1a. BẬT + không TGS_POS_API_BASE
     $r = run_child('on', ['TGS_TEST_NO_API_BASE' => '1']);
     if (isset($r['error'])) {
@@ -205,7 +242,56 @@ try {
             check("3 $case: kế toán thật sự không phản hồi (mở kết nối tới địa chỉ cầu nối bị từ chối)", is_string($r['health']) && strpos($r['health'], 'down:') === 0, (string) $r['health']);
             check("3 $case: đã nối + kế toán sập → mở vỏ React (bán dự phòng), 200, không trang chưa nối", $r['gate'] === 'shell' && $r['shell'] && !$r['not_connected'] && !$r['standalone_page'] && in_array($r['status'], [200, false], true), json_encode($r));
             check("3 $case: cổng mở màn bán không gọi kế toán", $r['http'] === [], json_encode($r['http']));
+            if ($case === 'on-down') {
+                $v = $linked($BLOG);
+                check('3 on-down: lần đầu thấy đã nối → ghi dấu đã từng nối (chưa có trước đó)', (int) $r['linked_before'] === 0 && (int) $v > time() - 600, var_export($v, true));
+            }
         }
+    }
+    // 4. Đã từng nối (có dấu) nhưng cầu nối tắt / mất cấu hình
+    update_blog_option($BLOG, $LNK, '12345');
+    foreach (['on' => 'cầu nối tắt (không có lớp cầu nối)', 'on-lost' => 'mất cấu hình cầu nối (ready() sai)', 'off-lost' => 'mất cấu hình, công tắc TẮT'] as $case => $label) {
+        $r = run_child($case);
+        if (isset($r['error'])) {
+            check("con chạy được (dấu, $case)", false, $r['error']);
+            continue;
+        }
+        if ($case === 'on' && $r['bridge']) { skip("4 $label", 'WP có sẵn lớp cầu nối'); continue; }
+        if ($case !== 'on' && !$r['bridge']) { skip("4 $label", 'không tìm thấy mã cầu nối (TGS_BRIDGE_DIR)'); continue; }
+        check("4 có dấu + $label → mở vỏ React (bán dự phòng), không trang chưa nối", $r['ready'] === false && $r['gate'] === 'shell' && $r['shell'] && !$r['not_connected'] && !$r['standalone_page'] && in_array($r['status'], [200, false], true), json_encode($r));
+        check("4 có dấu + $label: cổng không gọi kế toán", $r['http'] === [], json_encode($r['http']));
+    }
+    $r = run_child('on-down');
+    if (!isset($r['error']) && $r['bridge']) {
+        check('4 đã nối lại khi có dấu (tiến trình thật) → dấu giữ nguyên 12345', $linked($BLOG) === '12345', var_export($linked($BLOG), true));
+    }
+    // 5. Không dấu + BẬT (gốc có, cầu nối mất cấu hình) → trang chưa nối
+    delete_blog_option($BLOG, $LNK);
+    $r = run_child('on-lost');
+    if (isset($r['error'])) {
+        check('con chạy được (on-lost, không dấu)', false, $r['error']);
+    } else {
+        check('5 không dấu + BẬT + cầu nối mất cấu hình → trang chưa nối, 503', $r['gate'] === 'not_connected' && $r['not_connected'] && !$r['shell'] && $r['status'] === 503, json_encode($r));
+        check('5 không dấu: trang chưa nối không ghi dấu', $linked($BLOG) === null);
+    }
+
+    // 6. Vòng đời: tắt / bật plugin toàn mạng không tạo dấu (chỉ trên WP tạm)
+    if (getenv('POS_SECURITY_DISPOSABLE') === '1' && is_multisite()) {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        delete_blog_option($BLOG, $LNK);
+        delete_blog_option($OTHER, $LNK);
+        $plugin = 'tgs_pos/bizgpt-pos.php';
+        $was = is_plugin_active_for_network($plugin);
+        if ($was) deactivate_plugins($plugin, true, true);
+        $act = activate_plugin($plugin, '', true, true);
+        $ok = !is_wp_error($act) && is_plugin_active_for_network($plugin);
+        $none = true;
+        foreach (TGS_POS_Site::sites(['number' => 1000]) as $site) {
+            if ($linked((int) $site->blog_id) !== null) $none = false;
+        }
+        check('6 tắt rồi kích hoạt plugin toàn mạng: không shop nào có dấu đã nối', $ok && $none, is_wp_error($act) ? $act->get_error_message() : '');
+    } else {
+        skip('6 vòng đời kích hoạt không tạo dấu', 'chỉ chạy khi POS_SECURITY_DISPOSABLE=1 (WP tạm, multisite)');
     }
 
     /* ---------- Quyền đổi tuỳ chọn (admin-post) ---------- */
@@ -275,6 +361,43 @@ try {
     $o = $save($super, get_main_site_id(), 999999, false);
     check('shop không tồn tại → bị từ chối', $o['kind'] === 'die' && get_blog_option(999999, $OPT, null) === null, json_encode($o));
 
+    // Xoá dấu đã nối: chỉ quản trị mạng, nonce theo shop
+    $clear = function ($user, $ctx, $target, $nonce = 'ok') {
+        switch_to_blog($ctx);
+        wp_set_current_user($user);
+        $action = TGS_POS_React_Shell::CLEAR_LINKED_ACTION . '_' . $target;
+        $_POST = ['action' => TGS_POS_React_Shell::CLEAR_LINKED_ACTION, 'blog_id' => (string) $target];
+        $_POST['_wpnonce'] = $nonce === 'ok' ? wp_create_nonce($action) : ($nonce === 'other' ? wp_create_nonce(TGS_POS_React_Shell::CLEAR_LINKED_ACTION . '_9999') : 'sai');
+        $_REQUEST = $_POST;
+        $out = ['kind' => 'none', 'msg' => ''];
+        try {
+            TGS_POS_React_Shell::handle_clear_linked();
+        } catch (TgsTestDie $e) {
+            $out = ['kind' => 'die', 'msg' => $e->getMessage()];
+        } catch (TgsTestRedirect $e) {
+            $out = ['kind' => 'redirect', 'msg' => $e->getMessage()];
+        }
+        restore_current_blog();
+        wp_set_current_user(0);
+        $_POST = $_REQUEST = [];
+        return $out;
+    };
+    check('hook xoá dấu có, không có bản nopriv', has_action('admin_post_' . TGS_POS_React_Shell::CLEAR_LINKED_ACTION) !== false && has_action('admin_post_nopriv_' . TGS_POS_React_Shell::CLEAR_LINKED_ACTION) === false);
+    update_blog_option($BLOG, $LNK, '12345');
+    $o = $clear(0, $BLOG, $BLOG);
+    check('xoá dấu: ẩn danh → bị từ chối, dấu còn', $o['kind'] === 'die' && $linked($BLOG) === '12345', json_encode($o));
+    $o = $clear($admin2, $BLOG, $BLOG);
+    check('xoá dấu: quản trị shop (không phải quản trị mạng) → bị từ chối, dấu còn', $o['kind'] === 'die' && $linked($BLOG) === '12345', json_encode($o));
+    $o = $clear($super, get_main_site_id(), $BLOG, 'sai');
+    check('xoá dấu: quản trị mạng, nonce sai → bị từ chối, dấu còn', $o['kind'] === 'die' && $linked($BLOG) === '12345', json_encode($o));
+    $o = $clear($super, get_main_site_id(), $BLOG, 'other');
+    check('xoá dấu: quản trị mạng, nonce của shop khác → bị từ chối, dấu còn', $o['kind'] === 'die' && $linked($BLOG) === '12345', json_encode($o));
+    $o = $clear($super, get_main_site_id(), 999999);
+    check('xoá dấu: shop không tồn tại → bị từ chối', $o['kind'] === 'die', json_encode($o));
+    $o = $clear($super, get_main_site_id(), $BLOG);
+    check('xoá dấu: quản trị mạng + nonce đúng → xoá, về màn mạng', $o['kind'] === 'redirect' && $linked($BLOG) === null && strpos($o['msg'], 'settings.php?page=tgs-pos-engine') !== false, json_encode($o));
+    update_blog_option($BLOG, $LNK, (string) time());
+
     // Trang của shop: chỉ quản trị shop / mạng mở được
     $page = function ($user, $ctx) {
         switch_to_blog($ctx);
@@ -305,13 +428,17 @@ try {
     restore_current_blog();
     wp_set_current_user(0);
     $nsites = count(TGS_POS_Site::sites(['number' => 1000]));
-    check("màn mạng: $nsites shop, mỗi shop một công tắc có nonce riêng", substr_count($h, 'name="blog_id"') === $nsites && substr_count($h, '_wpnonce') >= $nsites && strpos($h, 'value="network"') !== false, (string) substr_count($h, 'name="blog_id"'));
+    check("màn mạng: $nsites shop, mỗi shop một công tắc có nonce riêng", substr_count($h, 'name="require"') === $nsites && substr_count($h, '_wpnonce') >= $nsites && strpos($h, 'value="network"') !== false, (string) substr_count($h, 'name="require"'));
     check('màn mạng: shop B (đã tắt) hiện "bán độc lập chưa sẵn sàng"', strpos($h, 'bán độc lập chưa sẵn sàng') !== false);
+    check('màn mạng: shop có dấu có nút "Xoá dấu đã nối" với nonce riêng', substr_count($h, 'Xoá dấu đã nối</button>') === count(array_filter(array_map(function ($x) use ($linked) { return $linked((int) $x->blog_id); }, TGS_POS_Site::sites(['number' => 1000])))) && strpos($h, 'value="' . TGS_POS_React_Shell::CLEAR_LINKED_ACTION . '"') !== false);
     remove_filter('wp_die_handler', $dh, 99);
     remove_filter('wp_redirect', $rh, 1);
 } finally {
     foreach ($orig as $b => $v) {
         if ($v === null) delete_blog_option($b, $OPT); else update_blog_option($b, $OPT, $v);
+    }
+    foreach ($origLinked as $b => $v) {
+        if ($v === null) delete_blog_option($b, $LNK); else update_blog_option($b, $LNK, $v);
     }
     if ($made) {
         require_once ABSPATH . 'wp-admin/includes/user.php';

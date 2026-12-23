@@ -20,6 +20,9 @@ function wp_safe_redirect($url, $status) { echo "status=$status\n$url\n"; }
 // TGS_TEST_GATE=on|off mô phỏng shop chưa từng nối với công tắc "Bắt buộc nối kế toán mới cho bán" bật / tắt.
 define('TGS_POS_API_BASE', 'https://ketoan.example.test/api/v1/m');
 function get_current_blog_id() { return 1; }
+// [2026-12-23] Dấu "đã từng nối": shop đã nối thì cổng ghi dấu (add_option một lần). TGS_TEST_GATE=linked mô phỏng shop có dấu mà cầu nối tắt.
+function is_multisite() { return false; }
+function add_option($key, $value = '', $deprecated = '', $autoload = 'yes') { return true; }
 function apply_filters($tag, $value) { return $value; }
 function esc_html($s) { return htmlspecialchars((string) $s, ENT_QUOTES); }
 function get_bloginfo($key) { return 'Shop thử'; }
@@ -27,10 +30,13 @@ function current_user_can($cap) { return false; }
 function admin_url($path = '') { return 'https://shop.example.test/branch/wp-admin/' . $path; }
 final class TGS_Acc_Api_Client {
     public static function for_blog($id) { return new self(); }
-    public function ready() { return !in_array(getenv('TGS_TEST_GATE'), ['on', 'off'], true); }
+    public function ready() { return !in_array(getenv('TGS_TEST_GATE'), ['on', 'off', 'linked'], true); }
 }
 final class TGS_POS_Site {
-    public static function opt($blog_id, $key, $default = false) { return getenv('TGS_TEST_GATE') === 'off' ? '0' : $default; }
+    public static function opt($blog_id, $key, $default = false) {
+        if ($key === 'tgs_pos_ketoan_linked_at') return getenv('TGS_TEST_GATE') === 'linked' ? '1766448000' : $default;
+        return getenv('TGS_TEST_GATE') === 'off' ? '0' : $default;
+    }
 }
 function remove_query_arg($key, $url) {
     $parts = explode('?', $url, 2);
@@ -169,6 +175,10 @@ putenv('TGS_TEST_GATE=off');
 $standalone = simulate('pos-layout-tailwind.php', '', 'iframe');
 expect(str_starts_with($standalone, "status=503\n") && str_contains($standalone, 'Chế độ bán độc lập chưa sẵn sàng (giai đoạn G3+G5)'),
     'embedded old checkout layout, never connected + switch off: standalone-not-ready notice');
+putenv('TGS_TEST_GATE=linked');
+$linkedFrame = simulate('pos-layout-tailwind.php', '', 'iframe');
+expect(str_starts_with($linkedFrame, "status=410\n") && str_contains($linkedFrame, 'target="_top"'),
+    'embedded old checkout layout, once connected but bridge off: same 410 link to the React sale screen (not the not-connected notice)');
 putenv('TGS_TEST_GATE');
 expect(!is_dir(TMDPOS_PLUGIN_PATH . 'templates/front/partials/mobile-v2'), 'retired checkout templates are absent from release source');
 // RULE-7-F3 (22/12): the page_template filter no longer hands removed template paths to WordPress. It marks the retired

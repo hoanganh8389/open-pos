@@ -40,6 +40,12 @@ final class TGS_POS_React_Shell
     const OPT_REQUIRE_ACCOUNTING = 'tgs_pos_require_accounting';
     const REQUIRE_ACCOUNTING_ACTION = 'tgs_pos_require_accounting_save';
     const REQUIRE_ACCOUNTING_PAGE = 'tgs-pos-noi-ke-toan';
+    /**
+     * [2026-12-23] P-0 (Hoàng duyệt 23/12): dấu "đã từng nối kế toán" theo site = thời điểm (unix) cổng thấy shop đã nối lần đầu.
+     * Ghi một lần (add_option không ghi đè), không bao giờ tự xoá; chỉ quản trị mạng xoá tay ở màn mạng POS React.
+     */
+    const OPT_LINKED_AT = 'tgs_pos_ketoan_linked_at';
+    const CLEAR_LINKED_ACTION = 'tgs_pos_ketoan_linked_clear';
 
     public static function init()
     {
@@ -55,6 +61,7 @@ final class TGS_POS_React_Shell
         // [2026-12-23] Q1: công tắc "Bắt buộc nối kế toán mới cho bán" — trang của shop (quản trị site) + cột ở màn mạng "POS React".
         add_action('admin_menu', [__CLASS__, 'site_menu']);
         add_action('admin_post_tgs_pos_require_accounting_save', [__CLASS__, 'handle_require_accounting_save']); // = REQUIRE_ACCOUNTING_ACTION; không có bản nopriv
+        add_action('admin_post_tgs_pos_ketoan_linked_clear', [__CLASS__, 'handle_clear_linked']); // = CLEAR_LINKED_ACTION; chỉ quản trị mạng, không nopriv
     }
 
     public static function is_react($blog_id = null)
@@ -204,6 +211,42 @@ final class TGS_POS_React_Shell
         return self::uses_accounting() && self::accounting_ready($blog_id);
     }
 
+    /** [2026-12-23] Thời điểm shop được thấy đã nối kế toán lần đầu (0 = chưa từng). Tuỳ chọn autoload: đọc không tốn truy vấn. */
+    public static function linked_at($blog_id)
+    {
+        return (int) TGS_POS_Site::opt((int) $blog_id, self::OPT_LINKED_AT, 0);
+    }
+
+    /** Ghi dấu "đã từng nối" một lần — add_option không ghi đè giá trị đã có. Chỉ gọi khi cổng thấy đã nối. */
+    private static function mark_linked($blog_id)
+    {
+        $blog_id = (int) $blog_id;
+        if (self::linked_at($blog_id) > 0) {
+            return;
+        }
+        $switched = is_multisite() && $blog_id !== (int) get_current_blog_id();
+        if ($switched) {
+            switch_to_blog($blog_id);
+        }
+        add_option(self::OPT_LINKED_AT, (string) time(), '', 'yes');
+        if ($switched) {
+            restore_current_blog();
+        }
+    }
+
+    /** admin-post: quản trị mạng xoá tay dấu "đã từng nối" của một shop (nối nhầm). */
+    public static function handle_clear_linked()
+    {
+        $blog_id = isset($_POST['blog_id']) ? absint(wp_unslash($_POST['blog_id'])) : 0;
+        if (!is_user_logged_in() || !is_super_admin() || $blog_id <= 0 || (is_multisite() && !get_site($blog_id))) {
+            wp_die('Không có quyền xoá dấu đã nối.', 403);
+        }
+        check_admin_referer(self::CLEAR_LINKED_ACTION . '_' . $blog_id);
+        TGS_POS_Site::del($blog_id, self::OPT_LINKED_AT);
+        wp_safe_redirect(add_query_arg('tgs_saved', '1', network_admin_url('settings.php?page=tgs-pos-engine')));
+        exit;
+    }
+
     /** [2026-12-23] Q1: tuỳ chọn site "Bắt buộc nối kế toán mới cho bán". Mặc định BẬT; chỉ giá trị lưu '0' mới là tắt. */
     public static function require_accounting($blog_id = null)
     {
@@ -235,6 +278,11 @@ final class TGS_POS_React_Shell
     public static function sale_gate($blog_id)
     {
         if (self::accounting_connected($blog_id)) {
+            self::mark_linked($blog_id);
+            return 'shell';
+        }
+        // [2026-12-23] P-0: đã từng nối mà nay cầu nối tắt / mất cấu hình → vẫn mở màn bán, React bán dự phòng (không chặn bán).
+        if (self::linked_at($blog_id) > 0) {
             return 'shell';
         }
         if (self::require_accounting($blog_id)) {
@@ -978,9 +1026,11 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     <p>[23/12/2026] Cột <b>Bắt buộc nối kế toán mới cho bán</b> (mặc định bật): tắt thì shop chưa nối không bị chặn mà thấy
        "Chế độ bán độc lập chưa sẵn sàng (giai đoạn G3+G5)" cho tới khi có đường bán độc lập. Shop đã nối mà kế toán tạm sập luôn
        mở màn bán (bán dự phòng). Quản trị của từng shop cũng đổi được ở Quản trị → POS → Nối kế toán.</p>
+    <p>Cột <b>Đã từng nối kế toán</b>: lần đầu máy bán thấy shop đã nối thì ghi dấu; từ đó shop luôn mở màn bán (cầu nối tắt / mất cấu hình
+       → bán dự phòng), không bị chặn. Chỉ xoá dấu khi shop bị nối nhầm.</p>
     <?php if (isset($_GET['tgs_saved'])) : ?><div class="notice notice-success"><p>Đã lưu.</p></div><?php endif; ?>
     <table class="widefat striped" style="max-width:960px">
-        <thead><tr><th>Shop</th><th>Tên miền</th><th>Kế toán</th><th>Bắt buộc nối kế toán mới cho bán</th></tr></thead>
+        <thead><tr><th>Shop</th><th>Tên miền</th><th>Kế toán</th><th>Bắt buộc nối kế toán mới cho bán</th><th>Đã từng nối kế toán</th></tr></thead>
         <tbody>
         <?php foreach ($sites as $site) : $id = (int) $site->blog_id; ?>
             <tr>
@@ -988,6 +1038,15 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
                 <td><a href="<?php echo esc_url(get_home_url($id, '/pos/')); ?>" target="_blank"><?php echo esc_html($site->domain . $site->path); ?></a></td>
                 <td><?php echo esc_html(self::accounting_connected($id) ? 'đã nối' : (self::require_accounting($id) ? 'chưa nối — /pos/ báo cách nối' : 'chưa nối — /pos/ báo bán độc lập chưa sẵn sàng')); ?></td>
                 <td><?php self::require_accounting_form($id, 'network'); ?></td>
+                <td><?php $linked = self::linked_at($id); if ($linked > 0) : ?>
+                    <?php echo esc_html(wp_date('d/m/Y H:i', $linked)); ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline" onsubmit="return confirm('Xoá dấu đã nối? Shop sẽ bị coi là chưa từng nối kế toán.');">
+                        <input type="hidden" name="action" value="<?php echo esc_attr(self::CLEAR_LINKED_ACTION); ?>">
+                        <input type="hidden" name="blog_id" value="<?php echo esc_attr($id); ?>">
+                        <?php wp_nonce_field(self::CLEAR_LINKED_ACTION . '_' . $id); ?>
+                        <button type="submit" class="button">Xoá dấu đã nối</button>
+                    </form>
+                <?php else : ?>chưa<?php endif; ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
