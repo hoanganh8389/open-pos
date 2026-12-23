@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
-import { einvoiceLookupUrl, hasEinvoice } from '@/api/einvoice'
+import { hasEinvoice } from '@/api/einvoice'
 import { useBootstrap, useFeatures } from '@/api/hooks'
 import type { Order, Product, StockLevel } from '@/api/types'
 import { BOOT } from '@/app/boot'
@@ -313,7 +313,6 @@ export default function SaleScreen() {
     cashier: boot.data.user.name,
     test: ORDERS_ARE_FAKE,
     methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
-    einvoiceLookupUrl: einvoiceLookupUrl(),
   }
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).

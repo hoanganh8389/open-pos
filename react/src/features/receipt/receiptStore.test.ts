@@ -12,29 +12,27 @@ const order: Order = {
   subtotal: 92593, taxTotal: 7407, total: 100000, payment: { mode: 'cash', cashGiven: 100000, change: 0 },
   flags: { oversold: false, promoMismatch: false }, promotions: [], mirror: { status: 'pending' },
 }
-const ctx = (store: ReturnType<typeof receiptStore>) => ({ store, cashier: 'A', einvoiceLookupUrl: 'https://shop.example.vn/hoa-don/' })
+const ctx = (store: ReturnType<typeof receiptStore>) => ({ store, cashier: 'A' })
 
 describe('bill: logo + website BH17 (NT-BH-113)', () => {
-  it('BH17 trống / không có receipt (TGS): như cũ — không logo, hotline + website mặc định, còn QR hoá đơn, còn dòng Hotline cuối bill', () => {
+  it('BH17 trống / không có receipt (TGS): như cũ — không logo, hotline + website mặc định, còn dòng Hotline cuối bill', () => {
     for (const boot of [{ branch }, { branch, receipt: { logoUrl: '', website: ' ' } }]) {
       const s = receiptStore(boot)
       expect(s).toEqual({ name: 'Chi nhánh 02', address: '12 Lê Lợi' })
       const m = buildReceipt(order, ctx(s))
       expect(m.store.logoUrl).toBeUndefined()
       expect(m.store.lines[0]).toBe('1900 636605  |  thegioisua.com')
-      expect(m.einvoiceQr).toBeDefined()
       expect(m.footer.flat()).toContain('Hotline: 1900 636605')
       expect(m.summary.map((r) => r.label)).toContain('Trong đó thuế GTGT')
       expect(renderReceiptHtml(m)).not.toContain('r-logo')
     }
   })
 
-  it('BH17 đã điền: in logo đầu bill + website BH17; QR hoá đơn vẫn giữ', () => {
+  it('BH17 đã điền: in logo đầu bill + website BH17', () => {
     const s = receiptStore({ branch, receipt: { logoUrl: 'https://cdn.x/logo.png', website: 'fb.com/shop' } })
     const m = buildReceipt(order, ctx(s))
     expect(m.store.logoUrl).toBe('https://cdn.x/logo.png')
     expect(m.store.lines[0]).toBe('1900 636605  |  fb.com/shop')
-    expect(m.einvoiceQr).toBeDefined()
     expect(renderReceiptHtml(m)).toContain('<img class="r-logo" src="https://cdn.x/logo.png"')
   })
 })

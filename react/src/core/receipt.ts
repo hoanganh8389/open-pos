@@ -1,7 +1,6 @@
 import { formatVnd } from '@tgs/pos-core'
 import type { Order } from '@/api/types'
 import { issuedVoucherLines, type IssuedVoucher, type VoucherUse } from '@/features/voucher/shopVoucher'
-import { einvoiceLookupLink, qrSvg } from './receiptQr'
 
 // Bill bán hàng (docs 07 §2 core/receipt.ts): MỘT nguồn dựng nội dung cho cả xem trước lẫn in, nên hai bản
 // luôn giống nhau. Bố cục và câu chữ theo bill POS cũ (tgs_pos/assets/js/pos-receipt-template.js), khổ 80mm.
@@ -27,8 +26,6 @@ export type ReceiptModel = {
   footer: string[][]
   /** Có = bản in thử từ dữ liệu giả, in đậm trên đầu và cuối bill. */
   testMark?: string
-  /** NT-BH-078: QR xem / tải hoá đơn điện tử (chỉ bill chính có dòng gửi thuế). Không có = không in. */
-  einvoiceQr?: { url: string; svg: string }
 }
 
 const DEFAULT_HOTLINE = '1900 636605'
@@ -52,20 +49,6 @@ export type ReceiptCtx = {
   test?: boolean
   /** Tên hình thức thanh toán theo mã (bootstrap.paymentMethods). */
   methodName?: (code: string) => string
-  /** NT-BH-078: trang xem hoá đơn của website shop (boot `einvoiceLookupUrl`, plugin Viettel). Không có = không in QR. */
-  einvoiceLookupUrl?: string
-}
-
-/**
- * NT-BH-078: bill chính có in QR xem hoá đơn không. Không in: bill thử (dữ liệu giả), shop chưa có trang xem hoá đơn, đơn chưa hoàn
- * tất, đơn không có dòng nào lên thuế (mọi dòng ô Gửi lên thuế = không). Bill Z không bao giờ in (buildZReceipt bỏ QR).
- */
-export function einvoiceQrFor(order: Order, ctx: ReceiptCtx): ReceiptModel['einvoiceQr'] {
-  if (ctx.test || !ctx.einvoiceLookupUrl) return undefined
-  if (order.status && order.status !== 'completed') return undefined
-  if (!order.lines.some((l) => l.sendTax !== false)) return undefined
-  const url = einvoiceLookupLink(ctx.einvoiceLookupUrl, order.id)
-  return url ? { url, svg: qrSvg(url) } : undefined
 }
 
 export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
@@ -136,7 +119,6 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
     if (debt > 0) payment.push({ label: 'Còn nợ', value: formatVnd(debt) })
   }
 
-  const einvoiceQr = einvoiceQrFor(order, ctx)
   return {
     store: {
       name: ctx.store.name,
@@ -163,15 +145,13 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
     ],
     payment,
     loyalty,
+    // [2026-12-23 10:55 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 5: bỏ dòng "Hoá đơn: kế toán phát hành sau" và QR tra hoá đơn (NT-BH-078) ở mọi shop (đóng góp)
     footer: [
       ['Giá trên đã bao gồm thuế GTGT', 'Phiếu bán hàng có giá trị xuất hóa đơn trong ngày.'],
       ['Quý khách vui lòng không đổi / trả.', 'Cảm ơn Quý khách và Hẹn gặp lại!'],
       [`Hotline: ${hotline}`, `Đặt hàng trực tuyến: ${website}`],
-      // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: đơn chờ kế toán phát hành hoá đơn — bill báo, không có mã tra hoá đơn (đóng góp)
-      ...(order.einvoiceHold ? [['Hoá đơn: kế toán phát hành sau']] : []),
     ],
     ...(ctx.test ? { testMark: 'BẢN THỬ — DỮ LIỆU GIẢ, KHÔNG CÓ GIÁ TRỊ' } : {}),
-    ...(einvoiceQr ? { einvoiceQr } : {}),
   }
 }
 
@@ -182,7 +162,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
 export function buildZReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel | null {
   const z = order.zBill
   if (!z?.lines.length) return null
-  const main = buildReceipt({ ...order, code: z.code, lines: z.lines, subtotal: 0, taxTotal: 0, total: 0, payment: { mode: 'credit' }, usedVouchers: [] }, { ...ctx, einvoiceLookupUrl: undefined })
+  const main = buildReceipt({ ...order, code: z.code, lines: z.lines, subtotal: 0, taxTotal: 0, total: 0, payment: { mode: 'credit' }, usedVouchers: [] }, ctx)
   return {
     ...main,
     loyalty: [],
@@ -220,8 +200,6 @@ export const RECEIPT_CSS = `
 .receipt .r-foot { text-align: center; font-size: 10px; margin-top: 4px; }
 .receipt .r-foot div + div { margin-top: 1px; }
 .receipt .r-foot > div { margin-bottom: 4px; }
-.receipt .r-qr { text-align: center; margin: 6px 0 2px; font-size: 10px; }
-.receipt .r-qr svg { width: 30mm; height: 30mm; display: block; margin: 0 auto 2px; }
 `
 
 export function renderReceiptHtml(m: ReceiptModel): string {
@@ -246,7 +224,6 @@ ${m.payment.map(row).join('')}
 <div class="r-div"></div>
 ${m.loyalty.length ? `${m.loyalty.map(row).join('')}<div class="r-div"></div>` : ''}
 <div class="r-foot">${m.footer.map((g) => `<div>${g.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`).join('')}</div>
-${m.einvoiceQr ? `<div class="r-qr">${m.einvoiceQr.svg}<div><b>Quét mã để xem / tải hoá đơn điện tử</b></div><div>Nhập TỔNG THANH TOÁN của bill để mở</div></div>` : ''}
 ${test}
 </div>`
 }

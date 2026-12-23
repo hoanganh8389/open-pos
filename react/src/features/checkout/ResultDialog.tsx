@@ -88,11 +88,7 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEi
                   <dd>{formatVnd(order.shipCollect.amount)}</dd>
                 </div>
               )}
-              {order.einvoiceHold && (
-                <p className="rounded-md bg-muted p-2 text-sm" data-testid="einvoice-hold-note">
-                  Hoá đơn: kế toán phát hành sau
-                </p>
-              )}
+              {/* [2026-12-23 10:55 PM Võ Hoàng] chốt 23/12 mục 5: bỏ dòng nhắc "kế toán phát hành sau" — thu ngân không cần quan tâm (đóng góp) */}
               {order.zBill && (
                 <div className="flex justify-between">
                   <dt>Bill Z (hàng tặng, không khai thuế)</dt>
