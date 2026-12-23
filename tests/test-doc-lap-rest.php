@@ -97,31 +97,41 @@ check('bảng cũ: QR (cờ QR hoặc tên QR…) → qr; POS … → card; VOUC
 check('bảng cũ: Công nợ / Đối trừ công nợ / Đa HTTT bị bỏ (như kế toán bỏ ghi nợ, đối trừ; Đa HTTT không có ở kế toán)',
     $lp(2, 'Công nợ') === null && $lp(5, 'Đối trừ công nợ') === null && $lp(4, 'Đa HTTT') === null && $lp(0, 'Tiền mặt') === null && $lp(9, '') === null);
 
-// Ý 4 — cài đặt bán hàng (bảng G4b tgs_acc_md_sale_setting) → phần bootstrap, cùng luật kế toán.
-$def = $R::bootstrap_settings([], 'TEST02');
-check('cài đặt rỗng → mặc định (3 ngày, same_shop, không bắt buộc ca, tính năng tắt trừ giftZ, chưa có kho quà)',
+// Ý 4 — cài đặt bán hàng: bảng G4b tgs_acc_md_sale_setting đúng khuôn cầu nối c3e3ddd (dòng <tenant>|pos + <tenant>|gift:<chi nhánh>).
+$tRow = static function ($tenant, array $values, array $feat = [], $del = 0) {
+    return ['source_code' => "$tenant|pos", 'tenant_ref' => $tenant, 'scope_type' => 'tenant', 'branch_code' => '', 'setting_group' => 'pos', 'is_deleted' => $del,
+        'return_days' => $values['returnDays'] ?? null, 'return_cross_shop' => isset($values['returnCrossShop']) ? (int) $values['returnCrossShop'] : null,
+        'features' => wp_json_encode($feat + ['customerEdit' => false, 'stockOthers' => false, 'manualPromoAll' => false, 'sellOnCredit' => false, 'onlineOrders' => false, 'invoiceHold' => false, 'shipCollect' => false]),
+        'sale_warehouse' => null, 'gift_warehouse' => null, 'gift_issue' => null, 'payload' => wp_json_encode(['tenant' => $tenant, 'scope' => 'tenant', 'values' => $values])];
+};
+$gRow = static function ($tenant, $branch, $sale, $gift, $issue = null, $del = 0) {
+    return ['source_code' => "$tenant|gift:$branch", 'tenant_ref' => $tenant, 'scope_type' => 'branch', 'branch_code' => $branch, 'setting_group' => 'gift_warehouse', 'is_deleted' => $del,
+        'return_days' => null, 'return_cross_shop' => null, 'features' => null, 'sale_warehouse' => $sale, 'gift_warehouse' => $gift, 'gift_issue' => $issue, 'payload' => '{}'];
+};
+$vals = ['returnDays' => 7, 'returnDaysByShop' => ['TEST02=5', 'CN01=10'], 'returnCrossShop' => true, 'returnCrossShopOffShops' => ['CN09'], 'requireOpenShift' => true,
+    'receiptLogoUrl' => 'javascript:x', 'receiptWebsite' => ' tgs.vn '];
+$def = $R::settings_from_rows(null, null, 'TEST02');
+check('không có dòng cài đặt → mặc định (3 ngày, same_shop, không bắt buộc ca, tính năng tắt trừ giftZ, chưa có kho)',
     $def['returnPolicy'] === ['days' => 3, 'crossShop' => 'same_shop'] && $def['requireOpenShift'] === false && $def['warehouses'] === ['sale' => '', 'gift' => null, 'giftIssue' => null]
     && $def['manualPromo'] === false && $def['features']['giftZ'] === true && !in_array(true, array_diff_key($def['features'], ['giftZ' => 1]), true) && $def['receipt'] === ['logoUrl' => '', 'website' => '']);
-$ps = $R::parse_sale_settings([
-    ['source_code' => 'bizcity.pos.return_days', 'payload' => '7'],
-    ['source_code' => 'return_days_by_shop', 'payload' => '["TEST02=5","CN01=10","XX=99"]'],
-    ['source_code' => 'returnCrossShop', 'payload' => '{"value":true}'],
-    ['source_code' => 'bizcity.pos.require_open_shift', 'payload' => 'true'],
-    ['source_code' => 'pos', 'payload' => '{"giftWarehouses":["TEST02=KKM01"],"feature_customer_edit":true,"bizcity.pos.feature_manual_promo_all":true,"receiptLogoUrl":"javascript:x","receiptWebsite":" tgs.vn "}'],
-    ['source_code' => 'bizcity.pos.la', 'payload' => '1'],
-    ['source_code' => 'returnDays', 'payload' => '{hỏng'],
-]);
-check('đọc cài đặt: khoá bizcity.pos.* / snake / camel, { value }, dòng gộp nhiều khoá; khoá lạ + payload hỏng bỏ',
-    $ps['returnDays'] === 7 && $ps['returnCrossShop'] === true && $ps['requireOpenShift'] === true && $ps['giftWarehouses'] === ['TEST02=KKM01']
-    && $ps['featureCustomerEdit'] === true && $ps['featureManualPromoAll'] === true && !isset($ps['la']), wp_json_encode($ps));
-$bs = $R::bootstrap_settings($ps, 'TEST02');
-check('cài đặt → bootstrap: hạn riêng shop 5 ngày, trả khác shop same_tax_code, bắt buộc ca, kho quà KKM01, tính năng / sửa KM tay theo cờ, logo lạ bỏ',
-    $bs['returnPolicy'] === ['days' => 5, 'crossShop' => 'same_tax_code'] && $bs['requireOpenShift'] === true && $bs['warehouses']['gift'] === 'KKM01'
+[$pt0, $pg0] = $R::pick_sale_setting_rows([$tRow('TGS', $vals, ['customerEdit' => true, 'manualPromoAll' => true]), $tRow('OC', ['returnDays' => 1]), $gRow('TGS', 'TEST02', 'KB01', 'KKM01'),
+    $gRow('OC', 'CN01', 'X', null), $gRow('TGS', 'TEST02', 'OLD', 'OLD', null, 1)], 'TEST02');
+check('chọn dòng: kho quà theo mã chi nhánh của shop (bỏ dòng xoá), dòng tenant cùng tenant_ref với dòng kho quà (nhiều tenant)',
+    $pg0['sale_warehouse'] === 'KB01' && $pt0['tenant_ref'] === 'TGS');
+[$pt1, $pg1] = $R::pick_sale_setting_rows([$tRow('TGS', $vals), $tRow('OC', ['returnDays' => 1])], 'TEST02');
+[$pt2] = $R::pick_sale_setting_rows([$tRow('TGS', $vals)], 'TEST02');
+[$pt3] = $R::pick_sale_setting_rows([$tRow('TGS', $vals, [], 1)], 'TEST02');
+check('chọn dòng: nhiều tenant mà shop chưa có dòng kho quà → không đoán (null); một tenant → dòng đó; dòng tenant đã xoá → null',
+    $pt1 === null && $pg1 === null && $pt2['tenant_ref'] === 'TGS' && $pt3 === null);
+$bs = $R::settings_from_rows($pt0, $pg0, 'TEST02');
+check('dòng tenant + kho quà → bootstrap: hạn riêng shop 5 ngày, same_tax_code, bắt buộc ca, kho bán KB01 / quà KKM01, tính năng + sửa KM tay theo cột features, logo lạ bỏ',
+    $bs['returnPolicy'] === ['days' => 5, 'crossShop' => 'same_tax_code'] && $bs['requireOpenShift'] === true && $bs['warehouses'] === ['sale' => 'KB01', 'gift' => 'KKM01', 'giftIssue' => null]
     && $bs['features']['customerEdit'] === true && $bs['features']['sellOnCredit'] === false && $bs['manualPromo'] === true && $bs['receipt'] === ['logoUrl' => '', 'website' => 'tgs.vn'], wp_json_encode($bs));
-$bo = $R::bootstrap_settings($ps + ['returnCrossShopOffShops' => ['TEST02']], 'CN01');
-$bo2 = $R::bootstrap_settings(['returnCrossShop' => true, 'returnCrossShopOffShops' => ['TEST02']], 'TEST02');
-check('cài đặt → bootstrap: shop khác dùng hạn riêng của nó (10), shop trong danh sách không nhận → same_shop, kho quà shop khác không lấy',
-    $bo['returnPolicy']['days'] === 10 && $bo['warehouses']['gift'] === null && $bo2['returnPolicy']['crossShop'] === 'same_shop');
+$bo = $R::settings_from_rows($tRow('TGS', ['returnDays' => 4, 'returnCrossShop' => true, 'returnCrossShopOffShops' => ['TEST02']]), $gRow('TGS', 'TEST02', 'KB01', null, 'kho KKM02 đã ngừng dùng'), 'TEST02');
+check('shop trong danh sách không nhận → same_shop; hạn công ty 4; kho quà null + lý do của kế toán', $bo['returnPolicy'] === ['days' => 4, 'crossShop' => 'same_shop'] && $bo['warehouses']['gift'] === null && $bo['warehouses']['giftIssue'] === 'kho KKM02 đã ngừng dùng');
+$bh = $R::settings_from_rows($pt0, $pg0, 'TEST02', ['days' => 9, 'crossShop' => 'same_shop', 'tenant' => 'TGS', 'version' => 2]);
+check('có kết quả TGS_Acc_Masterdata_Sync::return_policy() → dùng hạn trả / trả khác shop của cầu nối', $bh['returnPolicy'] === ['days' => 9, 'crossShop' => 'same_shop'] && $bh['warehouses']['gift'] === 'KKM01');
+check('công tắc hiện mã HTSoft cũ: mặc định tắt', $R::show_legacy() === false || defined('TGS_POS_DOC_LAP_SHOW_LEGACY'));
 check('công tắc hiện mã HTSoft cũ: mặc định tắt', $R::show_legacy() === false || defined('TGS_POS_DOC_LAP_SHOW_LEGACY'));
 
 /* ------------------------------------------------------------------ */
@@ -366,20 +376,67 @@ check('không có cả hai bảng → chỉ Tiền mặt TM; nguồn payment=cas
 if ($hadLegacy) $wpdb->query("RENAME TABLE `{$bak}` TO `{$legacy}`");
 check('bảng cũ hình thức TT đã trả lại như trước', $has($legacy) === $hadLegacy && !$has($bak));
 
-// Ý 4 — bảng cài đặt bán hàng G4b (tên dự kiến tgs_acc_md_sale_setting): có → bootstrap theo cài đặt; không → mặc định.
+// Ý 4 — bảng G4b tgs_acc_md_sale_setting: tạo bảng tạm theo ĐÚNG dbDelta của cầu nối c3e3ddd (cột chung + KINDS['sale_setting']['cols']).
 $sst = $wpdb->base_prefix . 'tgs_acc_md_sale_setting';
 if (!$has($sst)) {
-    $wpdb->query("CREATE TABLE `{$sst}` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, source VARCHAR(16) NOT NULL DEFAULT 'ketoan', source_code VARCHAR(191) NOT NULL, version INT UNSIGNED NOT NULL DEFAULT 1, payload LONGTEXT NULL, is_deleted TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (id)) " . $wpdb->get_charset_collate());
-    foreach ([['bizcity.pos.return_days', '7', 0], ['bizcity.pos.return_days_by_shop', wp_json_encode([$branch2 . '=5']), 0], ['bizcity.pos.return_cross_shop', 'true', 0],
-        ['bizcity.pos.require_open_shift', 'true', 0], ['bizcity.pos.gift_warehouses', wp_json_encode([$branch2 . '=KKM01']), 0], ['bizcity.pos.feature_customer_edit', 'true', 0],
-        ['bizcity.pos.feature_sell_on_credit', 'true', 1]] as [$k, $v, $d]) {
-        $wpdb->insert($sst, ['source_code' => $k, 'payload' => $v, 'is_deleted' => $d]);
-    }
+    $wpdb->query("CREATE TABLE `{$sst}` (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            source VARCHAR(16) NOT NULL DEFAULT 'ketoan',
+            source_code VARCHAR(191) NOT NULL,
+            version INT UNSIGNED NOT NULL DEFAULT 1,
+            content_hash CHAR(64) NOT NULL DEFAULT '',
+            tenant_ref VARCHAR(64) NOT NULL DEFAULT '',
+            scope_type VARCHAR(8) NOT NULL DEFAULT '',
+            branch_code VARCHAR(32) NOT NULL DEFAULT '',
+            setting_group VARCHAR(32) NOT NULL DEFAULT '',
+            return_days INT NULL,
+            return_cross_shop TINYINT(1) NULL,
+            features TEXT NULL,
+            sale_warehouse VARCHAR(32) NULL,
+            gift_warehouse VARCHAR(32) NULL,
+            gift_issue VARCHAR(255) NULL,
+            payload LONGTEXT NULL,
+            is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+            deleted_at DATETIME NULL,
+            created_at DATETIME NULL,
+            updated_at DATETIME NULL,
+            pulled_at DATETIME NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY source_code (source, source_code),
+            KEY is_deleted (is_deleted)
+        ) " . $wpdb->get_charset_collate());
+    $ins = static function (array $r) use ($wpdb, $sst) { $wpdb->insert($sst, $r); };
+    $ins($tRow('TGS', ['returnDays' => 7, 'returnDaysByShop' => [$branch2 . '=5'], 'returnCrossShop' => true, 'returnCrossShopOffShops' => [], 'requireOpenShift' => true], ['customerEdit' => true]));
+    $ins($tRow('OC', ['returnDays' => 1, 'returnCrossShop' => false]));
+    $ins($gRow('TGS', $branch2, 'KB01', 'KKM01'));
+    $ins($gRow('OC', 'CN01', 'X', null));
+    $ins(['source_code' => 'XX|gift:' . $branch2] + $gRow('XX', $branch2, 'DEL', 'DEL', null, 1));
     [, $bset, $hset] = g3_get('bootstrap');
     $d = $bset['data'];
-    check('cài đặt bán hàng G4b → bootstrap: hạn 5 ngày (riêng shop), same_tax_code, bắt buộc ca → openShift null, kho quà KKM01, sửa khách bật, dòng xoá bỏ; nguồn setting=g4b',
-        $d['returnPolicy'] === ['days' => 5, 'crossShop' => 'same_tax_code'] && $d['requireOpenShift'] === true && $d['openShift'] === null && $d['warehouses']['gift'] === 'KKM01'
-        && $d['features']['customerEdit'] === true && $d['features']['sellOnCredit'] === false && $d['sources']['setting'] === 'g4b' && strpos($hset['X-TGS-POS-Sources'] ?? '', 'setting=g4b') !== false, wp_json_encode($d));
+    // Cầu nối có hàm return_policy() và đã cài bảng (DB_VERSION) → nguồn helper; không thì tính từ bảng — cả hai phải ra cùng kết quả.
+    $viaHelper = ($d['sources']['returnPolicy'] ?? '') === 'helper';
+    check('bảng G4b (dbDelta thật) → bootstrap: tenant theo dòng kho quà của shop (bỏ dòng xoá, bỏ tenant khác), hạn 5 ngày riêng shop, same_tax_code, bắt buộc ca → openShift null, kho bán KB01 / quà KKM01, sửa khách bật; nguồn setting=g4b, gift=g4b',
+        $d['returnPolicy'] === ['days' => 5, 'crossShop' => 'same_tax_code'] && $d['requireOpenShift'] === true && $d['openShift'] === null
+        && $d['warehouses'] === ['sale' => 'KB01', 'gift' => 'KKM01', 'giftIssue' => null] && $d['features']['customerEdit'] === true && $d['features']['sellOnCredit'] === false
+        && $d['sources']['setting'] === 'g4b' && $d['sources']['gift'] === 'g4b' && $d['sources']['returnPolicy'] === ($viaHelper ? 'helper' : 'table')
+        && strpos($hset['X-TGS-POS-Sources'] ?? '', 'setting=g4b') !== false, wp_json_encode($d));
+    // Có hàm của cầu nối → dùng nó cho hạn trả, gọi đúng tenant của shop (stub chỉ khi cầu nối không nạp trong WP tạm).
+    if (!class_exists('TGS_Acc_Masterdata_Sync')) {
+        eval('final class TGS_Acc_Masterdata_Sync { public static $calls = []; public static function return_policy($branch, $tenant = null) { self::$calls[] = [$branch, $tenant]; return ["days" => 9, "crossShop" => "same_shop", "tenant" => (string) $tenant, "version" => 3]; } }');
+        [, $bh] = g3_get('bootstrap');
+        check('có TGS_Acc_Masterdata_Sync::return_policy() → hạn trả theo cầu nối, gọi với chi nhánh + tenant của shop; nguồn returnPolicy=helper',
+            $bh['data']['returnPolicy'] === ['days' => 9, 'crossShop' => 'same_shop'] && $bh['data']['sources']['returnPolicy'] === 'helper'
+            && end(TGS_Acc_Masterdata_Sync::$calls) === [$branch2, 'TGS'] && $bh['data']['warehouses']['gift'] === 'KKM01', wp_json_encode([$bh['data']['returnPolicy'], TGS_Acc_Masterdata_Sync::$calls]));
+    } else {
+        check('SKIP stub return_policy: cầu nối đang nạp trong WP tạm (đã kiểm ở ca trên)', true);
+    }
+    // Không có dòng kho quà cho shop + 2 tenant → không đoán tenant → mặc định.
+    $wpdb->query("UPDATE `{$sst}` SET is_deleted = 1 WHERE scope_type = 'branch'");
+    [, $bamb] = g3_get('bootstrap');
+    check('nhiều tenant, shop chưa có dòng kho quà → không đoán: mặc định, nguồn setting=default', $bamb['data']['returnPolicy'] === ['days' => 3, 'crossShop' => 'same_shop'] && $bamb['data']['sources']['setting'] === 'default' && $bamb['data']['warehouses']['sale'] === '');
+    $wpdb->query("ALTER TABLE `{$sst}` DROP COLUMN gift_issue");
+    [, $bbad, $hbad] = g3_get('bootstrap');
+    check('bảng thiếu cột → không đọc, mặc định + dấu setting=bad-shape', $bbad['data']['sources']['setting'] === 'default' && strpos($hbad['X-TGS-POS-Fallback'] ?? '', 'setting=bad-shape') !== false);
     $wpdb->query("DROP TABLE `{$sst}`");
     [, $bdef] = g3_get('bootstrap');
     check('không có bảng cài đặt → mặc định, nguồn setting=default', $bdef['data']['returnPolicy'] === ['days' => 3, 'crossShop' => 'same_shop'] && $bdef['data']['openShift'] !== null && $bdef['data']['sources']['setting'] === 'default');

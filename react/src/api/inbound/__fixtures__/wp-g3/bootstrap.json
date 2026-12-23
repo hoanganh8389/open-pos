@@ -224,6 +224,8 @@
     },
     "sources": {
         "setting": "default",
+        "returnPolicy": "default",
+        "gift": "default",
         "payment": "legacy",
         "channel": "pos-list",
         "catalog": "bridge"

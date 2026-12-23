@@ -1414,3 +1414,20 @@ Tồn âm giữ nguyên; tồn Z và held = 0 (như cũ).
 
 Sau khi chạy: tắt 6 máy php -S và MariaDB tạm của lượt; nạp lại dump trước lượt và so khớp; xoá bản WP tạm. CSDL thật chỉ đọc, không bật Docker.
 
+### G3 · đọc bảng cài đặt bán hàng theo khuôn thật của G4b (c3e3ddd) · 23/12/2026
+
+Bỏ cách đọc đoán khoá. Bảng `{base}tgs_acc_md_sale_setting` đọc đúng khuôn cầu nối c3e3ddd (open-ketoan-bridge includes/class-tgs-acc-masterdata-sync.php KINDS['sale_setting'], docs/G4B-KEO-DINH-NGHIA-KM.md §3.5): dòng `<tenant>|pos` (scope_type tenant, setting_group pos: return_days, return_cross_shop, features JSON, payload.values) và `<tenant>|gift:<chi nhánh>` (scope_type branch, setting_group gift_warehouse: sale_warehouse, gift_warehouse, gift_issue).
+
+- Bảng phải đủ 15 cột (source, source_code, version, tenant_ref, scope_type, branch_code, setting_group, return_days, return_cross_shop, features, sale_warehouse, gift_warehouse, gift_issue, payload, is_deleted); thiếu → mặc định + dấu `setting=bad-shape`.
+- Bỏ dòng is_deleted. Dòng kho quà chọn theo mã chi nhánh của shop; dòng tenant là dòng cùng tenant_ref với dòng kho quà đó; shop chưa có dòng kho quà thì chỉ nhận khi mạng có đúng một tenant (nhiều tenant → không đoán, mặc định).
+- Hạn trả / trả khác shop: `TGS_Acc_Masterdata_Sync::return_policy($branch, $tenant)` nếu có (class_exists + method_exists, trả null → tính từ bảng), không thì tính từ return_days / return_cross_shop / payload.values (returnDaysByShop, returnCrossShopOffShops). Tính năng + sửa KM tay từ cột features; bắt buộc ca, logo / website bill từ payload.values; kho bán / kho quà / lý do từ dòng kho quà.
+- Nguồn: `sources.setting` (g4b | default), `sources.returnPolicy` (helper | table | default), `sources.gift` (g4b | default). Mặc định khi không có dữ liệu giữ như cũ (3 câu chờ anh Hoàng chốt không đổi).
+
+| Lệnh | Kết quả |
+|---|---|
+| WP tạm (cổng 33990): test-doc-lap-rest.php tsm bật · tsm TẮT | 99/99 · 101/101 (bảng tạm tạo theo đúng dbDelta c3e3ddd; chọn tenant / kho quà, dòng xoá, nhiều tenant, thiếu cột, không bảng; đường hàm return_policy() bằng lớp giả khi cầu nối không nạp) |
+| npm run check · gates · gates:test · php -l | 1631/1631 · 18/18 · 27/27 · 194/194 |
+| WP REST contract · node tools | 94 ↔ 98 · 19/19 |
+
+Sau khi chạy: nạp lại dump trước lượt và so khớp, trả thư mục plugin, tắt MariaDB tạm của lượt, xoá bản WP tạm. CSDL thật không đụng, không bật Docker.
+
