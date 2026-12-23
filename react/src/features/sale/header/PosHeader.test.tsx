@@ -11,6 +11,7 @@ import { SALES_TAB, pageTabs } from '../legacy/pageTabs'
 import type { PosHeaderData } from './headerData'
 import { PosHeader } from './PosHeader'
 import { useBackToSale } from './openPage'
+import { promptOpenShiftOnce, useShiftDialog } from '@/features/shift/shiftDialogStore'
 
 vi.mock('../legacy/LegacyProductSearch', () => ({ LegacyProductSearch: () => null }))
 
@@ -135,13 +136,46 @@ describe('PosHeader — dựng từ JSON', () => {
     expect(pageTabs.get().tabs.at(-1)).toMatchObject({ route: 'qr-config' })
   })
 
-  it('thẻ nhân viên: Chốt ca cuối ngày → tab Chốt ca', () => {
-    render(<PosHeader data={HEADER} />)
+  // [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6: nút Mở ca / Chốt ca luôn hiện dưới thẻ nhân viên, bấm mở hộp thoại (đóng góp)
+  it('thẻ nhân viên: nút "Chốt ca" luôn hiện (không cần mở menu), bấm → hộp thoại ca, không mở tab', () => {
+    useShiftDialog.setState({ open: false, prompted: true })
+    render(<PosHeader data={HEADER} shiftOpen />)
+    expect(groupEl('account')).not.toHaveClass('is-open')
+    const btn = within(groupEl('account')).getByRole('button', { name: 'Chốt ca' })
+    expect(screen.queryByText('Chốt ca cuối ngày')).toBeNull()
+    fireEvent.click(btn)
+    expect(useShiftDialog.getState().open).toBe(true)
+    expect(pageTabs.get().tabs).toHaveLength(0)
+  })
+
+  it('chi nhánh chưa có ca → nút ghi "Mở ca"', () => {
+    render(<PosHeader data={HEADER} shiftOpen={false} />)
+    expect(within(groupEl('account')).getByRole('button', { name: 'Mở ca' })).toBeInTheDocument()
+  })
+
+  it('menu thả của thẻ nhân viên chỉ còn Đổi mật khẩu, Đăng xuất', () => {
+    render(<PosHeader data={HEADER} shiftOpen />)
     fireEvent.click(toggleOf('account'))
     expect(groupEl('account')).toHaveClass('is-open')
-    fireEvent.click(screen.getByText('Chốt ca cuối ngày'))
-    expect(pageTabs.get().tabs.at(-1)).toMatchObject({ label: 'Chốt ca', route: 'shift' })
-    expect(groupEl('account')).not.toHaveClass('is-open')
+    const panel = groupEl('account').querySelector('#pos-menu-account')!
+    expect([...panel.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Đổi mật khẩu', 'Đăng xuất'])
+  })
+})
+
+describe('nhắc mở ca lúc vào POS (6d-B)', () => {
+  it('chưa có ca → bật hộp một lần; đóng rồi thì không bật lại', () => {
+    useShiftDialog.setState({ open: false, prompted: false })
+    promptOpenShiftOnce(false)
+    expect(useShiftDialog.getState().open).toBe(true)
+    useShiftDialog.setState({ open: false })
+    promptOpenShiftOnce(false)
+    expect(useShiftDialog.getState().open).toBe(false)
+  })
+  it('đã có ca → không bật, về sau chốt ca cũng không tự bật', () => {
+    useShiftDialog.setState({ open: false, prompted: false })
+    promptOpenShiftOnce(true)
+    promptOpenShiftOnce(false)
+    expect(useShiftDialog.getState().open).toBe(false)
   })
 })
 
@@ -201,19 +235,22 @@ describe('Màn bán — nút tra cứu / mở ca mở tab trang', () => {
     />
   )
 
-  it('"Chưa mở ca" → tab Chốt ca trong vỏ WP, /shift ngoài vỏ WP', () => {
+  it('"Chưa mở ca" → bật hộp Mở ca, vẫn ở màn bán (trong và ngoài vỏ WP)', () => {
+    useShiftDialog.setState({ open: false, prompted: true })
     window.__POS_BOOT__ = { basename: '/pos', header: HEADER }
     const { unmount } = inSale(toolbar())
     fireEvent.click(screen.getByText(/Chưa mở ca/))
-    expect(pageTabs.get().tabs.at(-1)).toMatchObject({ route: 'shift' })
+    expect(useShiftDialog.getState().open).toBe(true)
+    expect(pageTabs.get().tabs).toHaveLength(0)
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/)
     unmount()
 
     window.__POS_BOOT__ = undefined
-    pageTabs.reset()
+    useShiftDialog.setState({ open: false })
     inSale(toolbar())
     fireEvent.click(screen.getByText(/Chưa mở ca/))
-    expect(screen.getByTestId('path')).toHaveTextContent('/shift')
+    expect(useShiftDialog.getState().open).toBe(true)
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/)
   })
 })
 

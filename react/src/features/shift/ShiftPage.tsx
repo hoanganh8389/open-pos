@@ -6,41 +6,64 @@ import { formatVnd, uuidv7 } from '@tgs/pos-core'
 import { ApiError, request } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import { useCurrentShift } from '@/api/hooks/backoffice'
-import type { ShiftReport, ShiftSummary } from '@/api/types'
+import type { ShiftCloseDraft, ShiftReport, ShiftSummary, ShiftWarning } from '@/api/types'
 import { ORDERS_ARE_FAKE } from '@/app/env'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { NumberCell } from '@/shared/ui/NumberCell'
 import { ExportButton } from '@/shared/ui/actions'
-import { PageShell, Stat } from '@/shared/ui/page'
+import { DataTable, PageShell, Stat } from '@/shared/ui/page'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { shortTime } from '@/shared/ui/time'
 import { printReceipt } from '@/features/receipt/printReceipt'
+import { useCart } from '@/features/cart/store'
 import { fallbackCloseNote, pendingFallback, useFallback } from '@/features/fallback/store'
-import { buildShiftReceipt } from './shiftReceipt'
+import { DENOMS, cashCountOf, denomLabel } from './cashCount'
+import { buildShiftReceipt, type ShiftCounted } from './shiftReceipt'
 import { exportShiftStock } from './stockExport'
 
 // Chốt ca (POS cũ: menu tài khoản → Chốt ca, shift_close_forced): xem số liệu ca, đếm két, chốt; còn việc dở (đơn
 // chờ QR, hoá đơn chưa gửi thuế…) thì chặn, muốn chốt vẫn được nhưng phải ghi lý do. Chốt xong in phiếu chốt ca,
 // mở ca mới với tiền đầu ca.
 
+// [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6: nội dung mở ca / chốt ca tách khỏi khung trang để dùng trong
+// hộp thoại trên màn bán (ShiftDialog); route /shift và tab cũ vẫn trỏ về cùng nội dung (PageShell) để không gãy. (đóng góp)
 export default function ShiftPage() {
-  const shift = useCurrentShift()
-  const [report, setReport] = useState<ShiftReport | null>(null)
   return (
     <PageShell title="Chốt ca">
-      {report ? (
-        <ReportView report={report} onDone={() => setReport(null)} />
-      ) : shift.isPending ? (
-        <LoadingState>Đang tải ca…</LoadingState>
-      ) : shift.data === undefined ? (
-        <ErrorState title="Không tải được thông tin ca" error={shift.error} onRetry={() => void shift.refetch()} />
-      ) : shift.data ? (
-        <CloseForm key={shift.data.id} s={shift.data} onClosed={setReport} />
-      ) : (
-        <OpenForm />
-      )}
+      <ShiftPanel />
     </PageShell>
+  )
+}
+
+export type ShiftPanelProps = {
+  /** Mở ca xong (hộp thoại đóng lại để bán luôn). */
+  onOpened?: () => void
+  /** true = vừa chốt ca, đang xem kết quả / in phiếu; false = bấm Mở ca mới. */
+  onReport?: (showing: boolean) => void
+}
+
+/** Chưa mở ca → form Mở ca; có ca → số liệu + đếm két + Chốt ca; chốt xong → kết quả, in phiếu, Mở ca mới. */
+export function ShiftPanel({ onOpened, onReport }: ShiftPanelProps) {
+  const shift = useCurrentShift()
+  const [closed, setClosed] = useState<{ report: ShiftReport; counted: ShiftCounted } | null>(null)
+  return closed ? (
+    <ReportView report={closed.report} counted={closed.counted} onDone={() => {
+      setClosed(null)
+      onReport?.(false)
+    }} />
+  ) : shift.isPending ? (
+    <LoadingState>Đang tải ca…</LoadingState>
+  ) : shift.data === undefined ? (
+    <ErrorState title="Không tải được thông tin ca" error={shift.error} onRetry={() => void shift.refetch()} />
+  ) : shift.data ? (
+    <CloseForm key={shift.data.id} s={shift.data} onClosed={(report, counted) => {
+      setClosed({ report, counted })
+      onReport?.(true)
+    }} />
+  ) : (
+    <OpenForm {...(onOpened ? { onOpened } : {})} />
   )
 }
 
@@ -102,9 +125,79 @@ function Summary({ s }: { s: ShiftSummary }) {
   )
 }
 
-function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport) => void }) {
-  const [counted, setCounted] = useState<number | undefined>()
+// [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6 (6c-A): đếm két theo mệnh giá, bắt buộc — tổng tự tính thành
+// "Tiền mặt đếm được" (không gõ tay tổng), gửi kèm cashCount (dòng có số tờ) + cashOther khi chốt. (đóng góp)
+function CashCountTable({ qty, other, onQty, onOther, total }: {
+  qty: Partial<Record<number, number>>
+  other: number | undefined
+  onQty: (denom: number, v: number | undefined) => void
+  onOther: (v: number | undefined) => void
+  total: number
+}) {
+  return (
+    <DataTable className="max-h-none">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Mệnh giá</TableHead>
+          <TableHead className="w-28 text-right">Số tờ</TableHead>
+          <TableHead className="text-right">Thành tiền</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {DENOMS.map((d) => (
+          <TableRow key={d}>
+            <TableCell>{denomLabel(d)}</TableCell>
+            <TableCell className="py-0.5">
+              <NumberCell aria-label={`Số tờ ${denomLabel(d)}`} className="w-24 text-right" value={qty[d]} onCommit={(v) => onQty(d, v)} />
+            </TableCell>
+            <TableCell className="text-right tabular-nums">{qty[d] ? formatVnd(d * qty[d]) : ''}</TableCell>
+          </TableRow>
+        ))}
+        <TableRow>
+          <TableCell>Tiền lẻ khác</TableCell>
+          <TableCell colSpan={2} className="py-0.5 text-right">
+            <NumberCell aria-label="Tiền lẻ khác" format="money" className="ml-auto w-36 text-right" value={other} onCommit={onOther} />
+          </TableCell>
+        </TableRow>
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell colSpan={2} className="font-medium">Tiền mặt đếm được</TableCell>
+          <TableCell className="text-right font-semibold tabular-nums" data-testid="shift-counted">{formatVnd(total)}</TableCell>
+        </TableRow>
+      </TableFooter>
+    </DataTable>
+  )
+}
+
+/** Việc chuyển ca sau (vàng, không chặn): cảnh báo máy chủ + hoá đơn đang giữ trên máy bán. */
+function useShiftWarnings(s: ShiftSummary): ShiftWarning[] {
+  const held = useCart((x) => x.tabs.filter((t) => t.lines.length > 0).length)
+  return [
+    ...(s.warnings ?? []),
+    ...(held > 0 ? [{ kind: 'held_tabs_local', count: held, message: `Còn ${held} hoá đơn đang giữ trên máy này (chưa thanh toán)` }] : []),
+  ]
+}
+
+function WarningList({ warnings }: { warnings: ShiftWarning[] }) {
+  if (!warnings.length) return null
+  return (
+    <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm" data-testid="shift-warnings">
+      <p className="font-medium">Việc chuyển ca sau (không chặn chốt ca):</p>
+      <ul className="list-disc pl-5">
+        {warnings.map((w) => (
+          <li key={w.kind}>{w.message}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport, counted: ShiftCounted) => void }) {
+  const [qty, setQty] = useState<Partial<Record<number, number>>>({})
+  const [other, setOther] = useState<number | undefined>()
   const [note, setNote] = useState('')
+  const warnings = useShiftWarnings(s)
   const [key] = useState(uuidv7)
   const [busy, setBusy] = useState(false)
   const refresh = useRefreshAfterShift()
@@ -116,7 +209,8 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
   const authExpired = useFallback((x) => x.authExpired)
   const pending = pendingFallback(queue)
   const mustReason = force || pending.count > 0
-  const diff = counted === undefined ? undefined : counted - s.expectedCash
+  const count = cashCountOf(qty, other)
+  const diff = count.filled ? count.total - s.expectedCash : undefined
 
   async function sendPending() {
     const r = await useFallback.getState().replay()
@@ -127,15 +221,18 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
   }
 
   async function close() {
-    if (counted === undefined) return toast.error('Nhập số tiền mặt đếm được trong két.')
+    if (!count.filled) return toast.error('Đếm tiền trong két theo mệnh giá (két trống thì ghi 0 ở Tiền lẻ khác).')
     if (mustReason && !note.trim()) return toast.error(force ? 'Còn việc dở trong ca: ghi lý do vẫn chốt.' : 'Còn đơn mất mạng chưa gửi: gửi bù trước, hoặc ghi lý do vẫn chốt.')
     setBusy(true)
     try {
       const text = pending.count ? fallbackCloseNote(pending, note, formatVnd) : note.trim()
-      const body = { shiftId: s.id, countedCash: counted, ...(force ? { force: true } : {}), ...(text ? { note: text } : {}) }
+      const body: ShiftCloseDraft = {
+        shiftId: s.id, countedCash: count.total, cashCount: count.cashCount, cashOther: count.cashOther,
+        ...(force ? { force: true } : {}), ...(text ? { note: text } : {}),
+      }
       const { data } = await request<ShiftReport>('/pos/shifts/close', { method: 'POST', body, idempotencyKey: key })
       await refresh()
-      onClosed(data)
+      onClosed(data, { cashCount: count.cashCount, cashOther: count.cashOther, warnings })
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Không chốt được ca, thử lại.')
     } finally {
@@ -172,24 +269,26 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
           </Button>
         </div>
       )}
-      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
-        <label className="text-sm">
-          Tiền mặt đếm được
-          <NumberCell aria-label="Tiền mặt đếm được" format="money" className="mt-1 w-40" value={counted} onCommit={setCounted} />
-        </label>
-        {diff !== undefined && (
-          <span className={diff < 0 ? 'text-destructive' : diff > 0 ? 'text-warning' : 'text-success'}>
-            {diff === 0 ? 'Khớp két' : diff < 0 ? `Thiếu ${formatVnd(-diff)}` : `Thừa ${formatVnd(diff)}`}
-          </span>
-        )}
-        <label className="min-w-64 flex-1 text-sm">
-          {mustReason ? 'Lý do vẫn chốt (bắt buộc)' : 'Ghi chú'}
-          <Input aria-label="Ghi chú chốt ca" className="mt-1" value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
-        <Button variant={mustReason ? 'destructive' : 'default'} disabled={busy} onClick={() => void close()}>
-          {busy && <Loader2 className="animate-spin" />} {mustReason ? 'Vẫn chốt ca' : 'Chốt ca'}
-        </Button>
-        <StockExportButton by={s.cashier} />
+      <WarningList warnings={warnings} />
+      <div className="grid gap-3 md:grid-cols-[minmax(0,22rem)_1fr]">
+        <CashCountTable qty={qty} other={other} total={count.total} onOther={setOther}
+          onQty={(d, v) => setQty((cur) => ({ ...cur, [d]: v }))} />
+        <div className="flex flex-col gap-3 rounded-lg border bg-card p-3">
+          {/* Két phải có ở dãy số liệu bên trên, tổng đếm ở chân bảng mệnh giá; ở đây chỉ báo khớp / thiếu / thừa. */}
+          <p className={`text-base font-semibold ${diff === undefined ? 'text-muted-foreground' : diff < 0 ? 'text-destructive' : diff > 0 ? 'text-warning' : 'text-success'}`}>
+            {diff === undefined ? 'Chưa đếm két' : diff === 0 ? 'Khớp két' : diff < 0 ? `Thiếu ${formatVnd(-diff)}` : `Thừa ${formatVnd(diff)}`}
+          </p>
+          <label className="text-sm">
+            {mustReason ? 'Lý do vẫn chốt (bắt buộc)' : 'Ghi chú'}
+            <Input aria-label="Ghi chú chốt ca" className="mt-1" value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <div className="mt-auto flex flex-wrap gap-2">
+            <Button variant={mustReason ? 'destructive' : 'default'} disabled={busy} onClick={() => void close()}>
+              {busy && <Loader2 className="animate-spin" />} {mustReason ? 'Vẫn chốt ca' : 'Chốt ca'}
+            </Button>
+            <StockExportButton by={s.cashier} />
+          </div>
+        </div>
       </div>
     </>
   )
@@ -216,9 +315,9 @@ function StockExportButton({ by }: { by: string }) {
   )
 }
 
-function ReportView({ report, onDone }: { report: ShiftReport; onDone: () => void }) {
+function ReportView({ report, counted, onDone }: { report: ShiftReport; counted: ShiftCounted; onDone: () => void }) {
   const boot = useBootstrap()
-  const print = () => boot.data && void printReceipt(buildShiftReceipt(report, { store: { name: boot.data.branch.name }, test: ORDERS_ARE_FAKE }))
+  const print = () => boot.data && void printReceipt(buildShiftReceipt(report, { store: { name: boot.data.branch.name }, test: ORDERS_ARE_FAKE, counted }))
   return (
     <>
       <div role="status" className="rounded-lg border bg-card p-3">
@@ -244,7 +343,7 @@ function ReportView({ report, onDone }: { report: ShiftReport; onDone: () => voi
   )
 }
 
-function OpenForm() {
+function OpenForm({ onOpened }: { onOpened?: () => void }) {
   const [cash, setCash] = useState<number | undefined>(0)
   const [key] = useState(uuidv7)
   const [busy, setBusy] = useState(false)
@@ -255,6 +354,7 @@ function OpenForm() {
       await request('/pos/shifts/open', { method: 'POST', body: { openingCash: cash ?? 0 }, idempotencyKey: key })
       await refresh()
       toast.success('Đã mở ca mới.')
+      onOpened?.()
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Không mở được ca, thử lại.')
     } finally {
