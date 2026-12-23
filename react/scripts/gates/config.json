@@ -50,5 +50,17 @@
   "publicAjax": {
     "tgs_pos_check_session": "Session probe used by logged-out tabs to detect expiry; returns login state only (include/class-tmdpos-init.php).",
     "tgs_pos_vtb_list_transactions": "Handler verifies the nonce and rejects anonymous users with 403 before any work; nopriv hook is redundant (finding GATE-4-F5)."
+  },
+  "approvedPrivateImports": {
+    "react/src/main.tsx|@/mocks/browser": {
+      "requires": "clean-dist",
+      "finding": "RULE-4-F1",
+      "reason": "23/12 chủ chốt: MSW chỉ nạp ở bản mock (npm run dev, e2e, e2e:wp). Điều kiện VITE_API_MODE !== hybrid/real được Vite thay lúc build nên bản hybrid/real bỏ hẳn nhánh; dropMockWorker xoá mockServiceWorker.js. RULE-4 tự huỷ duyệt nếu react/dist hoặc ZIP còn dấu vết MSW."
+    },
+    "react/src/app/router.tsx|@/features/dev/ApiCheckPage": {
+      "requires": "clean-dist",
+      "finding": "RULE-4-F1",
+      "reason": "Màn dev /dev/api chỉ đăng ký ở bản mock (cùng điều kiện với main.tsx); bản hybrid/real không có route lẫn chunk. RULE-4 tự huỷ duyệt nếu react/dist hoặc ZIP còn chuỗi ApiCheckPage."
+    }
   }
 }

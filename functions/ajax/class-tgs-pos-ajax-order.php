@@ -141,7 +141,7 @@ class TGS_POS_Ajax_Order
         // WooCommerce payment gateways
         add_action('wp_ajax_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
         add_action('wp_ajax_tgs_pos_get_next_sale_code', [__CLASS__, 'get_next_sale_code']);
-        add_action('wp_ajax_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
+        // [2026-12-23] POS-SEC-09: đã gỡ wp_ajax_tgs_pos_check_payment_status (không còn nơi gọi; xem ghi chú ở chỗ hàm cũ).
         // "Tạo mã mới" khi mã QR động đã hết hạn 5 phút
         add_action('wp_ajax_tgs_pos_regenerate_payment_qr', [__CLASS__, 'regenerate_payment_qr']);
 
@@ -805,7 +805,7 @@ class TGS_POS_Ajax_Order
          * ─── HOÀN HÀNG KẾT HỢP ĐỔI TRẢ: TẠO PHIẾU HOÀN NGAY TRƯỚC PHIẾU BÁN ──
          *
          * Đây là ĐIỂM CHỐT DUY NHẤT tạo phiếu bán — đường tiền mặt gọi thẳng từ
-         * save_order(), đường QR gọi lại đúng hàm này từ check_payment_status()
+         * save_order(), đường QR (cũ) gọi lại đúng hàm này từ check_payment_status() — đã gỡ 23/12, POS-SEC-09
          * SAU KHI tiền phần chênh đã về. Chèn phiếu hoàn ở đây thì cả hai đường
          * đều tạo cặp phiếu hoàn + phiếu bán cùng lúc, không viết hai lần — và
          * trước khi tới đây, cửa hàng CHƯA hoàn gì cả (đúng yêu cầu chờ thanh
@@ -1385,7 +1385,7 @@ class TGS_POS_Ajax_Order
      * Gọi sau khi prepare_payment_plan_for_immediate_commit() (nếu có) đã
      * chạy — tới đây pending_payment_receipts luôn rỗng vì:
      *   - Đường tiền mặt/không cổng: chưa từng có dòng nào ở đó.
-     *   - Đường QR: check_payment_status() đã gộp nó vào initial_receipts
+     *   - Đường QR (cũ, check_payment_status() đã gỡ 23/12 — POS-SEC-09): đã gộp nó vào initial_receipts
      *     trước khi gọi commit_pos_sale() (xem prepare_payment_plan_for_immediate_commit()).
      * Vẫn gộp phòng hờ nếu còn sót, để không bao giờ ÂM THẦM mất một dòng
      * tiền thật.
@@ -9066,197 +9066,12 @@ class TGS_POS_Ajax_Order
         wp_send_json_success($pos_gateways);
     }
 
-    /**
-     * Kiểm tra trạng thái yêu cầu thanh toán QR (vòng lặp poll của POS).
-     *
-     * Tham số `wc_order_id` giữ nguyên tên cho tương thích FE nhưng mang ID
-     * yêu cầu thanh toán của plugin thanh-toan-chuyen-khoan.
+    /*
+     * [2026-12-23] POS-SEC-09 (chủ chốt 23/12, PR đường bán riêng — I-0): đã gỡ action AJAX tgs_pos_check_payment_status
+     * (check_payment_status). Nhận nonce cũ khi đã đăng nhập và có nhánh force_commit (đánh dấu đã trả + ghi phiếu bán từ payload chờ).
+     * Nơi gọi cuối cùng (assets/js/pos-payment.js của màn bán PHP cũ) đã gỡ ở b1147284; React xác nhận QR qua module pos kế toán
+     * (POST /pos/orders/:id/qr/confirm) và cổng QR REST của WP. Test: tests/test-sec09-check-payment-status.php, tests/test-security-matrix.php.
      */
-    public static function check_payment_status()
-    {
-        $nonce = sanitize_text_field(wp_unslash($_POST['nonce'] ?? ''));
-        $nonce_valid = wp_verify_nonce($nonce, 'tmd_pos_nonce');
-
-        // QR polling có thể chạy trên trang POS đang mở lâu hoặc qua HTML cache/service worker,
-        // khiến nonce FE bị cũ dù người dùng vẫn còn đăng nhập hợp lệ.
-        // Trong trường hợp đó vẫn cho phép poll/check trạng thái nếu user đang đăng nhập.
-        if (!$nonce_valid && !is_user_logged_in()) {
-            wp_send_json_error(['message' => 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'], 401);
-        }
-
-        $wc_order_id = intval($_POST['wc_order_id'] ?? 0);
-        $sale_ledger_id = intval($_POST['sale_ledger_id'] ?? 0);
-        $force_commit = !empty($_POST['force_commit']);
-
-        if ($wc_order_id <= 0) {
-            wp_send_json_error(['message' => 'Invalid order ID']);
-        }
-
-        if (!class_exists('TTCK_API')) {
-            wp_send_json_error(['message' => 'Plugin thanh toán QR chưa sẵn sàng']);
-        }
-
-        $payment = TTCK_API::get_status($wc_order_id);
-
-        if (!$payment) {
-            wp_send_json_error(['message' => 'Order not found']);
-        }
-
-        $order_status = $payment['status'];
-        $is_paid = !empty($payment['is_paid']);
-
-        /*
-         * Mã QR đã hết hạn (đồng hồ 5 phút về 0): KHÔNG cho commit nữa, kể cả
-         * khi nhân viên bấm "Đã thanh toán". Phải bấm "Tạo mã mới" để có mã còn
-         * hiệu lực. Đã trả tiền thật trước khi hết hạn thì $is_paid vẫn true và
-         * đi tiếp bình thường.
-         */
-        if (!$is_paid && (!empty($payment['is_expired']) || $order_status === 'expired' || $order_status === 'cancelled')) {
-            wp_send_json_error([
-                'message' => 'Mã QR đã hết hạn. Bấm "Tạo mã mới" để khách quét lại.',
-                'expired' => true,
-                'status' => $order_status,
-            ]);
-        }
-
-        // Nhân viên chủ động xác nhận → coi như đã thanh toán (chịu trách nhiệm thủ công)
-        $effective_paid = $is_paid || $force_commit;
-
-        /*
-         * Nhân viên bấm "Đã thanh toán" → báo nhóm Zalo của shop (nếu bật).
-         * $is_paid đọc TRƯỚC mark_paid_manually(): lúc bấm tiền đã về hay chưa.
-         * Chỉ gọi khi xác nhận xong (payment_synced), không gọi ở vòng poll tự động.
-         */
-        $notify_manual = static function (array $resp) use ($force_commit, $is_paid, $wc_order_id, $sale_ledger_id) {
-            if (!$force_commit || empty($resp['payment_synced']) || !class_exists('TGS_POS_QR_Manual_Confirm')) {
-                return;
-            }
-            TGS_POS_QR_Manual_Confirm::fire([
-                'source'      => 'sale',
-                'payment_id'  => $wc_order_id,
-                'paid_before' => $is_paid,
-                'order_id'    => (int) ($resp['order_id'] ?? 0) ?: $sale_ledger_id,
-            ]);
-        };
-
-        $response = [
-            'status' => $order_status,
-            'is_paid' => $effective_paid,
-            'auto_paid' => $is_paid,
-            'manual_confirmed' => $force_commit && !$is_paid,
-            'payment_synced' => false,
-            'nonce_valid' => (bool) $nonce_valid,
-        ];
-
-        if ($effective_paid) {
-            // Nếu nhân viên xác nhận thủ công khi chưa có biến động số dư → đánh dấu
-            // yêu cầu thanh toán đã trả để đối soát trong plugin QR vẫn nhất quán.
-            if ($force_commit && !$is_paid) {
-                TTCK_API::mark_paid_manually(
-                    $wc_order_id,
-                    'POS: Nhân viên xác nhận đã thanh toán thủ công (chưa có biến động số dư từ ngân hàng).'
-                );
-                $payment = TTCK_API::get_status($wc_order_id);
-                $order_status = $payment ? $payment['status'] : $order_status;
-                $response['status'] = $order_status;
-            }
-
-            // Đơn POS hiện đại: chưa có ledger, lúc này mới commit
-            $pending_status = TTCK_API::get_payload_status($wc_order_id);
-            $pending_args = TTCK_API::get_payload($wc_order_id);
-
-            if ($sale_ledger_id <= 0 && $pending_status === 'pending' && !empty($pending_args)) {
-                $commit_lock_key = 'qr_commit_' . $wc_order_id;
-                if (!self::acquire_runtime_lock($commit_lock_key, 120)) {
-                    wp_send_json_error(['message' => 'Don QR dang duoc dong bo, vui long doi vai giay roi thu lai.']);
-                }
-
-                $pending_status = TTCK_API::get_payload_status($wc_order_id);
-                if ($pending_status !== 'pending') {
-                    self::release_runtime_lock($commit_lock_key);
-                    $committed_sale_id = self::get_committed_sale_id($wc_order_id);
-                    $response['order_id'] = $committed_sale_id;
-                    $response['payment_synced'] = $committed_sale_id > 0;
-                    $notify_manual($response);
-                    wp_send_json_success($response);
-                }
-
-                $pending_args = TTCK_API::get_payload($wc_order_id);
-                if (!is_array($pending_args)) {
-                    self::release_runtime_lock($commit_lock_key);
-                    wp_send_json_error(['message' => 'Không thể đọc payload đơn POS đã lưu']);
-                }
-
-                // Đảm bảo wc_order_id chính xác
-                $pending_args['wc_order_id'] = $wc_order_id;
-                $pending_args['manual_confirmed'] = $force_commit && !$is_paid;
-
-                $pending_args['payment_plan'] = self::prepare_payment_plan_for_immediate_commit(
-                    $pending_args['payment_plan'] ?? [],
-                    (string) ($pending_args['sale_code'] ?? ''),
-                    $wc_order_id
-                );
-
-                $commit_result = self::commit_pos_sale($pending_args);
-                if (is_wp_error($commit_result)) {
-                    self::release_runtime_lock($commit_lock_key);
-                    wp_send_json_error(['message' => $commit_result->get_error_message()]);
-                }
-
-                TTCK_API::mark_payload_committed($wc_order_id, intval($commit_result['order_id'] ?? 0));
-
-                $response = array_merge($response, $commit_result);
-                $response['next_sale_code'] = self::peek_next_sale_code();
-
-                $new_sale_ledger_id = intval($commit_result['order_id'] ?? 0);
-                $commit_snapshot = self::get_payment_snapshot_from_meta(
-                    self::get_order_meta($new_sale_ledger_id),
-                    $pending_args['payment_plan']['payment_method'] ?? 'cash'
-                );
-
-                if (!empty($commit_snapshot['pending_payment_receipts'])) {
-                    $sync_result = self::sync_pending_online_payment($new_sale_ledger_id, $wc_order_id);
-                    if (is_wp_error($sync_result)) {
-                        self::release_runtime_lock($commit_lock_key);
-                        wp_send_json_error(['message' => $sync_result->get_error_message()]);
-                    }
-
-                    $response = array_merge($response, $sync_result);
-                }
-
-                $response['payment_synced'] = true;
-                self::release_runtime_lock($commit_lock_key);
-            } elseif ($sale_ledger_id > 0) {
-                // Đơn cũ: ledger đã được tạo từ trước, chỉ cần đồng bộ phiếu thu
-                $sync_result = self::sync_pending_online_payment($sale_ledger_id, $wc_order_id);
-                if (is_wp_error($sync_result)) {
-                    wp_send_json_error(['message' => $sync_result->get_error_message()]);
-                }
-
-                $response = array_merge($response, $sync_result);
-                $response['payment_synced'] = true;
-            } elseif ($pending_status === 'committed') {
-                // Đã commit từ lần check trước. Nếu vẫn còn pending QR thì tiếp tục sync receipt
-                // để tránh trường hợp click đầu commit sale thành công nhưng lỗi trước khi tạo phiếu thu QR.
-                $committed_sale_id = self::get_committed_sale_id($wc_order_id);
-                $response['order_id'] = $committed_sale_id;
-
-                if ($committed_sale_id > 0) {
-                    $sync_result = self::sync_pending_online_payment($committed_sale_id, $wc_order_id);
-                    if (is_wp_error($sync_result)) {
-                        wp_send_json_error(['message' => $sync_result->get_error_message()]);
-                    }
-
-                    $response = array_merge($response, $sync_result);
-                }
-
-                $response['payment_synced'] = true;
-            }
-        }
-
-        $notify_manual($response);
-        wp_send_json_success($response);
-    }
 
     /**
      * "Tạo mã mới": mã QR động cũ đã hết hạn 5 phút → huỷ nó và sinh mã mới cho

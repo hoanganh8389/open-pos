@@ -68,6 +68,9 @@ export const POS_MODULE_ROUTES = [
   ['POST', '/pos/exchanges'],
   ['GET', '/pos/customers'],
   ['GET', '/pos/customers/lookup'],
+  // [2026-12-23] NT-BH-029: nút "Tạo khách" ở màn bán — action pos.customer.check của module pos kế toán (GET /api/v1/m/pos/customers/check).
+  // Thiếu dòng này nên bản hybrid cũ trả bằng MSW (dữ liệu giả) dù kế toán đã có API thật (RULE-4-F1).
+  ['GET', '/pos/customers/check'],
   ['GET', '/pos/customers/:id/orders'],
   // NT-BH-006: danh mục, giá theo bảng giá chi nhánh, tồn của chi nhánh (khung nhìn Core 0109). Khuyến mãi vẫn giả (NT-BH-003).
   ['GET', '/pos/catalog/snapshot'],
