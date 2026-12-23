@@ -3,7 +3,8 @@
 /**
  * G3 kế hoạch POS độc lập kế toán (docs/view-framework/KE-HOACH-DOC-LAP-KE-TOAN.md §5): API CHỈ ĐỌC ở WP, cùng đường dẫn và cùng khuôn
  * dữ liệu với module `pos` của kế toán (`…/api/v1/m/pos/*`, khuôn G1 react/src/api/inbound/schemas.ts) để sau này (G5) máy bán chỉ
- * đổi gốc API. CHƯA nối màn bán: React vẫn gọi kế toán như cũ. Không ghi gì (không bảng mới, không tuỳ chọn mới).
+ * đổi gốc API. CHƯA nối màn bán: React vẫn gọi kế toán như cũ. Không ghi gì (không bảng mới; chỉ ĐỌC một tuỳ chọn mạng / hằng — công tắc
+ * hiện mã HTSoft cũ, xem show_legacy()).
  *
  *   GET /tgs-pos/v1/pos/bootstrap?branch=          khởi động màn bán (chi nhánh, người dùng, hình thức TT, kênh bán, phiên bản danh mục)
  *   GET /tgs-pos/v1/pos/catalog/snapshot?branch=   toàn bộ danh mục bán của shop: mặt hàng, ĐVT, giá theo bảng giá của shop, thuế, biến thể
@@ -13,8 +14,19 @@
  *
  * Nguồn: bảng mạng qua tgs_catalog_table() (tsm; tắt tsm thì bản dự phòng TGS_POS_Catalog_Table trả bảng mạng — P-0 ý 4), giá + ĐVT qua
  * TGS_POS_Price_List (cùng luật giá chi nhánh → công ty của POS), sổ của shop {prefix}local_ledger*, khách {prefix}local_ledger_person +
- * {base}global_customer_directory, hình thức TT / kênh bán từ bảng G4b của cầu nối ({base}tgs_acc_md_*) nếu có — chỉ đọc bảng, không gọi
- * lớp nào của cầu nối. Mọi lời gọi lớp ngoài tệp này đều bọc class_exists / function_exists.
+ * {base}global_customer_directory, hình thức TT / kênh bán / cài đặt bán hàng từ bảng G4b của cầu nối ({base}tgs_acc_md_*) nếu có — chỉ
+ * đọc bảng, không gọi lớp nào của cầu nối. Mọi lời gọi lớp ngoài tệp này đều bọc class_exists / function_exists.
+ *
+ * Chốt anh Hoàng 23/12/2026 (G3):
+ *  1. Hình thức TT: bảng G4b tgs_acc_md_payment_method → bảng cũ {base}global_payment_method → chỉ Tiền mặt. Nguồn đã dùng: header
+ *     X-TGS-POS-Sources `payment=g4b|legacy|cash-only` + bootstrap.sources.payment.
+ *  2. Danh mục chỉ gồm mã cầu nối đã kéo (global_product_status = '1' — cầu nối ghi '1' / '0', hàng HTSoft cũ ghi 'publish'); hiện lại mã
+ *     cũ bằng hằng TGS_POS_DOC_LAP_SHOW_LEGACY hoặc tuỳ chọn MẠNG tgs_pos_doc_lap_show_legacy (chỉ quản trị mạng đổi được), mặc định ẩn.
+ *  3. Mã con: như kế toán — bizcity-open-ketoan modules/pos/api/catalog.ts:33 chỉ lọc `is_active IS NOT FALSE AND no_sale IS NOT TRUE`,
+ *     không lọc biến thể / mã cha (khung nhìn db/migrations/0246_khai_thue_mat_hang.sql:40, toProducts domain/catalog.ts:22 cũng không)
+ *     → WP không lọc global_product_parent_sku / global_product_variant.
+ *  4. returnPolicy / requireOpenShift / features / kho quà / manualPromo / receipt: bảng cài đặt bán hàng G4b tgs_acc_md_sale_setting
+ *     nếu có (cùng khoá bizcity.pos.* của kế toán, modules/pos/api/settings.ts), không có → mặc định; nguồn ở sources.setting.
  *
  * Khuôn phản hồi giống kế toán: thành công { ok: true, data }; lỗi giữ khuôn WP { code, message, data } và thêm { ok: false, error: { code,
  * message } } (rest_post_dispatch, chỉ các route /tgs-pos/v1/pos/*). Quyền: như mọi REST tgs-pos/v1 — đã đăng nhập (cookie + X-WP-Nonce) +
@@ -36,11 +48,16 @@ final class TGS_POS_Doc_Lap_Rest
     /** Thuế suất GTGT đầu ra hợp lệ (cùng tập G1 ALLOWED_TAX_RATES); ngoài tập → null (chưa khai). */
     const TAX_RATES = [0, 5, 8, 10];
     const ERR_BRANCH = 'POS-AUTH-FORBIDDEN_BRANCH';
+    /** Công tắc hiện mã HTSoft cũ (không do cầu nối kéo) khi bán độc lập: hằng (wp-config) thắng tuỳ chọn mạng. Mặc định ẩn. */
+    const OPT_SHOW_LEGACY = 'tgs_pos_doc_lap_show_legacy';
+    const CONST_SHOW_LEGACY = 'TGS_POS_DOC_LAP_SHOW_LEGACY';
 
     /** @var array<string,array<string,bool>> cột có trong bảng (trong một yêu cầu) */
     private static $columns = [];
     /** @var string[] nguồn dự phòng đã dùng trong yêu cầu (đi ra header X-TGS-POS-Fallback) */
     private static $fallbacks = [];
+    /** @var array<string,string> nguồn đã dùng (header X-TGS-POS-Sources, bootstrap.sources) */
+    private static $sources = [];
 
     public static function init()
     {
@@ -138,12 +155,15 @@ final class TGS_POS_Doc_Lap_Rest
     public static function bootstrap($r)
     {
         self::$fallbacks = [];
+        self::$sources = [];
+        self::$columns = [];
         $branch = self::branch_or_error($r);
         if (is_wp_error($branch)) {
             return $branch;
         }
         $u = wp_get_current_user();
         $day = current_time('Y-m-d');
+        $set = self::bootstrap_settings(self::sale_settings(), $branch);
         $data = [
             'branch' => ['code' => $branch, 'name' => (string) get_bloginfo('name'), 'taxCode' => '', 'address' => ''],
             'user' => ['id' => (string) get_current_user_id(), 'name' => $u ? (string) $u->display_name : '', 'roles' => []],
@@ -152,22 +172,24 @@ final class TGS_POS_Doc_Lap_Rest
             'exportReasons' => [['code' => 'XBA', 'name' => 'Xuất bán']],
             'saleSources' => self::sale_sources(),
             'minTotal' => 0,
-            // Kế toán: hạn trả + trả khác shop là cài đặt BH17 (chưa kéo về WP) → mặc định thận trọng (3 ngày, chỉ trả tại shop bán).
-            'returnPolicy' => ['days' => 3, 'crossShop' => 'same_shop'],
-            // Chưa có bảng ca ở WP (G5): như kế toán khi không bắt buộc mở ca — "ca theo ngày".
-            'openShift' => ['id' => 'ngay-' . $day, 'openedAt' => $day . 'T00:00:00+07:00'],
-            'requireOpenShift' => false,
+            // Hạn trả + trả khác shop: cài đặt BH17 kéo về bảng G4b; chưa có → mặc định thận trọng (3 ngày, chỉ trả tại shop bán).
+            'returnPolicy' => $set['returnPolicy'],
+            // Chưa có bảng ca ở WP (G5): như kế toán (bootstrap-get.ts) — không bắt buộc mở ca thì "ca theo ngày", bắt buộc thì null.
+            'openShift' => $set['requireOpenShift'] ? null : ['id' => 'ngay-' . $day, 'openedAt' => $day . 'T00:00:00+07:00'],
+            'requireOpenShift' => $set['requireOpenShift'],
             // WP chưa cấp số phiếu (G5): không giữ dải nào.
             'reservedCodes' => ['sale' => []],
             'coreVersion' => '',
             'catalogVersion' => self::catalog_version(),
             'promotionsVersion' => '',
-            'warehouses' => ['sale' => '', 'gift' => null, 'giftIssue' => null],
+            'warehouses' => $set['warehouses'],
             'codeFormat' => preg_match('/^[A-Z0-9]{1,5}$/', $branch) ? 'shop' : 'legacy',
-            'manualPromo' => false,
-            'features' => ['customerEdit' => false, 'stockOthers' => false, 'sellOnCredit' => false, 'onlineOrders' => false, 'invoiceHold' => false, 'shipCollect' => false, 'giftZ' => true],
-            'receipt' => ['logoUrl' => '', 'website' => ''],
+            'manualPromo' => $set['manualPromo'],
+            'features' => $set['features'],
+            'receipt' => $set['receipt'],
         ];
+        self::$sources['catalog'] = self::show_legacy() ? 'bridge+legacy' : 'bridge';
+        $data['sources'] = self::$sources; // riêng WP (kế toán không có): nguồn từng phần — payment / channel / setting / catalog
         return self::ok($data);
     }
 
@@ -175,6 +197,8 @@ final class TGS_POS_Doc_Lap_Rest
     public static function catalog_snapshot($r)
     {
         self::$fallbacks = [];
+        self::$sources = [];
+        self::$columns = [];
         $branch = self::branch_or_error($r);
         if (is_wp_error($branch)) {
             return $branch;
@@ -191,6 +215,8 @@ final class TGS_POS_Doc_Lap_Rest
     public static function catalog_search($r)
     {
         self::$fallbacks = [];
+        self::$sources = [];
+        self::$columns = [];
         $branch = self::branch_or_error($r);
         if (is_wp_error($branch)) {
             return $branch;
@@ -207,6 +233,8 @@ final class TGS_POS_Doc_Lap_Rest
     public static function stock($r)
     {
         self::$fallbacks = [];
+        self::$sources = [];
+        self::$columns = [];
         $branch = self::branch_or_error($r);
         if (is_wp_error($branch)) {
             return $branch;
@@ -222,6 +250,8 @@ final class TGS_POS_Doc_Lap_Rest
     public static function customers($r)
     {
         self::$fallbacks = [];
+        self::$sources = [];
+        self::$columns = [];
         return self::ok(self::search_customers((string) $r->get_param('q'), (int) get_current_blog_id()));
     }
 
@@ -289,22 +319,29 @@ final class TGS_POS_Doc_Lap_Rest
         return isset(self::$columns[$table][$column]);
     }
 
-    /** Điều kiện "mặt hàng bán được" (như kế toán is_active + không no_sale; bỏ mã con theo HSD — POS ẩn các mã đó). */
+    /** Công tắc hiện mã HTSoft cũ: hằng TGS_POS_DOC_LAP_SHOW_LEGACY (wp-config) nếu có, không thì tuỳ chọn mạng; mặc định false (ẩn). */
+    public static function show_legacy()
+    {
+        if (defined(self::CONST_SHOW_LEGACY)) {
+            return (bool) constant(self::CONST_SHOW_LEGACY);
+        }
+        return function_exists('get_site_option') && (bool) get_site_option(self::OPT_SHOW_LEGACY, false);
+    }
+
+    /**
+     * Điều kiện "mặt hàng bán được" — như kế toán (modules/pos/api/catalog.ts:33 `is_active IS NOT FALSE AND no_sale IS NOT TRUE`, không lọc
+     * biến thể / mã cha) + chốt 23/12: chỉ mã cầu nối đã kéo (status '1'), trừ khi bật công tắc hiện mã HTSoft cũ.
+     */
     private static function sellable_where($t)
     {
         $w = ["p.global_product_sku IS NOT NULL", "TRIM(p.global_product_sku) <> ''", '(p.is_deleted = 0 OR p.is_deleted IS NULL)'];
         if (self::has_column($t, 'deleted_at')) {
             $w[] = 'p.deleted_at IS NULL';
         }
-        if (self::has_column($t, 'global_product_parent_sku')) {
-            // Mã con (HSD / clip / chương trình / chia) không bán riêng; riêng mã Z (biến thể internal) kế toán vẫn trả trong danh mục
-            // dù cầu nối ghi kèm mã cha (vd 100045001Z → 100045001), nên giữ lại cho khớp kế toán.
-            $w[] = self::has_column($t, 'global_product_variant')
-                ? "(p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '' OR p.global_product_variant = 'internal')"
-                : "(p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')";
-        }
         if (self::has_column($t, 'global_product_status')) {
-            $w[] = "COALESCE(p.global_product_status, '') <> '0'"; // cầu nối ghi '0' khi kế toán ngừng dùng mặt hàng
+            // Cầu nối ghi '1' (đang dùng) / '0' (kế toán ngừng dùng) — open-ketoan-bridge class-tgs-acc-catalog-sync.php product_row();
+            // hàng HTSoft cũ mang 'publish'. Mặc định chỉ mã cầu nối đã kéo; bật công tắc thì hiện cả mã cũ (vẫn bỏ '0').
+            $w[] = self::show_legacy() ? "COALESCE(p.global_product_status, '') <> '0'" : "p.global_product_status = '1'";
         }
         if (self::has_column($t, 'global_product_htsoft_type')) {
             $w[] = 'COALESCE(p.global_product_htsoft_type, 0) <> 5'; // 5 = chỉ nhập, không bán (noSale)
@@ -320,6 +357,7 @@ final class TGS_POS_Doc_Lap_Rest
     public static function catalog_items($q)
     {
         global $wpdb;
+        self::$sources['catalog'] = self::show_legacy() ? 'bridge+legacy' : 'bridge';
         $t = self::table('product');
         if (!self::table_exists($t)) {
             return new WP_Error('POS-WP-CATALOG_MISSING', 'Chưa có bảng danh mục mặt hàng.', ['status' => 503]);
@@ -717,8 +755,8 @@ final class TGS_POS_Doc_Lap_Rest
     }
 
     /**
-     * Hình thức TT: bảng G4b {base}tgs_acc_md_payment_method (cầu nối kéo từ kế toán, mã = mã kế toán) — đang dùng, chưa xoá, theo thứ tự;
-     * bỏ ghi nợ / đối trừ (như kế toán bootstrap). Chưa có bảng / bảng rỗng → chỉ Tiền mặt (TM), ghi dấu dự phòng.
+     * Hình thức TT (chốt 23/12): bảng G4b {base}tgs_acc_md_payment_method (cầu nối kéo từ kế toán, mã = mã kế toán) → bảng cũ
+     * {base}global_payment_method (POS / HTSoft) → chỉ Tiền mặt. Bỏ ghi nợ / đối trừ như kế toán bootstrap-get.ts (D-MP-7).
      */
     public static function payment_methods()
     {
@@ -738,11 +776,188 @@ final class TGS_POS_Doc_Lap_Rest
                 $out[$code] = ['code' => $code, 'name' => (string) ($r['name'] ?: $code), 'kind' => $kind, 'accountingCode' => $code];
             }
         }
-        if (!$out) {
-            self::$fallbacks[] = 'payment=cash-only';
-            return [['code' => 'TM', 'name' => 'Tiền mặt', 'kind' => 'cash', 'accountingCode' => 'TM']];
+        if ($out) {
+            self::$sources['payment'] = 'g4b';
+            return array_values($out);
         }
-        return array_values($out);
+        $legacy = $wpdb->base_prefix . 'global_payment_method';
+        if (self::table_exists($legacy) && self::has_column($legacy, 'pm_name')) {
+            $w = [];
+            if (self::has_column($legacy, 'is_deleted')) {
+                $w[] = 'is_deleted = 0';
+            }
+            if (self::has_column($legacy, 'pm_status')) {
+                $w[] = 'pm_status = 1';
+            }
+            $order = self::has_column($legacy, 'sort_order') ? 'sort_order, pm_id' : 'pm_id';
+            $cols = 'pm_id, pm_name' . (self::has_column($legacy, 'via_bank') ? ', via_bank' : '') . (self::has_column($legacy, 'via_qrcode') ? ', via_qrcode' : '');
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+            $rows = (array) $wpdb->get_results("SELECT {$cols} FROM `{$legacy}`" . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . " ORDER BY {$order}", ARRAY_A);
+            foreach ($rows as $r) {
+                $m = self::legacy_payment($r);
+                if ($m && !isset($out[$m['code']])) {
+                    $out[$m['code']] = $m;
+                }
+            }
+        }
+        if ($out) {
+            self::$sources['payment'] = 'legacy';
+            self::$fallbacks[] = 'payment=legacy';
+            return array_values($out);
+        }
+        self::$sources['payment'] = 'cash-only';
+        self::$fallbacks[] = 'payment=cash-only';
+        return [['code' => 'TM', 'name' => 'Tiền mặt', 'kind' => 'cash', 'accountingCode' => 'TM']];
+    }
+
+    /**
+     * Một dòng bảng cũ global_payment_method → khuôn hình thức TT của kế toán { code, name, kind, accountingCode }. Bảng cũ không có mã
+     * kế toán nên: Tiền mặt → mã TM (mã kế toán chuẩn); còn lại code = "WP-PM-<pm_id>", accountingCode = '' (KHÔNG map được — G5 phải
+     * đối chiếu tay khi gửi đơn về kế toán). kind theo tên / cờ: QR (via_qrcode hoặc tên "QR…"), thẻ (tên "POS…"), voucher (tên có
+     * "voucher" / "PMH"), Tiền mặt, còn lại chuyển khoản (như paymentKind của kế toán: mã lạ = transfer). Bỏ (null): Công nợ (ghi nợ),
+     * Đối trừ công nợ (đối trừ) — như kế toán; "Đa HTTT" (gộp nhiều hình thức, kế toán không có khái niệm này → UNKNOWN, không đưa ra).
+     * Không map: discount_rate, bank_id / bank_label, payment_unit, show_shortcut, is_default, note.
+     *
+     * @return array|null
+     */
+    public static function legacy_payment(array $r)
+    {
+        $id = (int) ($r['pm_id'] ?? 0);
+        $name = trim((string) ($r['pm_name'] ?? ''));
+        if ($id <= 0 || $name === '') {
+            return null;
+        }
+        $n = strtolower(function_exists('remove_accents') ? remove_accents($name) : $name);
+        $n = preg_replace('/\s+/', ' ', str_replace(['đ', 'Đ'], 'd', $n));
+        if (strpos($n, 'doi tru') !== false || strpos($n, 'cong no') === 0 || strpos($n, 'da httt') === 0 || strpos($n, 'da hinh thuc') === 0) {
+            return null;
+        }
+        if ($n === 'tien mat' || strpos($n, 'tien mat') === 0) {
+            return ['code' => 'TM', 'name' => $name, 'kind' => 'cash', 'accountingCode' => 'TM'];
+        }
+        if (!empty($r['via_qrcode']) || strpos($n, 'qr') === 0) {
+            $kind = 'qr';
+        } elseif ($n === 'pos' || strpos($n, 'pos ') === 0) {
+            $kind = 'card';
+        } elseif (strpos($n, 'voucher') !== false || strpos($n, 'pmh') === 0) {
+            $kind = 'voucher';
+        } else {
+            $kind = 'transfer';
+        }
+        return ['code' => 'WP-PM-' . $id, 'name' => $name, 'kind' => $kind, 'accountingCode' => ''];
+    }
+
+    /**
+     * Cài đặt bán hàng kéo từ kế toán (bảng G4b {base}tgs_acc_md_sale_setting, agent G4b đang thêm — chưa có thì []). Đọc mềm: mỗi dòng
+     * source_code = khoá (bizcity.pos.return_days / return_days / returnDays), payload = giá trị JSON (hoặc { value }); dòng có payload là
+     * đối tượng nhiều khoá (vd source_code = "pos") thì gộp từng khoá. Khoá trả về dạng camelCase như POS_SETTING_KEYS của kế toán.
+     *
+     * @return array<string,mixed>
+     */
+    public static function sale_settings()
+    {
+        global $wpdb;
+        $t = $wpdb->base_prefix . 'tgs_acc_md_sale_setting';
+        $out = [];
+        if (self::table_exists($t) && self::has_column($t, 'source_code') && self::has_column($t, 'payload')) {
+            $del = self::has_column($t, 'is_deleted') ? ' WHERE is_deleted = 0' : '';
+            $ver = self::has_column($t, 'version') ? ', version' : ', 0 AS version';
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+            $rows = (array) $wpdb->get_results("SELECT source_code, payload{$ver} FROM `{$t}`{$del} ORDER BY id", ARRAY_A);
+            $out = self::parse_sale_settings($rows);
+        }
+        self::$sources['setting'] = $out ? 'g4b' : 'default';
+        if (!$out) {
+            self::$fallbacks[] = 'setting=default';
+        }
+        return $out;
+    }
+
+    /** Hàm thuần của sale_settings(): dòng { source_code, payload } → map khoá camelCase → giá trị. */
+    public static function parse_sale_settings(array $rows)
+    {
+        $known = ['returnDays', 'returnDaysByShop', 'returnCrossShop', 'returnCrossShopOffShops', 'requireOpenShift', 'giftWarehouses',
+            'featureCustomerEdit', 'featureStockOthers', 'featureManualPromoAll', 'featureSellOnCredit', 'featureOnlineOrders',
+            'featureInvoiceHold', 'featureShipCollect', 'receiptLogoUrl', 'receiptWebsite'];
+        $key = static function ($k) use ($known) {
+            $k = preg_replace('/^bizcity\.pos\./', '', trim((string) $k));
+            $k = preg_replace_callback('/_([a-z])/', static function ($m) { return strtoupper($m[1]); }, $k);
+            return in_array($k, $known, true) ? $k : null;
+        };
+        $out = [];
+        foreach ($rows as $r) {
+            $raw = $r['payload'] ?? null;
+            $v = is_string($raw) ? json_decode($raw, true) : $raw;
+            if (is_string($raw) && $v === null && trim($raw) !== 'null') {
+                continue; // payload hỏng → bỏ dòng
+            }
+            $k = $key($r['source_code'] ?? '');
+            if ($k !== null) {
+                $out[$k] = (is_array($v) && array_key_exists('value', $v) && count($v) <= 2) ? $v['value'] : $v;
+                continue;
+            }
+            if (is_array($v) && $v && array_keys($v) !== range(0, count($v) - 1)) {
+                foreach ($v as $kk => $vv) {
+                    $k2 = $key($kk);
+                    if ($k2 !== null) {
+                        $out[$k2] = $vv;
+                    }
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Phần bootstrap lấy từ cài đặt bán hàng, cùng luật kế toán (modules/pos/api/settings.ts posSettings, bootstrap-get.ts,
+     * domain/returns.ts parseDaysMap / parseShopList / acceptsOtherShop). Cài đặt rỗng → mặc định WP hiện tại (3 ngày, chỉ trả tại shop
+     * bán, không bắt buộc ca, mọi tính năng tắt trừ giftZ, chưa có kho quà).
+     */
+    public static function bootstrap_settings(array $s, $branch)
+    {
+        $map = static function ($v) {
+            $m = [];
+            foreach (is_array($v) ? $v : [] as $x) {
+                if (!is_string($x) || ($i = strpos($x, '=')) === false || $i === 0) {
+                    continue;
+                }
+                $b = trim(substr($x, 0, $i));
+                $w = trim(substr($x, $i + 1));
+                if ($b !== '' && $w !== '') {
+                    $m[$b] = $w;
+                }
+            }
+            return $m;
+        };
+        $int = static function ($v, $d, $lo, $hi) { return is_int($v) && $v >= $lo && $v <= $hi ? $v : $d; };
+        $days = $int($s['returnDays'] ?? null, 3, 0, 60);
+        foreach ($map($s['returnDaysByShop'] ?? null) as $b => $d) {
+            if ($b === $branch && preg_match('/^\d{1,2}$/', $d) && (int) $d <= 60) {
+                $days = (int) $d;
+            }
+        }
+        $off = [];
+        foreach (is_array($s['returnCrossShopOffShops'] ?? null) ? $s['returnCrossShopOffShops'] : [] as $x) {
+            if (is_string($x) && preg_match('/^[A-Za-z0-9_.-]{1,32}$/', trim($x))) {
+                $off[] = trim($x);
+            }
+        }
+        // Kế toán mặc định nhận trả khác shop (returnCrossShop = true); WP chỉ theo khi cài đặt đã kéo về khai rõ, chưa kéo → same_shop.
+        $cross = array_key_exists('returnCrossShop', $s) && $s['returnCrossShop'] === true && !in_array($branch, $off, true);
+        $gift = $map($s['giftWarehouses'] ?? null)[$branch] ?? null;
+        $logo = is_string($s['receiptLogoUrl'] ?? null) ? substr(trim($s['receiptLogoUrl']), 0, 500) : '';
+        $f = static function ($k) use ($s) { return ($s[$k] ?? null) === true; };
+        return [
+            'returnPolicy' => ['days' => $days, 'crossShop' => $cross ? 'same_tax_code' : 'same_shop'],
+            'requireOpenShift' => is_bool($s['requireOpenShift'] ?? null) ? $s['requireOpenShift'] : false,
+            // Kho bán: WP chưa có danh mục kho của kế toán → ''. Kho quà: mã khai cho shop; WP không kiểm được loại KKM / đang dùng.
+            'warehouses' => ['sale' => '', 'gift' => $gift, 'giftIssue' => null],
+            'manualPromo' => $f('featureManualPromoAll'),
+            'features' => ['customerEdit' => $f('featureCustomerEdit'), 'stockOthers' => $f('featureStockOthers'), 'sellOnCredit' => $f('featureSellOnCredit'),
+                'onlineOrders' => $f('featureOnlineOrders'), 'invoiceHold' => $f('featureInvoiceHold'), 'shipCollect' => $f('featureShipCollect'), 'giftZ' => true],
+            'receipt' => ['logoUrl' => preg_match('#^(https?://|/)\S+$#i', $logo) ? $logo : '',
+                'website' => is_string($s['receiptWebsite'] ?? null) ? mb_substr(trim($s['receiptWebsite']), 0, 200) : ''],
+        ];
     }
 
     /** Kênh bán: bảng G4b {base}tgs_acc_md_channel (đang dùng, theo thứ tự) → danh sách nguồn bán của POS (TGS_POS_Sale_Source). */
@@ -763,6 +978,7 @@ final class TGS_POS_Doc_Lap_Rest
                 $out[] = ['code' => (string) $r['source_code'], 'name' => (string) ($r['name'] ?: $r['source_code']), 'kind' => $r['kind'] === 'online' ? 'online' : 'offline'];
             }
         }
+        self::$sources['channel'] = $out ? 'g4b' : 'pos-list';
         if (!$out) {
             self::$fallbacks[] = 'channel=pos-list';
             $list = class_exists('TGS_POS_Sale_Source') ? (array) TGS_POS_Sale_Source::options() : ['Gần shop'];
@@ -783,6 +999,9 @@ final class TGS_POS_Doc_Lap_Rest
         $res->header('X-TGS-POS-Source', 'wp');
         if (self::$fallbacks) {
             $res->header('X-TGS-POS-Fallback', implode(',', array_unique(self::$fallbacks)));
+        }
+        if (self::$sources) {
+            $res->header('X-TGS-POS-Sources', implode(',', array_map(static function ($k, $v) { return $k . '=' . $v; }, array_keys(self::$sources), self::$sources)));
         }
         return $res;
     }

@@ -61,6 +61,6 @@ test('mẫu G3: snapshot WP (site tạm) trùng mẫu kế toán local-staging �
   const kt = JSON.parse(readFileSync(new URL('../react/src/api/inbound/__fixtures__/catalog-local-staging.json', import.meta.url), 'utf8'))
   const skus = new Set(wp.items.map((x) => x.sku.replace(/^G3T-/, '')))
   const r = compareCatalog(wp, { items: kt.items.filter((x) => skus.has(x.sku)) }, { strip: 'G3T-' })
-  assert.equal(skus.size, 7) // 6 mã chép từ kế toán + CHILDZ (chỉ ở WP → thieu-o-ketoan, không phải trường chính)
+  assert.equal(skus.size, 8) // 6 mã chép từ kế toán + CHILD, CHILDZ (chỉ ở WP → thieu-o-ketoan, không phải trường chính)
   assert.equal(r.summary.mainRows, 0, toMarkdown(r))
 })

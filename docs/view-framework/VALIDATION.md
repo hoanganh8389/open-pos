@@ -1390,3 +1390,27 @@ Năm route chỉ đọc `GET /wp-json/tgs-pos/v1/pos/{bootstrap, catalog/snapsho
 Sau khi chạy: tắt 6 máy php -S và MariaDB tạm của lượt này; nạp lại dump trước lượt (177 bảng); trả thư mục plugin từ tar; xoá bản WP tạm. Không ghi CSDL site thật (chỉ SELECT / mysqldump đọc 6 bảng danh mục), không bật Docker.
 
 **Còn mở:** so trên UAT với kế toán thật; payment chỉ có Tiền mặt khi chưa có bảng hình thức TT của G4b (đánh dấu `X-TGS-POS-Fallback: payment=cash-only`); tồn Z chưa tách (z = 0), held = 0; WP chưa có cột khai thuế riêng (declareTax = sendTax); returnPolicy / features / kho quà lấy mặc định; ca và dải số (reservedCodes rỗng) thuộc G5.
+
+### G3 · sửa theo chốt anh Hoàng 23/12/2026 (cùng nhánh)
+
+| Chốt | Đã làm | Căn cứ |
+|---|---|---|
+| 1. Hình thức TT | bảng G4b `{base}tgs_acc_md_payment_method` (có dòng đang dùng) → bảng cũ `{base}global_payment_method` → chỉ Tiền mặt. Nguồn ở header `X-TGS-POS-Sources: payment=g4b\|legacy\|cash-only` và `bootstrap.sources.payment` (trường riêng WP). Bảng cũ → khuôn kế toán: Tiền mặt → `TM`; còn lại code `WP-PM-<pm_id>`, `accountingCode` rỗng (bảng cũ không có mã kế toán); kind QR / thẻ (POS…) / voucher (VOUCHER, PMH) / chuyển khoản; bỏ Công nợ, Đối trừ công nợ (như kế toán), Đa HTTT (kế toán không có — UNKNOWN). Không map: discount_rate, bank_id / bank_label, payment_unit, show_shortcut, is_default, note | kế toán modules/pos/api/actions/bootstrap-get.ts:97-99, read.ts:23-25; cầu nối G4b class-tgs-acc-masterdata-sync.php:76-86 |
+| 2. Mã HTSoft cũ | mặc định ẩn: danh mục / tìm / phiên bản chỉ gồm `global_product_status = '1'` (cầu nối ghi '1' / '0', hàng cũ 'publish'). Hiện lại: hằng `TGS_POS_DOC_LAP_SHOW_LEGACY` (wp-config) hoặc tuỳ chọn mạng `tgs_pos_doc_lap_show_legacy` (chỉ quản trị mạng đổi được, vd `wp site option update`); nguồn `catalog=bridge\|bridge+legacy` | open-ketoan-bridge class-tgs-acc-catalog-sync.php product_row() (`global_product_status` '1' / '0') |
+| 3. Mã con | như kế toán: KHÔNG lọc mã cha / biến thể (HSD, clip, chương trình, chia, Z đều qua nếu đang dùng và bán được). Không có loại UNKNOWN | kế toán modules/pos/api/catalog.ts:33 (`is_active IS NOT FALSE AND no_sale IS NOT TRUE`), khung nhìn db/migrations/0246_khai_thue_mat_hang.sql:40-46, toProducts domain/catalog.ts:22-50 |
+| 4. returnPolicy / features / kho quà | đọc bảng G4b `{base}tgs_acc_md_sale_setting` nếu có (khoá `bizcity.pos.*` / snake / camel, payload JSON hoặc `{value}`, dòng gộp nhiều khoá); cùng luật kế toán: hạn trả công ty + hạn riêng shop, trả khác shop (danh sách shop không nhận), bắt buộc ca → openShift null, kho quà theo shop, tính năng, sửa KM tay, logo / website bill. Không có bảng → mặc định cũ; nguồn `setting=g4b\|default` | kế toán modules/pos/api/settings.ts:110-160, 197-221; domain/returns.ts:202-249, 284-295; bootstrap-get.ts:105-122 |
+
+Tồn âm giữ nguyên; tồn Z và held = 0 (như cũ).
+
+| Lệnh | Kết quả |
+|---|---|
+| npm run check | Vitest 174 tệp 1631/1631 (wpG3.test.ts 8: thêm ca hình thức TT bảng cũ + bootstrap bắt buộc ca qua G1) |
+| npm run gates · gates:test · php -l | 18/18 · 27/27 · 194/194 |
+| WP REST contract · OpenAPI fingerprint · route parity · node tools | 94 ↔ 98 · khớp (openapi không đổi) · 149/149 · 19/19 |
+| WP tạm: test-doc-lap-rest.php tsm bật · tsm TẮT | 93/93 · 95/95 (thêm: ánh xạ bảng cũ, đọc cài đặt, bootstrap theo cài đặt, công tắc mã cũ bật / tắt, G4b → bảng cũ → Tiền mặt bằng bảng tạm, bảng cài đặt có / không) |
+| WP tạm: test-security-matrix.php (sau lần sửa mã Z và lần sửa này) | 2731/0 (115 thao tác REST, 129 action AJAX; KNOWN SEC-05 2, SEC-04 1, AJAX-OPEN 8 như cũ) · 9 bộ REST 268/268 |
+| So WP ↔ kế toán (danh mục thật chép bằng mysqldump đọc, mẫu kế toán local-staging 346 mã) | mặc định (chỉ mã cầu nối): WP 344 mã, 0 mã chỉ có ở WP; 16 dòng lệch trường chính ở 13 mã như lượt trước (thuế chưa kéo 9, giá 3 + 2, thiếu ở WP 2). Bật công tắc mã cũ: 7.967 mã (7.623 chỉ ở WP), trường chính không đổi. So trên UAT còn mở |
+| Hiệu năng (trong tiến trình PHP) | mặc định: snapshot 344 mã 133 KB (19 KB gzip) 26–64 ms; tìm 5–9 ms; tồn 200 mã 5 ms; bootstrap 24 ms. Bật mã cũ: 7.967 mã 2,6 MB (313 KB gzip) 157–234 ms |
+
+Sau khi chạy: tắt 6 máy php -S và MariaDB tạm của lượt; nạp lại dump trước lượt và so khớp; xoá bản WP tạm. CSDL thật chỉ đọc, không bật Docker.
+

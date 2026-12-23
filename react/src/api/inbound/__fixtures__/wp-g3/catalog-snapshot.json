@@ -144,6 +144,22 @@
             ]
         },
         {
+            "id": "G3T-CHILD",
+            "sku": "G3T-CHILD",
+            "name": "G3T CHILD",
+            "unitName": "",
+            "price": 0,
+            "taxRate": null,
+            "groupCode": "",
+            "barcode": "",
+            "itemId": null,
+            "parentItemId": null,
+            "variant": "expiry",
+            "sendTax": true,
+            "declareTax": true,
+            "units": []
+        },
+        {
             "id": "G3T-CHILDZ",
             "sku": "G3T-CHILDZ",
             "name": "G3T CHILDZ",

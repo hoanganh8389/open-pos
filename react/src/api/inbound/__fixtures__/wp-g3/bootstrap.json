@@ -18,10 +18,94 @@
     ],
     "paymentMethods": [
         {
+            "code": "WP-PM-1",
+            "name": "Chuyển khoản",
+            "kind": "transfer",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-3",
+            "name": "CPVC VTPOS",
+            "kind": "transfer",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-6",
+            "name": "PMH-THECAO",
+            "kind": "voucher",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-7",
+            "name": "POS AGR CT",
+            "kind": "card",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-8",
+            "name": "POS VTB CN",
+            "kind": "card",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-9",
+            "name": "POS VTB CT",
+            "kind": "card",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-10",
+            "name": "QR Agri CT",
+            "kind": "qr",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-11",
+            "name": "QR MBB CT",
+            "kind": "qr",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-12",
+            "name": "QR TCB CT",
+            "kind": "qr",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-13",
+            "name": "QR VTB CN",
+            "kind": "qr",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-14",
+            "name": "QR VTB CT",
+            "kind": "qr",
+            "accountingCode": ""
+        },
+        {
             "code": "TM",
             "name": "Tiền mặt",
             "kind": "cash",
             "accountingCode": "TM"
+        },
+        {
+            "code": "WP-PM-16",
+            "name": "VOUCHER",
+            "kind": "voucher",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-17",
+            "name": "Voucher 20K - TGS Dokma Eco",
+            "kind": "voucher",
+            "accountingCode": ""
+        },
+        {
+            "code": "WP-PM-18",
+            "name": "Voucher 37K - TGS Dokma Eco",
+            "kind": "voucher",
+            "accountingCode": ""
         }
     ],
     "exportReasons": [
@@ -137,5 +221,11 @@
     "receipt": {
         "logoUrl": "",
         "website": ""
+    },
+    "sources": {
+        "setting": "default",
+        "payment": "legacy",
+        "channel": "pos-list",
+        "catalog": "bridge"
     }
 }

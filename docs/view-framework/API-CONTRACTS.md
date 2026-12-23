@@ -46,7 +46,7 @@ Chưa xác minh end-to-end với Open-Kế Toán. Các tham chiếu là ứng vi
 | POST /pos/shifts/open | POST /pos/shifts/open | bearer | IdempotencyKey, inline | 201 inline, 409 Error | react/src/features/shift/ShiftPage.tsx:255, react/src/mocks/handlers/group-b/backoffice.ts:480, react/src/mocks/handlers/index.ts:79 |
 | POST /pos/shifts/close | POST /pos/shifts/close | bearer | IdempotencyKey, ShiftCloseDraft | 200 inline, 404 Error, 409 Error, 422 Error | react/src/features/shift/ShiftPage.tsx:136, react/src/mocks/handlers/group-b/backoffice.ts:492, react/src/mocks/handlers/index.ts:80 |
 | GET /policies | GET /policies | bearer | at, branch, channel, domain | 200 inline | Cần truy vết |
-| GET /tgs-pos/v1/pos/bootstrap | GET /tgs-pos/v1/pos/bootstrap | wpCookie | branch | 200 BootstrapEnvelope, 401 WpError, 403 WpError, 503 WpError | Chưa nối màn bán (G3, chỉ đọc; G5 sẽ gọi) |
+| GET /tgs-pos/v1/pos/bootstrap | GET /tgs-pos/v1/pos/bootstrap | wpCookie | branch | 200 BootstrapEnvelope (+ sources riêng WP; header X-TGS-POS-Sources), 401 WpError, 403 WpError, 503 WpError | Chưa nối màn bán (G3, chỉ đọc; G5 sẽ gọi) |
 | GET /tgs-pos/v1/pos/catalog/snapshot | GET /tgs-pos/v1/pos/catalog/snapshot | wpCookie | branch | 200 CatalogSnapshot, 401 WpError, 403 WpError, 503 WpError | Chưa nối màn bán (G3, chỉ đọc; G5 sẽ gọi) |
 | GET /tgs-pos/v1/pos/catalog/search | GET /tgs-pos/v1/pos/catalog/search | wpCookie | branch, q | 200 ProductList, 401 WpError, 403 WpError, 503 WpError | Chưa nối màn bán (G3, chỉ đọc; G5 sẽ gọi) |
 | GET /tgs-pos/v1/pos/stock | GET /tgs-pos/v1/pos/stock | wpCookie | branch, skus, scope | 200 StockLevel[], 401 WpError, 403 WpError, 503 WpError | Chưa nối màn bán (G3, chỉ đọc; G5 sẽ gọi) |

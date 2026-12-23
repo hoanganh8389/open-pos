@@ -26,13 +26,23 @@ describe('G3: phản hồi WP qua khuôn G1 (inspectInbound)', () => {
 
   it('mẫu có đủ ca: nhiều ĐVT, Nội bộ không gửi thuế, giá trống, thuế 8 / chưa khai', () => {
     const items = snapshot.items
-    expect(items).toHaveLength(7) // 6 mã chép từ kế toán + 1 mã Z có mã cha (G3T-CHILDZ)
+    expect(items).toHaveLength(8) // 6 mã chép từ kế toán + mã HSD (G3T-CHILD) và mã Z (G3T-CHILDZ) có mã cha — như kế toán, không lọc mã con
     expect(items.some((p) => p.sku === 'G3T-CHILDZ' && p.variant === 'internal')).toBe(true)
     expect(items.some((p) => p.units.length > 1)).toBe(true)
     expect(items.some((p) => p.variant === 'internal' && p.sendTax === false && p.units.length === 0)).toBe(true)
     expect(items.some((p) => p.units.some((u) => u.price === null))).toBe(true)
     expect(new Set(items.map((p) => p.taxRate))).toEqual(new Set([8, null]))
     expect(bootstrap.reservedCodes.sale).toEqual([])
+  })
+
+  it('chốt 23/12: hình thức TT từ bảng cũ (nguồn legacy), có Tiền mặt TM, bỏ ghi nợ; bootstrap theo cài đặt (bắt buộc ca → openShift null) vẫn qua G1', () => {
+    expect(bootstrap.sources).toMatchObject({ payment: 'legacy', setting: 'default', catalog: 'bridge' })
+    const codes = bootstrap.paymentMethods.map((m) => m.code)
+    expect(codes).toContain('TM')
+    expect(bootstrap.paymentMethods.every((m) => m.kind !== 'credit' && m.kind !== 'offset')).toBe(true)
+    expect(bootstrap.paymentMethods.filter((m) => m.code !== 'TM').every((m) => m.code.startsWith('WP-PM-') && m.accountingCode === '')).toBe(true)
+    const set = { ...clone(bootstrap), requireOpenShift: true, openShift: null, returnPolicy: { days: 5, crossShop: 'same_tax_code' }, warehouses: { sale: '', gift: 'KKM01', giftIssue: null } }
+    expect(inspectInbound(ctx('/pos/bootstrap', { query: { branch: BR } }), set)).toBeNull()
   })
 
   it('lớp kiểm vẫn chặn khi WP trả dữ liệu hỏng (thuế 37 %, giá âm, trùng mã, chi nhánh khác, mã không hỏi)', () => {

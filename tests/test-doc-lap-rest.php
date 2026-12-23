@@ -86,6 +86,44 @@ check('khuôn lỗi: thêm ok:false + error{code,message}, giữ code của WP',
 $other = $R::envelope_error(new WP_REST_Response(['code' => 'x', 'message' => 'y'], 403), null, new WP_REST_Request('GET', '/tgs-pos/v1/settings'))->get_data();
 check('khuôn lỗi: route khác không đổi', !isset($other['ok']));
 
+// Chốt 23/12 ý 1 — bảng cũ global_payment_method → khuôn kế toán (tên thật của bảng ở site local).
+$lp = static function ($id, $name, $bank = 0, $qr = 0) use ($R) { return $R::legacy_payment(['pm_id' => $id, 'pm_name' => $name, 'via_bank' => $bank, 'via_qrcode' => $qr]); };
+check('bảng cũ: Tiền mặt → TM / cash / accountingCode TM', $lp(15, 'Tiền mặt') === ['code' => 'TM', 'name' => 'Tiền mặt', 'kind' => 'cash', 'accountingCode' => 'TM']);
+check('bảng cũ: Chuyển khoản → transfer, mã WP-PM-<id>, accountingCode rỗng (không map được)', $lp(1, 'Chuyển khoản', 1) === ['code' => 'WP-PM-1', 'name' => 'Chuyển khoản', 'kind' => 'transfer', 'accountingCode' => '']);
+check('bảng cũ: QR (cờ QR hoặc tên QR…) → qr; POS … → card; VOUCHER / PMH → voucher; CPVC VTPOS → transfer',
+    $lp(10, 'QR Agri CT', 1, 1)['kind'] === 'qr' && $lp(11, 'QR MBB CT', 1, 0)['kind'] === 'qr' && $lp(7, 'POS AGR CT', 1)['kind'] === 'card'
+    && $lp(16, 'VOUCHER', 1)['kind'] === 'voucher' && $lp(17, 'Voucher 20K - TGS Dokma Eco', 1)['kind'] === 'voucher' && $lp(6, 'PMH-THECAO', 1)['kind'] === 'voucher'
+    && $lp(3, 'CPVC VTPOS', 1)['kind'] === 'transfer');
+check('bảng cũ: Công nợ / Đối trừ công nợ / Đa HTTT bị bỏ (như kế toán bỏ ghi nợ, đối trừ; Đa HTTT không có ở kế toán)',
+    $lp(2, 'Công nợ') === null && $lp(5, 'Đối trừ công nợ') === null && $lp(4, 'Đa HTTT') === null && $lp(0, 'Tiền mặt') === null && $lp(9, '') === null);
+
+// Ý 4 — cài đặt bán hàng (bảng G4b tgs_acc_md_sale_setting) → phần bootstrap, cùng luật kế toán.
+$def = $R::bootstrap_settings([], 'TEST02');
+check('cài đặt rỗng → mặc định (3 ngày, same_shop, không bắt buộc ca, tính năng tắt trừ giftZ, chưa có kho quà)',
+    $def['returnPolicy'] === ['days' => 3, 'crossShop' => 'same_shop'] && $def['requireOpenShift'] === false && $def['warehouses'] === ['sale' => '', 'gift' => null, 'giftIssue' => null]
+    && $def['manualPromo'] === false && $def['features']['giftZ'] === true && !in_array(true, array_diff_key($def['features'], ['giftZ' => 1]), true) && $def['receipt'] === ['logoUrl' => '', 'website' => '']);
+$ps = $R::parse_sale_settings([
+    ['source_code' => 'bizcity.pos.return_days', 'payload' => '7'],
+    ['source_code' => 'return_days_by_shop', 'payload' => '["TEST02=5","CN01=10","XX=99"]'],
+    ['source_code' => 'returnCrossShop', 'payload' => '{"value":true}'],
+    ['source_code' => 'bizcity.pos.require_open_shift', 'payload' => 'true'],
+    ['source_code' => 'pos', 'payload' => '{"giftWarehouses":["TEST02=KKM01"],"feature_customer_edit":true,"bizcity.pos.feature_manual_promo_all":true,"receiptLogoUrl":"javascript:x","receiptWebsite":" tgs.vn "}'],
+    ['source_code' => 'bizcity.pos.la', 'payload' => '1'],
+    ['source_code' => 'returnDays', 'payload' => '{hỏng'],
+]);
+check('đọc cài đặt: khoá bizcity.pos.* / snake / camel, { value }, dòng gộp nhiều khoá; khoá lạ + payload hỏng bỏ',
+    $ps['returnDays'] === 7 && $ps['returnCrossShop'] === true && $ps['requireOpenShift'] === true && $ps['giftWarehouses'] === ['TEST02=KKM01']
+    && $ps['featureCustomerEdit'] === true && $ps['featureManualPromoAll'] === true && !isset($ps['la']), wp_json_encode($ps));
+$bs = $R::bootstrap_settings($ps, 'TEST02');
+check('cài đặt → bootstrap: hạn riêng shop 5 ngày, trả khác shop same_tax_code, bắt buộc ca, kho quà KKM01, tính năng / sửa KM tay theo cờ, logo lạ bỏ',
+    $bs['returnPolicy'] === ['days' => 5, 'crossShop' => 'same_tax_code'] && $bs['requireOpenShift'] === true && $bs['warehouses']['gift'] === 'KKM01'
+    && $bs['features']['customerEdit'] === true && $bs['features']['sellOnCredit'] === false && $bs['manualPromo'] === true && $bs['receipt'] === ['logoUrl' => '', 'website' => 'tgs.vn'], wp_json_encode($bs));
+$bo = $R::bootstrap_settings($ps + ['returnCrossShopOffShops' => ['TEST02']], 'CN01');
+$bo2 = $R::bootstrap_settings(['returnCrossShop' => true, 'returnCrossShopOffShops' => ['TEST02']], 'TEST02');
+check('cài đặt → bootstrap: shop khác dùng hạn riêng của nó (10), shop trong danh sách không nhận → same_shop, kho quà shop khác không lấy',
+    $bo['returnPolicy']['days'] === 10 && $bo['warehouses']['gift'] === null && $bo2['returnPolicy']['crossShop'] === 'same_shop');
+check('công tắc hiện mã HTSoft cũ: mặc định tắt', $R::show_legacy() === false || defined('TGS_POS_DOC_LAP_SHOW_LEGACY'));
+
 /* ------------------------------------------------------------------ */
 /* 2. Dữ liệu thử                                                      */
 /* ------------------------------------------------------------------ */
@@ -140,8 +178,10 @@ foreach ($kt as $sku => $it) {
         $wpdb->insert($ct, ['price_list_id' => $list_id, 'global_product_sku' => $T($sku), 'convert_unit' => $u['unit'], 'convert_from_tgs' => 1, 'convert_to_htsoft' => $u['ratio'], 'unit_price' => $u['price'], 'is_default_unit' => $u['isDefault'] ? 1 : 0, 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now]);
     }
 }
-// Mã không bán: đã xoá / ngừng dùng ('0') / chỉ nhập (loại 5) / mã con theo HSD → không có trong danh mục.
-foreach ([['DEL', ['is_deleted' => 1]], ['OFF', ['global_product_status' => '0']], ['NOSALE', ['global_product_htsoft_type' => 5]], ['CHILD', ['global_product_parent_sku' => 'G3T-100021001', 'global_product_variant' => 'expiry']],
+// Mã không bán: đã xoá / ngừng dùng ('0') / chỉ nhập (loại 5) / hàng HTSoft cũ ('publish', không do cầu nối kéo — chốt 23/12 ý 2).
+// Mã con (HSD, Z) VẪN bán như kế toán (modules/pos/api/catalog.ts:33 không lọc biến thể / mã cha — chốt 23/12 ý 3).
+foreach ([['DEL', ['is_deleted' => 1]], ['OFF', ['global_product_status' => '0']], ['NOSALE', ['global_product_htsoft_type' => 5]], ['LEGACY', ['global_product_status' => 'publish']],
+    ['CHILD', ['global_product_parent_sku' => 'G3T-100021001', 'global_product_variant' => 'expiry']],
     ['CHILDZ', ['global_product_parent_sku' => 'G3T-100021001', 'global_product_variant' => 'internal']]] as [$k, $extra]) {
     $wpdb->insert($pt, $extra + ['global_blog_id' => 1, 'global_product_sku' => 'G3T-' . $k, 'global_product_name' => 'G3T ' . $k, 'global_product_status' => '1', 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now]);
 }
@@ -225,8 +265,10 @@ check('snapshot 200 { ok:true, data:{items, version, cursor} }', $st === 200 && 
 check('header nguồn X-TGS-POS-Source: wp, không đệm', ($hdr['X-TGS-POS-Source'] ?? '') === 'wp' && ($hdr['Cache-Control'] ?? '') === 'no-store');
 $by = [];
 foreach ($snap['data']['items'] as $it) $by[$it['sku']] = $it;
-foreach (['DEL', 'OFF', 'NOSALE', 'CHILD'] as $k) check("mã không bán không có trong danh mục: $k", !isset($by['G3T-' . $k]));
-check('mã Z có mã cha (biến thể internal) vẫn có trong danh mục như kế toán, không gửi thuế', isset($by['G3T-CHILDZ']) && $by['G3T-CHILDZ']['variant'] === 'internal' && $by['G3T-CHILDZ']['sendTax'] === false);
+foreach (['DEL', 'OFF', 'NOSALE', 'LEGACY'] as $k) check("mã không bán / HTSoft cũ không có trong danh mục: $k", !isset($by['G3T-' . $k]));
+check('mã con như kế toán: mã HSD (expiry) và mã Z (internal) có mã cha vẫn có trong danh mục; Z không gửi thuế',
+    isset($by['G3T-CHILD'], $by['G3T-CHILDZ']) && $by['G3T-CHILD']['variant'] === 'expiry' && $by['G3T-CHILDZ']['variant'] === 'internal' && $by['G3T-CHILDZ']['sendTax'] === false);
+check('header nguồn danh mục: catalog=bridge (chỉ mã cầu nối)', strpos($hdr['X-TGS-POS-Sources'] ?? '', 'catalog=bridge') !== false && strpos($hdr['X-TGS-POS-Sources'] ?? '', 'legacy') === false, $hdr['X-TGS-POS-Sources'] ?? '');
 $fields = ['name', 'unitName', 'price', 'taxRate', 'barcode', 'itemId', 'parentItemId', 'variant', 'sendTax', 'units'];
 foreach ($kt as $sku => $it) {
     $w = $by[$T($sku)] ?? null;
@@ -243,7 +285,7 @@ check('không trùng mã trong snapshot (G1 duplicate-sku)', count($keys) === co
 check('bootstrap 200: branch đúng shop, user, hình thức TT có mã, reservedCodes rỗng, catalogVersion = snapshot.version',
     $st === 200 && $boot['data']['branch']['code'] === $branch2 && $boot['data']['user']['id'] === (string) $staff2 && count($boot['data']['paymentMethods']) >= 1
     && $boot['data']['reservedCodes']['sale'] === [] && $boot['data']['catalogVersion'] === $snap['data']['version'], wp_json_encode($boot));
-check('bootstrap: chưa có bảng G4b → chỉ Tiền mặt TM + dấu dự phòng', $boot['data']['paymentMethods'][0]['code'] === 'TM' || $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->base_prefix . 'tgs_acc_md_payment_method')));
+check('bootstrap: sources ghi nguồn payment / channel / setting / catalog', isset($boot['data']['sources']['payment'], $boot['data']['sources']['channel'], $boot['data']['sources']['setting']) && $boot['data']['sources']['catalog'] === 'bridge', wp_json_encode($boot['data']['sources'] ?? null));
 [$st, $search] = g3_get('catalog/search', ['q' => 'Kirin 1500']);
 check('tìm theo tên (đủ mọi từ) → có mã Kirin', $st === 200 && in_array($T('4909411086299'), array_column($search['data'], 'sku'), true), wp_json_encode(array_column((array) $search['data'], 'sku')));
 [$st, $s2] = g3_get('catalog/search', ['q' => $T('100021')]);
@@ -272,6 +314,78 @@ $names = array_column((array) $cn['data'], 'name');
 check('khách theo tên: có khách shop + danh bạ mạng, không có khách shop khác', in_array('Nguyễn Văn Gbaa', $names, true) && in_array('Trần Thị Gbaa Mạng', $names, true) && !in_array('Lê Văn Gbaa Shop3', $names, true), wp_json_encode($names, JSON_UNESCAPED_UNICODE));
 [$st, $cr] = g3_get('customers', ['q' => '']);
 check('q rỗng → khách mua gần nhất ở shop', $st === 200 && in_array('0912000111', array_column((array) $cr['data'], 'phone'), true));
+
+// Ý 2 — công tắc hiện mã HTSoft cũ (tuỳ chọn MẠNG, chỉ quản trị mạng đổi được): bật → có G3T-LEGACY, tắt lại → ẩn.
+if (!defined('TGS_POS_DOC_LAP_SHOW_LEGACY')) {
+    update_site_option($R::OPT_SHOW_LEGACY, 1);
+    [$st, $sl, $hl] = g3_get('catalog/snapshot');
+    [, $ss] = g3_get('catalog/search', ['q' => 'G3T-LEGACY']);
+    delete_site_option($R::OPT_SHOW_LEGACY);
+    [, $sl0] = g3_get('catalog/search', ['q' => 'G3T-LEGACY']);
+    check('công tắc bật: danh mục + tìm có mã HTSoft cũ, vẫn bỏ mã ngừng dùng; header catalog=bridge+legacy; tắt lại thì ẩn',
+        in_array('G3T-LEGACY', array_column($sl['data']['items'], 'sku'), true) && !in_array('G3T-OFF', array_column($sl['data']['items'], 'sku'), true)
+        && strpos($hl['X-TGS-POS-Sources'] ?? '', 'catalog=bridge+legacy') !== false && in_array('G3T-LEGACY', array_column($ss['data'], 'sku'), true) && $sl0['data'] === []
+        && $sl['data']['version'] !== $snap['data']['version']);
+}
+
+// Ý 1 — hình thức TT: G4b → bảng cũ → Tiền mặt. Bảng tạm tạo / đổi tên trên WP tạm rồi trả lại.
+$g4pm = $wpdb->base_prefix . 'tgs_acc_md_payment_method';
+$legacy = $wpdb->base_prefix . 'global_payment_method';
+$has = static function ($t) use ($wpdb) { return $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) === $t; };
+$pay = static function () { [, $b, $h] = g3_get('bootstrap'); return [$b['data']['paymentMethods'], $b['data']['sources']['payment'] ?? '', $h['X-TGS-POS-Sources'] ?? '', $b]; };
+if (!$has($g4pm)) {
+    $wpdb->query("CREATE TABLE `{$g4pm}` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, source VARCHAR(16) NOT NULL DEFAULT 'ketoan', source_code VARCHAR(191) NOT NULL, name VARCHAR(191) NOT NULL DEFAULT '', is_active TINYINT(1) NOT NULL DEFAULT 1, sort_order INT NULL, is_deleted TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (id)) " . $wpdb->get_charset_collate());
+    foreach ([['CK', 'Chuyển khoản', 1, 2, 0], ['TM', 'Tiền mặt', 1, 1, 0], ['CONGNO', 'Công nợ', 1, 3, 0], ['QR', 'QR tắt', 0, 4, 0], ['POS', 'Thẻ xoá', 1, 5, 1]] as [$c, $n, $a, $o, $d]) {
+        $wpdb->insert($g4pm, ['source_code' => $c, 'name' => $n, 'is_active' => $a, 'sort_order' => $o, 'is_deleted' => $d]);
+    }
+    [$pm, $src, $hs] = $pay();
+    check('hình thức TT từ bảng G4b: đang dùng, chưa xoá, theo thứ tự, bỏ ghi nợ; nguồn payment=g4b',
+        array_column($pm, 'code') === ['TM', 'CK'] && $pm[1]['kind'] === 'transfer' && $pm[0]['accountingCode'] === 'TM' && $src === 'g4b' && strpos($hs, 'payment=g4b') !== false, wp_json_encode([$pm, $src]));
+    $wpdb->query("DELETE FROM `{$g4pm}`");
+    [, $src] = $pay();
+    check('bảng G4b trống → xuống bảng cũ / Tiền mặt (không dùng bảng rỗng)', $src !== 'g4b');
+    $wpdb->query("DROP TABLE `{$g4pm}`");
+} else {
+    check('SKIP hình thức TT G4b: bảng đã có trên site thử', true);
+}
+$bak = $legacy . '_g3bak';
+if ($has($bak) && !$has($legacy)) $wpdb->query("RENAME TABLE `{$bak}` TO `{$legacy}`"); // lượt trước hỏng giữa chừng
+$hadLegacy = $has($legacy);
+if ($hadLegacy) $wpdb->query("RENAME TABLE `{$legacy}` TO `{$bak}`");
+$wpdb->query("CREATE TABLE `{$legacy}` (pm_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, pm_name VARCHAR(191) NOT NULL, via_bank TINYINT NOT NULL DEFAULT 0, via_qrcode TINYINT NOT NULL DEFAULT 0, sort_order INT NOT NULL DEFAULT 0, pm_status TINYINT NOT NULL DEFAULT 1, is_deleted TINYINT NOT NULL DEFAULT 0, PRIMARY KEY (pm_id)) " . $wpdb->get_charset_collate());
+foreach ([['Chuyển khoản', 1, 0, 1, 1, 0], ['Công nợ', 0, 0, 2, 1, 0], ['Đa HTTT', 0, 0, 4, 1, 0], ['QR TCB CT', 1, 1, 12, 1, 0], ['Tiền mặt', 0, 0, 15, 1, 0], ['VOUCHER', 1, 0, 16, 1, 0], ['POS cũ tắt', 1, 0, 17, 0, 0], ['POS xoá', 1, 0, 18, 1, 1]] as [$n, $b, $q, $o, $stt, $d]) {
+    $wpdb->insert($legacy, ['pm_name' => $n, 'via_bank' => $b, 'via_qrcode' => $q, 'sort_order' => $o, 'pm_status' => $stt, 'is_deleted' => $d]);
+}
+[$pm, $src, $hs, $bl] = $pay();
+check('chưa có G4b → bảng cũ global_payment_method: đang dùng, chưa xoá, theo thứ tự, bỏ Công nợ / Đa HTTT; nguồn payment=legacy + dấu dự phòng',
+    array_column($pm, 'name') === ['Chuyển khoản', 'QR TCB CT', 'Tiền mặt', 'VOUCHER'] && array_column($pm, 'kind') === ['transfer', 'qr', 'cash', 'voucher']
+    && $pm[2]['code'] === 'TM' && strpos($pm[0]['code'], 'WP-PM-') === 0 && $src === 'legacy' && strpos($hs, 'payment=legacy') !== false, wp_json_encode([$pm, $src]));
+$wpdb->query("DROP TABLE `{$legacy}`");
+[$pm, $src, $hs] = $pay();
+check('không có cả hai bảng → chỉ Tiền mặt TM; nguồn payment=cash-only', array_column($pm, 'code') === ['TM'] && $src === 'cash-only' && strpos($hs, 'payment=cash-only') !== false, wp_json_encode([$pm, $src]));
+if ($hadLegacy) $wpdb->query("RENAME TABLE `{$bak}` TO `{$legacy}`");
+check('bảng cũ hình thức TT đã trả lại như trước', $has($legacy) === $hadLegacy && !$has($bak));
+
+// Ý 4 — bảng cài đặt bán hàng G4b (tên dự kiến tgs_acc_md_sale_setting): có → bootstrap theo cài đặt; không → mặc định.
+$sst = $wpdb->base_prefix . 'tgs_acc_md_sale_setting';
+if (!$has($sst)) {
+    $wpdb->query("CREATE TABLE `{$sst}` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, source VARCHAR(16) NOT NULL DEFAULT 'ketoan', source_code VARCHAR(191) NOT NULL, version INT UNSIGNED NOT NULL DEFAULT 1, payload LONGTEXT NULL, is_deleted TINYINT(1) NOT NULL DEFAULT 0, PRIMARY KEY (id)) " . $wpdb->get_charset_collate());
+    foreach ([['bizcity.pos.return_days', '7', 0], ['bizcity.pos.return_days_by_shop', wp_json_encode([$branch2 . '=5']), 0], ['bizcity.pos.return_cross_shop', 'true', 0],
+        ['bizcity.pos.require_open_shift', 'true', 0], ['bizcity.pos.gift_warehouses', wp_json_encode([$branch2 . '=KKM01']), 0], ['bizcity.pos.feature_customer_edit', 'true', 0],
+        ['bizcity.pos.feature_sell_on_credit', 'true', 1]] as [$k, $v, $d]) {
+        $wpdb->insert($sst, ['source_code' => $k, 'payload' => $v, 'is_deleted' => $d]);
+    }
+    [, $bset, $hset] = g3_get('bootstrap');
+    $d = $bset['data'];
+    check('cài đặt bán hàng G4b → bootstrap: hạn 5 ngày (riêng shop), same_tax_code, bắt buộc ca → openShift null, kho quà KKM01, sửa khách bật, dòng xoá bỏ; nguồn setting=g4b',
+        $d['returnPolicy'] === ['days' => 5, 'crossShop' => 'same_tax_code'] && $d['requireOpenShift'] === true && $d['openShift'] === null && $d['warehouses']['gift'] === 'KKM01'
+        && $d['features']['customerEdit'] === true && $d['features']['sellOnCredit'] === false && $d['sources']['setting'] === 'g4b' && strpos($hset['X-TGS-POS-Sources'] ?? '', 'setting=g4b') !== false, wp_json_encode($d));
+    $wpdb->query("DROP TABLE `{$sst}`");
+    [, $bdef] = g3_get('bootstrap');
+    check('không có bảng cài đặt → mặc định, nguồn setting=default', $bdef['data']['returnPolicy'] === ['days' => 3, 'crossShop' => 'same_shop'] && $bdef['data']['openShift'] !== null && $bdef['data']['sources']['setting'] === 'default');
+} else {
+    check('SKIP cài đặt bán hàng G4b: bảng đã có trên site thử', true);
+}
 
 // Shop 3 đọc shop 3 (đúng shop của mình): mã A tồn 999, mã chi nhánh khác shop 2.
 restore_current_blog();
