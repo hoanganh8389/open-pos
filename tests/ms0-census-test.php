@@ -8,6 +8,10 @@
  */
 // [2026-11-23 05:45 PM Johnny Chu - Chu Hoàng Anh] OKT-TOPO-4 — census cùng luật với bridge / open-pos-backend. Hai tệp đường bán D002-6 được miễn (không sửa theo I-0; lời gọi trong đó đã có is_multisite() bao ngoài).
 
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+
 $root = dirname(__DIR__);
 $fn = '/^(get_blog_option|update_blog_option|delete_blog_option|add_blog_option|switch_to_blog|restore_current_blog|get_sites|get_blog_details|wpmu_\w+|get_blog_permalink|get_site_url_by_id)$/';
 $skip = '#^(tests|tools|vendor|node_modules|docs|assets|react)/#';
