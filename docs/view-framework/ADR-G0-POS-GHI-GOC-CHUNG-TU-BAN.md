@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Trạng thái | **Chờ anh Hoàng ký** |
+| Trạng thái | **Đã chấp nhận — Võ Hoàng ký 23/12/2026** |
 | Ngày | 23/12/2026 |
 | Người quyết | Võ Hoàng (chủ open-pos) |
 | Báo trước khi làm G5 | Chu Hoàng Anh (chủ lõi open-silk) |
@@ -32,7 +32,7 @@ Yêu cầu của anh Hoàng (23/12): **dù kế toán bị hack, sập hay mất
 7. **Voucher và điểm** giữ ở kế toán, chỉ dùng khi kế toán trả lời được; điểm của đơn bán lúc kế toán sập được cộng khi đơn tới kế toán. Module của Khánh.
 8. Site **chưa từng** nối kế toán không bán được khi công tắc "Bắt buộc nối kế toán mới cho bán" bật (mặc định bật cho TGS). Site đã nối thì kế toán sập không bao giờ chặn bán. "Đã nối" = dấu "đã từng nối kế toán" lưu ở POS; tắt plugin cầu nối / mất cấu hình không chặn bán, shop xuống bán dự phòng (P-0) — chốt 23/12/2026, làm ở nhánh `feat/pos-ban-bo-msw-sec09`.
 
-G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trước khi ADR được ký. G5 trở đi chỉ làm sau khi ADR được ký và đã báo anh Hoàng Anh.
+G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trước khi ADR được ký. G5 trở đi chỉ làm sau khi ADR được ký và đã báo anh Hoàng Anh. ADR đã ký ngày 23/12/2026 và đã báo anh Hoàng Anh qua PR (mục 10), nên G5 được bắt đầu khi các câu còn mở của G5 trong kế hoạch được chốt.
 
 ## 3. Hệ quả
 
@@ -124,5 +124,5 @@ G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trư�
 
 | Vai trò | Người | Ngày | Chữ ký |
 |---|---|---|---|
-| Quyết định | Võ Hoàng | ____/____/______ | ______________________ |
-| Đã báo (chủ lõi) | Chu Hoàng Anh | ____/____/______ | (ghi ngày gửi tin + kênh) |
+| Quyết định | Võ Hoàng | 23/12/2026 | Võ Hoàng — đã ký, chấp nhận |
+| Đã báo (chủ lõi) | Chu Hoàng Anh | 23/12/2026 | Đã báo chủ lõi Hoàng Anh qua PR (mô tả PR đưa ADR này vào nhánh dev của open-pos) |
