@@ -216,10 +216,19 @@ export function releaseReservations(orderId: string): void {
   })
 }
 
-/** Định dạng `26001BT10000`: năm 2 số + số chi nhánh + BT + số thứ tự (docs 13 §2). */
+/**
+ * Mã shop của dãy số giả. Chi nhánh của phiên là mã shop thật (1–5 chữ HOA / số, như kế toán domain/codes.ts isShopCode) → dùng
+ * đúng mã đó như module pos kế toán ({shop}BT…, G1: máy bán từ chối số của chi nhánh khác); chi nhánh giả mặc định `shop1` → năm 2 số
+ * + số chi nhánh (`26001`) như trước.
+ */
+function mockShop(): string {
+  const code = db.session.branch.code
+  return /^[A-Z0-9]{1,5}$/.test(code) ? code : String(new Date().getFullYear()).slice(-2) + BRANCH.no
+}
+
+/** Định dạng `26001BT10000`: mã shop giả + BT + số thứ tự (docs 13 §2). */
 function nextSaleCode(): string {
-  const yy = String(new Date().getFullYear()).slice(-2)
-  return `${yy}${BRANCH.no}BT${db.nextSaleNo++}`
+  return `${mockShop()}BT${db.nextSaleNo++}`
 }
 
 /**
@@ -245,8 +254,7 @@ export function issueSaleCodes(deviceId: string, count: number): string[] {
 
 /** Mã phiếu hoàn dạng shop (NT-BH-027, chế độ 'bt' của website): mã shop (năm 2 số + số chi nhánh) + `.B` + 5 số, từ 00001. */
 export function nextReturnCode(): string {
-  const yy = String(new Date().getFullYear()).slice(-2)
-  return `${yy}${BRANCH.no}.B${String(db.nextReturnNo++).padStart(5, '0')}`
+  return `${mockShop()}.B${String(db.nextReturnNo++).padStart(5, '0')}`
 }
 
 /** Dùng số máy đã giữ nếu hợp lệ, không thì cấp số mới. Trả về [mã đơn, số bù cho máy]. */

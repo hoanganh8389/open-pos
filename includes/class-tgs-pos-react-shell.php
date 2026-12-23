@@ -15,6 +15,7 @@
  * - TGS_POS_API_BASE       gốc API, mặc định /api/v1 (fake API trong bundle bắt đường này). Module pos của phần mềm
  *                          kế toán: <địa chỉ kế toán>/api/v1/m (S-MP-8) — React đổi vé ở <địa chỉ kế toán>/api/v1/auth/wp-sso;
  *                          bên kế toán phải có địa chỉ shop trong CORS_ORIGINS.
+ * - TGS_POS_STRICT_INBOUND false = máy bán chỉ ghi nhật ký khi phản hồi kế toán sai khuôn / bất thường (mặc định: chặn, G1).
  * - TGS_POS_REACT_DIST_DIR / TGS_POS_REACT_DIST_URL   thư mục build, mặc định tgs_pos/react/dist (mã nguồn React ở tgs_pos/react, từ 18/11/2026).
  */
 
@@ -502,6 +503,9 @@ ol { padding-left: 20px; line-height: 1.6; }
             // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-027: website tự báo số cuối bộ đếm 'bt' (bán / hoàn) của shop (đóng góp)
             // Máy bán gửi kèm bootstrap / xin dải số; module pos kế toán chỉ NÂNG bộ đếm lên ≥ số này → số đầu trên React nối tiếp website.
             'codeSeq'     => self::code_seq(),
+            // [2026-12-23] G1 ranh giới tin cậy: máy bán kiểm khuôn + hợp lý mọi phản hồi kế toán trước khi dùng (react/src/api/inbound).
+            // Đường quay về: wp-config define('TGS_POS_STRICT_INBOUND', false) → chỉ ghi nhật ký trình duyệt, không chặn.
+            'strictInbound' => !(defined('TGS_POS_STRICT_INBOUND') && TGS_POS_STRICT_INBOUND === false),
         ];
         header('Content-Type: text/html; charset=utf-8');
         ?>

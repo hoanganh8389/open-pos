@@ -1190,3 +1190,40 @@ Cổng trên nhánh:
 | Chưa chạy trên nhánh này | e2e:wp, check-wp-rest-contract, Test-PosRelease, ma trận bảo mật trên WP (tests/test-security-matrix.php chỉ thêm nhãn ngoại lệ cho dòng KNOWN, php -l đạt, chưa chạy vì không dùng WP tạm) |
 
 Ngoại lệ 3 action AJAX mở (chủ repo duyệt 23/12): tgs_pos_check_session (đã đăng nhập, không nonce, 200), check_session nopriv (401), vtb_list_transactions (403 ở nonce); lý do không ghi dữ liệu, không lộ thông tin. Ghi ở REGRESSIONS POS-SEC-04/05, nhãn KNOWN trong ma trận, ghi chú baseline GATE-4 của tgs_pos_check_session, PROGRESS tiêu chí 3.
+
+## G1 · Máy bán không tin mù dữ liệu kế toán · 23/12/2026 · feat/pos-g1-kiem-du-lieu-ke-toan
+
+Nhánh từ feat/pos-tich-hop-framework-dot2 (2311b0ec), worktree riêng. PR đường bán riêng (LUẬT I-0, chủ đã duyệt), pha G1 của kế hoạch độc lập kế toán. Tệp kế hoạch KE-HOACH-DOC-LAP-KE-TOAN.md nằm ở nhánh docs/pos-ke-hoach-doc-lap-ke-toan, không có trên nhánh này, nên kết quả G1 ghi ở đây. Không đổi cách tính tiền, payload gửi đi hay luồng bán; chỉ thêm kiểm ở chiều nhận.
+
+### Thiết kế
+
+| Hạng mục | Cách làm |
+|---|---|
+| Một lớp kiểm chung | `react/src/api/inbound/{rules,schemas,guard}.ts`. `request()` trong `api/client.ts` gọi `guardInbound()` sau khi đọc `body.data`, trước khi trả cho nơi gọi. Dùng zod 4.6.7 (đã có trong dependencies, trước đây src chưa dùng). Chỉ kiểm, trả nguyên dữ liệu gốc (không biến đổi), nên phản hồi hợp lệ đi đúng đường cũ. |
+| Phạm vi | 27 endpoint đường bán: pos.bootstrap, catalog snapshot / search / barcode, stock, customers search / lookup / check, sequences.reserve, orders create / lookup / get / qr.confirm / qr.renew / cancel, returns, exchanges, shifts current / open / close, core.policies.evaluate, promo limits / quota, loyalty program / customer / voucher, vouchers.customer. Mọi phản hồi khác qua `request()` vẫn qua kiểm cấu trúc chung (khoá `__proto__` / `constructor` / `prototype`, số không hữu hạn, lồng > 32). |
+| Luật hợp lý | Tiền nguyên 0…10 tỷ (giảm tiền Core cho phép số lẻ); thuế ∈ {0, 5, 8, 10, null} (đối chiếu CSDL kế toán local: chỉ 4 mức này); số lượng / tỉ lệ ĐVT ≤ 6 số lẻ (thang numeric của kế toán), tỉ lệ > 0; giới hạn mảng (danh mục 100.000 mã); trùng mã hàng; chi nhánh bootstrap / đơn khác chi nhánh máy; tồn trả mã không hỏi; dải số trùng, giảm dần, khác dãy `{shop}BT…` / `{shop}.B…` của chi nhánh (luật cấp số port từ modules/pos/api/domain/codes.ts), nhiều hơn số xin; tạo đơn trả id khác id gửi hoặc tổng khác `clientTotal` (trừ đơn gửi bù offline vì kế toán căn theo tiền đã thu); tổng tiền hàng / thuế khác cộng dòng, tổng vượt tiền hàng + thuế; khuyến mãi giảm ở dòng không có trong giỏ hoặc vượt tiền dòng. Bỏ sau rà soát vì dễ báo nhầm: so SĐT khách trả về (kế toán trả `mobile || phone`), so mã hàng dòng khuyến mãi. |
+| Khi vi phạm | ApiError 502, mã `POS-API-BAD_RESPONSE` (sai kiểu / thiếu trường) hoặc `POS-API-IMPLAUSIBLE` (đúng kiểu, sai miền), giữ X-Request-Id, `retryable` để đường lùi sẵn có chạy: bootstrap → ảnh chụp cùng ngày + chế độ dự phòng; danh mục → bản IndexedDB cũ + cảnh báo `connection-warning`; khuyến mãi → kết quả đã nhớ; gửi bù → dừng, giữ hàng đợi; tạo đơn → không tự gửi lại (`orders.ts`), `classifyFailure` → “Chưa rõ đơn đã tạo”, không hiện màn thành công. Không ghi IndexedDB / state. Danh mục rỗng khi máy đang có hàng cũng bị bỏ. Lời nhắn tiếng Việt trong `core/messages/vi.ts`. |
+| Nhật ký | `console.warn('[POS-API] inbound rejected', {code, endpoint, enforced, requestId, issues})`, issues chỉ `đường dẫn:luật` (tối đa 20), không giá trị, không SĐT, không token (có test). |
+| Công tắc | wp-config `TGS_POS_STRICT_INBOUND=false` → BOOT.strictInbound=false → chỉ ghi nhật ký (khoá nguy hiểm vẫn chặn). Mặc định bật. Lùi nhanh không cần build lại. |
+
+### Kết quả (máy local, i9-13900HX, Node 24, PHP 8.2.29)
+
+| Lệnh | Kết quả |
+|---|---|
+| npm run check | đạt: tsc, ESLint, architecture 333 module 0 vòng, contract:check, Vitest 169 tệp 1600/1600 (trước nhánh 167 tệp 1523) |
+| Vitest mới | `src/api/inbound/inbound.test.ts` 71 (34 phản hồi hợp lệ đi qua nguyên vẹn, gồm danh mục giả 7.626 mã và 346 mã lấy từ kế toán docker local chi nhánh CN01 qua port `toProducts`; test phủ: mọi endpoint có fixture hợp lệ; ca hỏng / độc từng endpoint: sai kiểu, giá âm, thuế 99%, chi nhánh lạ, tổng lệch dòng, dải số chi nhánh khác / giảm dần, gửi lại khác tổng / khác id, mảng quá lớn, `__proto__`; cấp client: 502 + requestId + lời Việt + nhật ký không PII, tắt công tắc, đơn không gửi lại + uncertain) · `src/application/bootstrapInbound.test.tsx` 2 · `catalogCache.test.ts` +4 |
+| Test cũ phải sửa (chỉ dữ liệu giả, không nới kỳ vọng) | websiteLast / deviceId / ketoanModule.test.ts: stub bootstrap `{}` và `expiresAt: ''` thay bằng stub hợp lệ (`src/test/inboundFixtures.ts`); response.test.ts: mã mong đợi `BAD_RESPONSE` → `POS-API-BAD_RESPONSE` (vẫn requestId trace-123, 1 lần gọi). API giả: số phiếu theo mã shop của phiên (mặc định shop1 không đổi) để dải số khớp chi nhánh |
+| Quét nhật ký toàn bộ Vitest sau khi bật lớp kiểm (trước khi thêm test mới) | 0 lần từ chối trên 1523 ca có sẵn |
+| npm run gates · gates:test (PHP_BIN) | 18/18 · 25/25. GATE-1 thêm 2 dòng P0 có test; bỏ mục baseline RULE-10 cũ (evaluate nay có test) |
+| check-wp-rest-contract.mjs · check-pos-call-sites.mjs · node --test check-api-contract.test.mjs | 89 thao tác khớp 93 đăng ký · đạt · 4/4 |
+| Playwright đầy đủ E2E_PORT=5281 --workers=3 (API giả) | 194/194 trong 3,2 phút, gồm `e2e/inbound-guard.spec.ts` 2: danh mục hỏng → IndexedDB giữ fake-1, cảnh báo, giá 650.000; đơn bị sửa tổng → “Chưa rõ đơn đã tạo” kèm lời IMPLAUSIBLE, không màn thành công, đúng 1 POST, gửi lại sau khi hết lỗi → thành công cùng khoá |
+| npm run build:hybrid | đạt, 150 tệp (bằng trước); tổng 4.736.607 → 4.840.478 byte (+103.871); chunk client 22.959 → 126.121 byte (9.384 → 38.600 gzip, +29 KB gzip do zod); JS gzip cộng dồn 1.037.525 → 1.124.928 |
+
+Hiệu năng `inspectInbound` (Vitest, trung vị 15 lượt): danh mục 7.626 mã (417 mã nhiều ĐVT, JSON 1,76 MB) 15,7 ms (max 21,2; quét cấu trúc 3,9 + zod 9,0; so với JSON.parse 5,0). 76.260 mã (17,8 MB) 159,9 ms (max 178,4) → tuyến tính, không O(n²).
+
+### Còn mở
+
+- Giá 0 hoặc ×100 hợp kiểu chưa bắt được ở máy bán (cần so biên độ với bản lưu) — để G4 (cổng kiểm ở bridge).
+- Nếu kế toán thật có giá lẻ đồng hoặc mã thuế ngoài {0, 5, 8, 10}, danh mục sẽ đứng ở bản cũ: lùi bằng `TGS_POS_STRICT_INBOUND=false`, đọc nhật ký `[POS-API]`. Chưa thử trên kế toán staging (docker local chỉ đọc để lấy mẫu, không tính VERIFIED).
+- Băng “Chưa rõ đơn” vẫn cho “Bán dự phòng” như cũ (không đổi luồng theo I-0).
+- Chunk client +29 KB gzip; nếu cần nhẹ hơn có thể chuyển zod/mini sau.
