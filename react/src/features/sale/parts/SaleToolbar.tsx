@@ -5,7 +5,7 @@ import type { Bootstrap, Product } from '@/api/types'
 import { skewMessage, skewWarn, useClockSkew } from '@/core/clockSkew'
 import { PosField, PosInput, PosSelect } from '@/shared/ui/pos'
 import { defaultSaleSource } from '@/features/checkout/checkout'
-import { useOpenPage } from '../header/openPage'
+import { openShiftDialog } from '@/features/shift/shiftDialogStore'
 import { LegacyProductSearch } from '../legacy/LegacyProductSearch'
 import { payKeyOf } from '../payMethod'
 
@@ -63,7 +63,6 @@ function withPayKey(options: readonly PayOption[], o: PayOption): string {
 
 function SaleMetaFields({ boot, bootError, now, payOptions, payMethod, onPayMethodChange, payMethodRef, payMissing = 0, qrOff, saleSource }: SaleToolbarProps) {
   const nextCode = boot?.reservedCodes.sale[0]
-  const openPage = useOpenPage()
   return (
     <div className="pos-compact-meta-grid">
       <PosField label="Số phiếu xuất">
@@ -80,9 +79,10 @@ function SaleMetaFields({ boot, bootError, now, payOptions, payMethod, onPayMeth
       </PosField>
       <PosField label="Ca làm việc">
         {boot && !boot.openShift ? (
-          // [2026-11-25 Võ Hoàng] Mở ca thành tab Chốt ca trên màn bán (như menu), không rời màn bán; ngoài vỏ WP thì sang /shift.
+          // [2026-11-25 Võ Hoàng] Mở ca ngay trên màn bán, không rời màn bán.
+          // [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6: bật hộp thoại Mở ca (thay tab Chốt ca / route /shift) (đóng góp)
           <Link to="/shift" className="pos-compact-input pos-compact-input--attention" title="Bấm để mở ca"
-            onClick={(e) => { e.preventDefault(); openPage('Chốt ca', 'shift') }}>
+            onClick={(e) => { e.preventDefault(); openShiftDialog() }}>
             Chưa mở ca — bấm để mở ca
           </Link>
         ) : (

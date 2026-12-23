@@ -19,3 +19,21 @@ describe('NT-BH-123 — phiếu chốt ca', () => {
     expect(buildShiftReceipt(base, { store: { name: 'CN01' } }).payment.map((p) => p.label)).not.toContain('Chuyển tiền (0 phiếu)')
   })
 })
+
+// [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6: phiếu in bảng đếm két + việc chuyển ca sau (đóng góp)
+describe('chốt 23/12 mục 6 — phiếu chốt ca', () => {
+  const counted = { cashCount: [{ denom: 100_000, qty: 4 }], cashOther: 0, warnings: [{ kind: 'held_tabs_local', count: 1, message: 'Còn 1 hoá đơn đang giữ trên máy này (chưa thanh toán)' }] }
+  it('kế toán trả cashCount → in theo kế toán; mục Việc chuyển ca sau gộp cảnh báo máy chủ + máy bán', () => {
+    const m = buildShiftReceipt(
+      { ...base, cashCount: [{ denom: 500_000, qty: 2 }], cashOther: 5_000, warnings: [{ kind: 'online_open', count: 1, message: 'Còn 1 đơn online chưa xử lý' }] },
+      { store: { name: 'CN01' }, counted },
+    )
+    const labels = m.loyalty.map((r) => r.label)
+    expect(labels).toEqual(['Đếm két theo mệnh giá', '500.000 × 2', 'Tiền lẻ khác', 'Việc chuyển ca sau', '• Còn 1 đơn online chưa xử lý', '• Còn 1 hoá đơn đang giữ trên máy này (chưa thanh toán)'])
+    expect(m.loyalty[1]!.value).toContain('1.000.000')
+  })
+  it('kế toán bản cũ (không trả cashCount) → in số vừa đếm trên máy', () => {
+    const m = buildShiftReceipt(base, { store: { name: 'CN01' }, counted: { ...counted, warnings: [] } })
+    expect(m.loyalty.map((r) => r.label)).toEqual(['Đếm két theo mệnh giá', '100.000 × 4'])
+  })
+})

@@ -32,6 +32,7 @@ import { LegacyCartTable } from './legacy/LegacyCartTable'
 import { LegacyPageTabs } from './legacy/LegacyHeader'
 import { headerData, withoutTaxMenu } from './header/headerData'
 import { PosHeader } from './header/PosHeader'
+import { ShiftDialog } from '@/features/shift/ShiftDialog'
 import { LegacyInvoiceTabs } from './legacy/LegacyInvoiceTabs'
 import { DipLeHieuUng } from './DipLeHieuUng'
 import { mauHieuUng, useHieuUng } from './hieuUng'
@@ -368,7 +369,7 @@ export default function SaleScreen() {
           <section className="pos-compact-panel pos-compact-panel--header">
             {header ? (
               <>
-                <PosHeader data={header} />
+                <PosHeader data={header} shiftOpen={boot.data ? !!boot.data.openShift : undefined} />
                 <LegacyPageTabs />
               </>
             ) : (
@@ -535,6 +536,8 @@ export default function SaleScreen() {
         printStatus={autoPrint.status}
         onResultClosed={() => searchRef.current?.focus()}
       />
+      {/* [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6: hộp Mở ca / Chốt ca (nút dưới thẻ nhân viên, ô Chưa mở ca, nhắc lúc vào POS) (đóng góp) */}
+      <ShiftDialog />
     </div>
   )
 }
