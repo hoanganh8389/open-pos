@@ -20,10 +20,8 @@ const finite = z.number().refine(Number.isFinite, 'finite')
 /** Tiền VND: số nguyên, không âm, không quá trần. */
 export const vnd = z.number().int().min(0).max(MAX_VND)
 
-const decimalsOk = (n: number, places = QTY_DECIMALS) => {
-  const f = 10 ** places
-  return Math.abs(n * f - Math.round(n * f)) < 1e-6
-}
+/** Số lượng có không quá `places` số lẻ (bỏ sai số dấu phẩy động bằng toPrecision 12 chữ số). Không phải làm tròn tiền. */
+const decimalsOk = (n: number, places = QTY_DECIMALS) => Number.isInteger(Number((n * 10 ** places).toPrecision(12)))
 
 /** Số lượng / tỉ lệ: hữu hạn, không quá 4 số lẻ. */
 export const qty = finite.refine((n) => Math.abs(n) <= 1e9 && decimalsOk(n), 'quantity-precision')

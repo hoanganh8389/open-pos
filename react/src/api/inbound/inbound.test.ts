@@ -190,7 +190,8 @@ describe('G1 — bootstrap', () => {
     expect(rulesOf(B, { ...bootstrap(), reservedCodes: { sale: ['08022BT12346', '08022BT12346'] } })).toContain('duplicate-code')
   })
   it('thiếu hình thức thanh toán / ca sai kiểu → sai khuôn; mức tối thiểu âm → bất thường; HTTT trùng mã → bất thường', () => {
-    const { paymentMethods: _p, ...noPay } = bootstrap()
+    const noPay: Record<string, unknown> = bootstrap()
+    delete noPay.paymentMethods
     expect(codeOf(B, noPay)).toBe(BAD)
     expect(codeOf(B, { ...bootstrap(), openShift: 'ca-1' })).toBe(BAD)
     expect(codeOf(B, { ...bootstrap(), minTotal: -1 })).toBe(ODD)
@@ -258,7 +259,8 @@ describe('G1 — tạo đơn / gửi lại / tra đơn', () => {
   it('dòng tiền âm / thuế dòng 99 % → bất thường; thiếu dòng → sai khuôn', () => {
     expect(codeOf(O(), created(order({ lines: [{ ...line('A', -1, 0) }], subtotal: 0, taxTotal: 0, total: 0 })))).toBe(ODD)
     expect(codeOf(O(), created(order({ lines: [{ ...line('100021002', 601_852, 48_148), taxRate: 99 }, line('160219002', 12_963, 1_037)] })))).toBe(ODD)
-    const { lines: _l, ...noLines } = order()
+    const noLines: Record<string, unknown> = order()
+    delete noLines.lines
     expect(codeOf(O(), created(noLines as never))).toBe(BAD)
   })
   it('tra đơn theo id / xác nhận QR / huỷ trả đơn khác id → bất thường', () => {
