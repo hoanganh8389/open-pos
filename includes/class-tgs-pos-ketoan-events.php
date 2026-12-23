@@ -19,6 +19,9 @@
  *     từ bản sao đơn (phải đã ghi bản số ≥ data.version) rồi báo kết quả POST /api/v1/m/pos/einvoice-holds/{orderId}/result.
  * Shop nhận: shop bật POS React có mã chi nhánh (TGS_POS_React_Shell::branch_code) = data.branchCode.
  *
+ * G2 (23/12/2026, KE-HOACH-DOC-LAP-KE-TOAN): khoá pg:<id> của phiếu kế toán lập (manual_sale / manual_return) → từ chối ('refused'),
+ * mọi chế độ. Shop `tgs_pos_source_mode = local` (TGS_POS_Source_Mode): pos.order.* / pos.return.recorded chỉ cập nhật biên nhận
+ * ('receipted', TGS_POS_Ketoan_Guard), huỷ → 'refused', chứng từ chưa có → 'held' (chờ xem, REST /ketoan-hold duyệt hoặc bỏ).
  * Mọi sự kiện ghi vào bảng {base_prefix}tgs_pos_ketoan_inbox (id sự kiện, loại, shop, trạng thái, lỗi) để tra và đối soát.
  * Lỗi ghi bản sao → trả 5xx: Core thử lại, hết lượt thì "dead" (xem ở Hệ thống → Sự kiện, phát lại sau khi sửa).
  */
@@ -43,11 +46,34 @@ final class TGS_POS_Ketoan_Events
 
     public static function routes()
     {
+        // G2: hàng chờ xem của shop local — cookie + nonce wp_rest, quyền quản trị mạng / quản trị đúng shop.
+        register_rest_route(self::ROUTE_NS, '/ketoan-hold', [
+            ['methods' => 'GET', 'callback' => static function (WP_REST_Request $r) {
+                return rest_ensure_response(self::held((int) $r->get_param('blogId')));
+            }, 'permission_callback' => [__CLASS__, 'hold_permission']],
+            ['methods' => 'POST', 'callback' => static function (WP_REST_Request $r) {
+                $res = self::decide_held((string) $r->get_param('eventId'), (string) $r->get_param('action'));
+                return is_wp_error($res) ? $res : rest_ensure_response($res);
+            }, 'permission_callback' => [__CLASS__, 'hold_permission']],
+        ]);
         register_rest_route(self::ROUTE_NS, '/ketoan-events', [
             'methods' => 'POST',
             'callback' => [__CLASS__, 'handle'],
             'permission_callback' => [__CLASS__, 'verify'],
         ]);
+    }
+
+    /** Đăng nhập + nonce wp_rest; quyền theo shop kiểm thêm ở decide_held (GET: quản trị đúng shop blogId hoặc quản trị mạng). */
+    public static function hold_permission(WP_REST_Request $r)
+    {
+        if (!is_user_logged_in() || !class_exists('TGS_POS_Source_Mode')) return new WP_Error('rest_forbidden', 'Cần đăng nhập', ['status' => 401]);
+        $nonce = (string) $r->get_header('x_wp_nonce');
+        if ($nonce === '' || !wp_verify_nonce($nonce, 'wp_rest')) return new WP_Error('rest_cookie_invalid_nonce', 'Thiếu hoặc sai nonce', ['status' => 403]);
+        if ($r->get_method() === 'GET') {
+            $b = (int) $r->get_param('blogId');
+            return $b > 0 ? TGS_POS_Source_Mode::can_change($b) : is_super_admin();
+        }
+        return true;
     }
 
     public static function secret()
@@ -97,7 +123,8 @@ final class TGS_POS_Ketoan_Events
         $id = substr($evt['id'], 0, 64);
         self::ensure_inbox();
         $done = self::inbox_get($id);
-        if ($done && in_array($done->status, ['applied', 'skipped', 'queued'], true)) {
+        // G2: receipted / refused / held / ignored cũng là "đã xử lý" — gửi lại cùng id không ghi thêm.
+        if ($done && in_array($done->status, ['applied', 'skipped', 'queued', 'receipted', 'refused', 'held', 'ignored'], true)) {
             return rest_ensure_response(['eventId' => $id, 'status' => $done->status, 'replayed' => true]);
         }
         $result = self::process($evt);
@@ -113,7 +140,7 @@ final class TGS_POS_Ketoan_Events
     }
 
     /** @return array{status: string, blog_id?: int, ledgerIds?: array}|WP_Error */
-    public static function process(array $evt)
+    public static function process(array $evt, array $opts = [])
     {
         $type = (string) $evt['type'];
         $data = (array) $evt['data'];
@@ -123,6 +150,11 @@ final class TGS_POS_Ketoan_Events
         $blog_id = self::blog_for_branch((string) ($data['branchCode'] ?? ''));
         if ($blog_id <= 0) {
             return new WP_Error('tgs_ketoan_no_shop', 'Không có shop bật POS React mang mã chi nhánh ' . ($data['branchCode'] ?? '?'), ['status' => 409]);
+        }
+        $local = class_exists('TGS_POS_Source_Mode') && TGS_POS_Source_Mode::is_local($blog_id) && empty($opts['release']);
+        if ($type === 'pos.return.recorded' && $local) {
+            // G2: shop local — kế toán không nâng bộ đếm, không ghi phiếu trả; phiếu trả POS đã có → biên nhận, chưa có → chờ xem.
+            return self::local_receipt($evt, $blog_id, (string) ($data['returnId'] ?? ($data['return']['id'] ?? '')), (string) ($data['code'] ?? ''), false, null);
         }
         if ($type === 'pos.return.recorded') {
             // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-027: chưa ghi bản sao phiếu trả nhưng vẫn nâng bộ đếm hoàn 'bt' của website (đóng góp)
@@ -137,6 +169,17 @@ final class TGS_POS_Ketoan_Events
             return new WP_Error('tgs_ketoan_bad_body', 'Sự kiện thiếu bản chụp đơn', ['status' => 422]);
         }
         $cancel = $type === 'pos.order.cancelled';
+        // [2026-12-23 Nguyễn Văn Thủy] G2 — sự kiện máy bán không bao giờ ghi lên khoá pg:<id> của phiếu kế toán lập (BH10/BH11),
+        // cả hai chế độ; shop local thì chỉ biên nhận (đóng góp)
+        $order_id = (string) ($order['id'] ?? '');
+        $owner = class_exists('TGS_POS_Ketoan_Guard') ? TGS_POS_Ketoan_Guard::owner($blog_id, $order_id) : '';
+        if ($owner !== '' && TGS_POS_Ketoan_Guard::group($owner) !== 'pos') {
+            TGS_POS_Ketoan_Guard::warn($blog_id, TGS_POS_Ketoan_Guard::R_CROSS, (string) ($order['code'] ?? ''), $order_id, ['entity'], (string) ($evt['id'] ?? ''));
+            return ['status' => 'refused', 'blog_id' => $blog_id, 'reason' => 'Khoá pg:<id> thuộc phiếu kế toán lập — sự kiện máy bán không ghi lên'];
+        }
+        if ($local) {
+            return self::local_receipt($evt, $blog_id, $order_id, (string) ($order['code'] ?? ''), $cancel, $order);
+        }
         if ($cancel && !self::has_mirror($blog_id, (string) $order['id'])) {
             return ['status' => 'skipped', 'blog_id' => $blog_id, 'reason' => 'Đơn chưa có bản sao — không có gì để xoá'];
         }
@@ -163,6 +206,82 @@ final class TGS_POS_Ketoan_Events
         $res = TGS_POS_Ledger_Mirror::apply($doc);
         if (is_wp_error($res)) return $res;
         return ['status' => $res['skipped'] ? 'skipped' : 'applied', 'blog_id' => $blog_id, 'ledgerIds' => $res['ledger_ids']];
+    }
+
+    /* ---------------- G2: shop local — biên nhận, không ghi sổ ---------------- */
+
+    /**
+     * Shop `local`: chứng từ POS đã có → chỉ cập nhật biên nhận (docKey, số bản, lúc nhận), so nội dung, lệch thì cảnh báo; huỷ → từ chối;
+     * chưa có → chờ xem (hàng nhận trạng thái held, giữ thân để duyệt sau). Không gọi Order_Mapper (không nâng bộ đếm, không ghi gì vào sổ).
+     */
+    private static function local_receipt(array $evt, $blog_id, $pg_id, $ref, $cancel, $order)
+    {
+        $eid = substr((string) ($evt['id'] ?? ''), 0, 64);
+        $data = (array) $evt['data'];
+        $owner = $pg_id !== '' ? TGS_POS_Ketoan_Guard::owner($blog_id, $pg_id) : '';
+        if ($owner === '') {
+            TGS_POS_Ketoan_Guard::warn($blog_id, TGS_POS_Ketoan_Guard::R_UNKNOWN, $ref, $pg_id, [], $eid);
+            self::ensure_inbox();
+            self::inbox_put($eid, $evt, 'held', TGS_POS_Ketoan_Guard::R_UNKNOWN, $blog_id);
+            return ['status' => 'held', 'blog_id' => $blog_id, 'reason' => 'Shop ghi gốc ở POS: website chưa có chứng từ này — chờ xem, không ghi'];
+        }
+        if (TGS_POS_Ketoan_Guard::group($owner) !== 'pos') {
+            TGS_POS_Ketoan_Guard::warn($blog_id, TGS_POS_Ketoan_Guard::R_CROSS, $ref, $pg_id, ['entity'], $eid);
+            return ['status' => 'refused', 'blog_id' => $blog_id, 'reason' => 'Khoá pg:<id> thuộc phiếu kế toán lập'];
+        }
+        $receipt = ['doc_key' => (string) ($data['docKey'] ?? ''), 'version' => (int) ($data['version'] ?? 0), 'event_id' => $eid];
+        if ($cancel) {
+            TGS_POS_Ketoan_Guard::warn($blog_id, TGS_POS_Ketoan_Guard::R_CANCEL_POS, $ref, $pg_id, ['deleted'], $eid);
+            TGS_POS_Ketoan_Guard::receipt($blog_id, $pg_id, $receipt + ['status' => 'cancel_refused', 'mismatch' => ['deleted']]);
+            return ['status' => 'refused', 'blog_id' => $blog_id, 'reason' => 'Shop ghi gốc ở POS: kế toán không huỷ / xoá được chứng từ POS'];
+        }
+        $diff = is_array($order) ? TGS_POS_Ketoan_Guard::diff_order($blog_id, $pg_id, $order) : [];
+        if ($diff) {
+            TGS_POS_Ketoan_Guard::warn($blog_id, TGS_POS_Ketoan_Guard::R_MISMATCH, $ref, $pg_id, $diff, $eid);
+        }
+        TGS_POS_Ketoan_Guard::receipt($blog_id, $pg_id, $receipt + ['status' => 'recorded', 'mismatch' => $diff]);
+        return ['status' => 'receipted', 'blog_id' => $blog_id, 'mismatch' => $diff, 'reason' => 'Shop ghi gốc ở POS: chỉ cập nhật biên nhận'];
+    }
+
+    /** Hàng "chờ xem" của shop local (sự kiện kế toán nhắm chứng từ POS website chưa có). */
+    public static function held($blog_id = 0, $limit = 100)
+    {
+        global $wpdb;
+        self::ensure_inbox();
+        $sql = 'SELECT event_id, type, subject, blog_id, error, updated_at FROM ' . self::inbox_table() . " WHERE status = 'held'";
+        if ($blog_id > 0) $sql .= $wpdb->prepare(' AND blog_id = %d', (int) $blog_id);
+        return (array) $wpdb->get_results($sql . $wpdb->prepare(' ORDER BY updated_at DESC LIMIT %d', max(1, (int) $limit)), ARRAY_A);
+    }
+
+    /**
+     * Duyệt / bỏ một sự kiện chờ xem. approve = ghi như chế độ ketoan (vẫn qua luật chống chéo nguồn); ignore = bỏ.
+     * Quyền: quản trị mạng hoặc quản trị đúng shop (TGS_POS_Source_Mode::can_change) — gọi từ REST đã kiểm nonce.
+     * @return array|WP_Error
+     */
+    public static function decide_held($event_id, $action, $user_id = null)
+    {
+        global $wpdb;
+        self::ensure_inbox();
+        $row = $wpdb->get_row($wpdb->prepare('SELECT body, blog_id, status FROM ' . self::inbox_table() . ' WHERE event_id = %s', (string) $event_id));
+        if (!$row || $row->status !== 'held') {
+            return new WP_Error('tgs_ketoan_hold_missing', 'Không có sự kiện chờ xem này', ['status' => 404]);
+        }
+        if (!TGS_POS_Source_Mode::can_change((int) $row->blog_id, $user_id)) {
+            return new WP_Error('tgs_ketoan_hold_forbidden', 'Chỉ quản trị mạng hoặc quản trị của đúng shop', ['status' => 403]);
+        }
+        $evt = json_decode((string) $row->body, true);
+        $uid = $user_id === null ? get_current_user_id() : (int) $user_id;
+        if ($action === 'ignore') {
+            self::inbox_put((string) $event_id, $evt, 'ignored', 'Bỏ qua bởi người dùng ' . $uid, (int) $row->blog_id);
+            return ['status' => 'ignored'];
+        }
+        if ($action !== 'approve' || !is_array($evt)) {
+            return new WP_Error('tgs_ketoan_hold_bad', 'action chỉ nhận approve | ignore', ['status' => 422]);
+        }
+        $r = self::process($evt, ['release' => true]);
+        if (is_wp_error($r)) return $r;
+        self::inbox_put((string) $event_id, $evt, (string) $r['status'], 'Duyệt từ chờ xem bởi người dùng ' . $uid, (int) $row->blog_id);
+        return $r;
     }
 
     /* ---------------- NT-BH-110: hoá đơn đơn chờ kế toán phát hành ---------------- */
