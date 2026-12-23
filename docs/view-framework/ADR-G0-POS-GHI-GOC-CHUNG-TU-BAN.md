@@ -30,7 +30,7 @@ Yêu cầu của anh Hoàng (23/12): **dù kế toán bị hack, sập hay mất
 5. **WP kiểm lại mọi đơn** bằng luật PHP chép từ `pos-core` TS; bộ ~1.000 giỏ mẫu chạy trên cả hai, lệch 1 đồng là chặn (sửa phần "server" của D14; phần "định nghĩa KM kéo về, engine TS tính tại máy" của D14 giữ nguyên).
 6. **Khách** tạo ở WP (mã = SĐT), đẩy kế toán qua outbox, kế toán gộp theo SĐT (thay phần khách của D2/Q17).
 7. **Voucher và điểm** giữ ở kế toán, chỉ dùng khi kế toán trả lời được; điểm của đơn bán lúc kế toán sập được cộng khi đơn tới kế toán. Module của Khánh.
-8. Site **chưa từng** nối kế toán không bán được khi công tắc "Bắt buộc nối kế toán mới cho bán" bật (mặc định bật cho TGS). Site đã nối thì kế toán sập không bao giờ chặn bán.
+8. Site **chưa từng** nối kế toán không bán được khi công tắc "Bắt buộc nối kế toán mới cho bán" bật (mặc định bật cho TGS). Site đã nối thì kế toán sập không bao giờ chặn bán. "Đã nối" = dấu "đã từng nối kế toán" lưu ở POS; tắt plugin cầu nối / mất cấu hình không chặn bán, shop xuống bán dự phòng (P-0) — chốt 23/12/2026, làm ở nhánh `feat/pos-ban-bo-msw-sec09`.
 
 G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trước khi ADR được ký. G5 trở đi chỉ làm sau khi ADR được ký và đã báo anh Hoàng Anh.
 
@@ -70,8 +70,8 @@ G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trư�
 | Loại | Số POS (WP cấp) | Số kế toán lúc WP sập | Ghi chú |
 |---|---|---|---|
 | Bán | theo `codeFormat` hiện có của POS | BH10: `BH` + yyMM + 6 số theo cửa hàng × loại × tháng (bảng `code_counters`) | Dãy BH sẵn có (open-ketoan `modules/phieu-ban/README.md:14`), vốn tách khỏi số POS |
-| Trả | theo `codeFormat` hiện có của POS | BH11: `TL` + yyMM + 6 số | Đơn POS trả lúc WP sập: không trả ở kế toán, chờ POS lên lại trả ở POS (chốt 23/12/2026). Hàng BH10 trả ở POS: chờ chốt (kế hoạch §4.3 C1 ii) |
-| Thu | theo `codeFormat` hiện có của POS | Không có số phiếu thu riêng: thu ngay trên phiếu BH10 | Chờ chốt C2 |
+| Trả | theo `codeFormat` hiện có của POS | BH11: `TL` + yyMM + 6 số | Đơn POS trả lúc WP sập: không trả ở kế toán, chờ POS lên lại trả ở POS (chốt 23/12/2026). Hàng BH10 khách mang ra quầy trả: không trả ở POS, sang kế toán lập BH11 theo phiếu gốc `BH…`, POS không code mới (chốt 23/12/2026) |
+| Thu | theo `codeFormat` hiện có của POS | Không có số phiếu thu riêng: thu ngay trên phiếu BH10 | Lúc WP sập BH10 được để *Chưa thu tiền*, nợ ở kế toán TK 131 (chốt 23/12/2026); bản sao về WP không tạo nợ ở ca / két POS |
 
 - WP có bộ đếm theo shop, cấp dải cho từng máy (có hạn). Hết dải khi mất mạng thì dùng mã tạm `DP…` như NT-BH-077.
 - WP từ chối ghi đơn POS mang số dạng `BH…`/`TL…` ở đường POS. Kế toán không cấp số POS.
@@ -107,7 +107,7 @@ G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trư�
 | D14 | Giữ phần định nghĩa KM + engine TS tại máy; sửa phần "cùng code ở server" thành PHP + bộ giỏ mẫu |
 | Hoá đơn phát hành ngay (01/12) | Thêm ngoại lệ mất internet (§6) |
 | Mọi cài đặt ở open-ketoan (25/11) | Ngoại lệ hai công tắc vận hành ở WP (§4 điểm 6) |
-| Không nợ, không dư (TGS) | Giữ nguyên; WP kiểm lại khi nhận đơn |
+| Không nợ, không dư (TGS) | Giữ nguyên cho đơn POS; WP kiểm lại khi nhận đơn. Ngoại lệ (chốt 23/12/2026): BH10 kế toán lập lúc WP sập được ghi nợ như bán buôn, nợ ở kế toán (131), không vào ca / két POS |
 | Khánh toàn quyền voucher/điểm | Giữ ở kế toán; báo Khánh việc cộng điểm cho đơn tới muộn |
 
 ## 9. Bản nháp tin báo anh Hoàng Anh (chủ lõi)

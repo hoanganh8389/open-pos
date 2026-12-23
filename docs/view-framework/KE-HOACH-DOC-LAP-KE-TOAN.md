@@ -286,7 +286,7 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
 
 - Khi `/pos/` không mở được (WP sập, hosting lỗi), kế toán lập **phiếu bán hàng BH10** ở open-ketoan, ô *Loại bán* = **Bán lẻ** (mặc định; vắng ô = Bán lẻ — open-ketoan `modules/phieu-ban/api/domain/ban-buon.ts:12-21`). **Không cần màn bán mới, không cần chủ repo open-ketoan làm thêm màn.**
   - Khách lẻ: để trống ô khách. Thu đủ thì ghi được; thu thiếu (ghi nợ) mà chưa chọn khách thì máy chủ báo lỗi (`modules/phieu-ban/README.md:20`). Bản sao ở WP ghi tên "Khách lẻ" khi phiếu không có khách (`open-ketoan-bridge/includes/class-tgs-acc-trade-mapper.php:97`).
-  - Thu tiền: hàng tuỳ chọn *Chưa thu tiền / Thu tiền ngay* + hình thức thu trên chính phiếu (`docs/huong-dan/ban-hang-quy-trinh.md:62`); để trống = ghi công nợ (`docs/huong-dan/phieu-ban-nhap-tay.md:12`). Xem C2 bên dưới về phiếu thu.
+  - Thu tiền: hàng tuỳ chọn *Chưa thu tiền / Thu tiền ngay* + hình thức thu trên chính phiếu (`docs/huong-dan/ban-hang-quy-trinh.md:62`); để trống = ghi công nợ (`docs/huong-dan/phieu-ban-nhap-tay.md:12`). Lúc WP sập **được để *Chưa thu tiền*** (ghi nợ khách) — xem C2 (đã chốt 23/12/2026).
   - Số phiếu = số BH sẵn có (`BH2612000001`…), tồn trừ ở kế toán khi duyệt (nộp sổ `sale`), như hôm nay.
   - Hướng dẫn hiện ghi "Bán lẻ tại quầy đi máy bán POS" (`docs/huong-dan/phieu-ban-nhap-tay.md:4`). Dùng BH10 bán lẻ lúc WP sập là **ngoại lệ vận hành**; ghi thêm vào hướng dẫn khi chạy thật.
 
@@ -308,12 +308,16 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
   - bản sao BH10 trên màn Đơn hàng của máy bán chỉ để xem, không vào ca, két, báo cáo POS (`tgs_pos/includes/class-tgs-pos-ketoan-orders-rest.php:17-18`) — giữ như vậy
 - Đối soát hằng đêm (G6) so cả hai chiều: đơn POS phải có ở kế toán; phiếu BH10 đã duyệt của chi nhánh phải có bản sao ở `local_ledger`. Thiếu hoặc lệch tiền/dòng thì báo.
 
-**Trả hàng chéo — đã chốt một nửa, còn một câu chờ chốt.**
+**Trả hàng chéo và thu tiền BH10 — đã chốt 23/12/2026 (anh Hoàng).**
 
 - **C1 — Trả hàng chéo:**
-  - (i) **Đã chốt 23/12/2026 (anh Hoàng):** đơn bán ở POS mà khách cần trả lúc WordPress/POS sập thì **không trả ở kế toán**; hẹn khách, chờ POS lên lại rồi **trả ở POS**. Khớp với hiện trạng: BH11 bắt buộc phiếu gốc là phiếu bán đã duyệt của module phieu-ban, số đơn máy bán / phiếu website bị từ chối (open-ketoan `modules/phieu-ban/README.md:22`; hướng dẫn "Hàng trả từ đơn máy bán POS: trả ở máy bán", `docs/huong-dan/phieu-ban-nhap-tay.md:53`). Không việc ở open-ketoan.
-  - (ii) **Chờ chốt:** Hàng bán bằng BH10, khách mang ra quầy trả khi POS đã lên: hôm nay quầy không hoàn phiếu kế toán, trả làm ở BH11 (`tgs_pos/includes/class-tgs-pos-ketoan-orders-rest.php:18`). Muốn trả ở POS thì POS phải nhận **số BH** (bản sao `pg:<id>`) làm phiếu gốc, và phiếu trả POS gửi kế toán phải nối được `originalDocKey = phieu-ban:<id>`. **Hỏi:** giữ trả ở BH11, hay làm cho POS nhận số BH làm phiếu gốc?
-- **C2 — Phiếu thu:** BH10 thu ngay trên chính phiếu theo hình thức (dòng `payments` đi kèm chứng từ `sale` nộp sổ — `modules/phieu-ban/api/domain/doc.ts:426`); module phieu-ban không lập chứng từ phiếu thu riêng (chỉ ship thu hộ mới có phiếu thu riêng, `modules/phieu-ban/api/service.ts:632`). Bản sao ở WP tự sinh mỗi hình thức một phiếu thu loại 7. **Chờ chốt — hỏi:** chấp nhận như vậy; và lúc WP sập kế toán có được để *Chưa thu tiền* (ghi nợ) không, hay bắt thu đủ theo luật TGS "không nợ, không dư"? Đề xuất: thu đủ, không ghi nợ.
+  - (i) **Đã chốt:** đơn bán ở POS mà khách cần trả lúc WordPress/POS sập thì **không trả ở kế toán**; hẹn khách, chờ POS lên lại rồi **trả ở POS**. Khớp với hiện trạng: BH11 bắt buộc phiếu gốc là phiếu bán đã duyệt của module phieu-ban, số đơn máy bán / phiếu website bị từ chối (open-ketoan `modules/phieu-ban/README.md:22`; hướng dẫn "Hàng trả từ đơn máy bán POS: trả ở máy bán", `docs/huong-dan/phieu-ban-nhap-tay.md:53`). Không việc ở open-ketoan.
+  - (ii) **Đã chốt:** hàng bán bằng BH10, khách mang ra quầy POS đòi trả → **không trả ở POS**. Thu ngân hướng dẫn khách sang kế toán; kế toán lập **phiếu trả BH11** theo phiếu gốc `BH…` (như hôm nay: quầy không hoàn phiếu kế toán, `tgs_pos/includes/class-tgs-pos-ketoan-orders-rest.php:18`). **POS không làm code mới** cho việc này (không nhận số BH làm phiếu gốc). Phiếu trả BH11 đã duyệt tự về WP qua `phieu-ban.doc.recorded` (kind `sale_return`, gắn bản sao phiếu gốc — `open-ketoan-bridge/includes/class-tgs-acc-ketoan-events.php:11-12`).
+    - Ví dụ: khách mua 2 hộp theo `BH2612000005`, hôm sau ra quầy trả 1 hộp → quầy chỉ khách sang kế toán, kế toán lập `TL…` trả 1 hộp nối `BH2612000005`.
+- **C2 — Thu tiền / ghi nợ BH10: đã chốt.** BH10 lập lúc WP/POS sập **được để *Chưa thu tiền*** (ghi nợ khách), như bán buôn. Đây là **ngoại lệ** của luật quầy TGS "không nợ, không dư", vì phiếu do kế toán lập, không phải POS.
+  - Nợ nằm ở kế toán (công nợ phải thu khách, TK 131), theo dõi và thu ở kế toán. Phiếu ghi nợ phải chọn khách (máy chủ chặn ghi nợ cho khách lẻ, `modules/phieu-ban/README.md:20`).
+  - BH10 thu ngay trên chính phiếu theo hình thức (dòng `payments` đi kèm chứng từ `sale` nộp sổ — `modules/phieu-ban/api/domain/doc.ts:426`); module phieu-ban không lập chứng từ phiếu thu riêng (chỉ ship thu hộ, `modules/phieu-ban/api/service.ts:632`). Bản sao ở WP sinh mỗi hình thức một phiếu thu loại 7; không thu thì một phiếu thu 0đ (`class-tgs-acc-trade-mapper.php:6`).
+  - Bản sao kéo về WP **không tạo nợ trong ca / két POS**: chỉ để xem như hôm nay, không vào ca, sổ ca, két, báo cáo POS (`tgs_pos/includes/class-tgs-pos-ketoan-orders-rest.php:17-18`). Luật kiểm "không nợ, không dư" của WP chỉ áp cho đơn POS, không áp cho bản sao BH10.
 
 **Hoá đơn điện tử khi mất kết nối (chốt Q4).**
 
@@ -386,7 +390,7 @@ Bộ ca nghiệm thu dùng chung (chạy ở mọi giai đoạn ĐB; dữ liệu
 | **G7** | **Khuyến mãi tại chỗ (Q3):** đọc định nghĩa từ bảng WP (G4), engine `pos-core/promo` tính ở máy, WP kiểm lại khi nhận đơn (PHP, trong TG), hạn mức trừ ở WP; đối chiếu với Core `policies/evaluate` bằng bộ ca BH18 | **Có** | L | Bộ ca BH18 cho kết quả giống Core; T1 có khuyến mãi | Công tắc quay về Core evaluate |
 | **G8** | **Hoàn / đổi, khách, QR, ghi nợ ở WP:** hoàn/đổi ghi `local_ledger` loại 11/3 + duyệt hoàn; **khách (Q7)** tạo ở WP mã = SĐT, đẩy `partners/upsert` qua outbox, kế toán gộp theo SĐT; QR xác nhận ở WP; ghi nợ theo công tắc | **Có** | L | T1 cho từng nghiệp vụ; T4 | Công tắc từng nghiệp vụ |
 | **G9a** | **Mất mạng ở máy:** hàng đợi trên máy gửi bù về **WP** (không về kế toán); dải số do WP cấp; bản khởi động/danh mục/KM lưu nhiều ngày có hạn; khách hay dùng lưu máy | **Có** | M | T3 | Công tắc |
-| **G9b** | **Công tắc "Bắt buộc nối kế toán mới cho bán" (Q1):** option site `tgs_pos_require_ketoan` (mặc định bật cho TGS) + dấu `tgs_pos_ketoan_linked_at` ghi một lần khi site lần đầu bắt tay kế toán thành công và kéo đủ danh mục qua cổng kiểm. Bật + chưa có dấu → màn "Cửa hàng chưa nối phần mềm kế toán". Có dấu → bán `local` dù kế toán đang sập. Tắt → bán bằng dữ liệu tsm (P-0). Dấu không tự xoá; kế toán không xoá được | Có (vỏ) | S | T8; T1 | Tắt công tắc |
+| **G9b** | **Công tắc "Bắt buộc nối kế toán mới cho bán" (Q1):** option site `tgs_pos_require_ketoan` (mặc định bật cho TGS) + dấu `tgs_pos_ketoan_linked_at` ghi một lần khi site lần đầu bắt tay kế toán thành công và kéo đủ danh mục qua cổng kiểm. Bật + chưa có dấu → màn "Cửa hàng chưa nối phần mềm kế toán". Có dấu → bán `local` dù kế toán đang sập. Tắt → bán bằng dữ liệu tsm (P-0). Dấu không tự xoá; kế toán không xoá được. **Chốt 23/12/2026 (anh Hoàng):** "shop đã nối" = dấu "đã từng nối kế toán" lưu ở POS; tắt plugin cầu nối hoặc mất cấu hình cầu nối **không chặn bán** — shop xuống bán dự phòng (P-0). Đang làm ở nhánh `feat/pos-ban-bo-msw-sec09` | Có (vỏ) | S | T8; T1 | Tắt công tắc |
 | **G9c** | **Hàng chờ hoá đơn (Q4):** hàng chờ trên máy + ở WP; tự phát hành khi có mạng trong ngày; qua mốc cuối ngày thì chuyển "Hàng chờ hoá đơn — kế toán", phát hành tay bắt buộc lý do, nhật ký. **Chờ kế toán trưởng trả lời cách ghi ngày lập** | **Có** (hoá đơn) | M | T7 | Tắt hàng chờ: hành vi như hôm nay |
 | **G10** | **Voucher / điểm (Q6):** giữ ở kế toán, chỉ dùng khi kế toán trả lời được; điểm của đơn bán lúc kế toán sập được cộng khi đơn tới kế toán. Việc ở module của Khánh — **báo Khánh trước** | Có | S–M | T1 (voucher/đổi điểm bị chặn, có câu báo); T4 (điểm cộng sau) | Công tắc |
 | **G11** | **App máy tính:** chốt công nghệ (Q9) rồi làm vỏ, SQLite, server tại máy cùng hợp đồng, ghép máy, in ESC/POS, tự cập nhật | Có | L+ | T1–T8 chạy trên app | Dùng lại trình duyệt |
@@ -424,8 +428,8 @@ Thứ tự: G0 (ký) ‖ G1 + G2 + G3 + G4 làm ngay → (ADR đã ký, đã bá
 | # | Câu | Anh Hoàng chốt | Ảnh hưởng kế hoạch |
 |---|---|---|---|
 | Q10 | Đảo D1/D2/D17 | POS (WordPress) ghi gốc chứng từ bán trong `local_ledger`; kế toán nhận qua outbox, vẫn là nơi duy nhất ghi sổ cái. **Anh Hoàng ký ADR**, báo anh Hoàng Anh trước G5. G1–G4 làm ngay | ADR G0; G5 chờ ký |
-| Q1 | Shop chưa nối kế toán | Site **chưa từng** nối kế toán thì không cho bán. Làm bằng công tắc theo site "Bắt buộc nối kế toán mới cho bán", mặc định bật cho TGS; tắt thì vẫn bán bằng dữ liệu tsm (giữ P-0, app máy tính sau này). Site **đã nối** mà kế toán sập/bị hack/mất mạng **vẫn phải bán** | G9b, T8 |
-| Q2 | Ai cấp số | WP cấp số đơn POS, dải theo máy. POS/WP sập thì kế toán lập **BH10 (Bán lẻ) có sẵn**, số `BH` + yyMM + 6 số theo cửa hàng — **sửa 23/12/2026 theo góp ý anh Hoàng: dùng BH10 có sẵn**, không làm màn bán mới ở open-ketoan, bỏ dãy `KT`. POS có lại thì kéo về `local_ledger` (khoá `pg:<id>`, nguồn `ketoan`, idempotent), trừ tồn, không đẩy ngược; đối soát hằng đêm báo thiếu/lệch. Trả hàng chéo: đơn POS trả lúc WP sập thì chờ POS lên lại trả ở POS (**chốt 23/12/2026**); còn chờ chốt C1 (ii) hàng BH10 trả ở POS và C2 (phiếu thu) ở §4.3 | §4.3, G6b, T6 |
+| Q1 | Shop chưa nối kế toán | Site **chưa từng** nối kế toán thì không cho bán. Làm bằng công tắc theo site "Bắt buộc nối kế toán mới cho bán", mặc định bật cho TGS; tắt thì vẫn bán bằng dữ liệu tsm (giữ P-0, app máy tính sau này). Site **đã nối** mà kế toán sập/bị hack/mất mạng **vẫn phải bán**. **Bổ sung 23/12/2026:** "đã nối" = dấu "đã từng nối kế toán" lưu ở POS; tắt plugin cầu nối / mất cấu hình không chặn bán, shop xuống bán dự phòng (P-0) — đang làm ở nhánh `feat/pos-ban-bo-msw-sec09` | G9b, T8 |
+| Q2 | Ai cấp số | WP cấp số đơn POS, dải theo máy. POS/WP sập thì kế toán lập **BH10 (Bán lẻ) có sẵn**, số `BH` + yyMM + 6 số theo cửa hàng — **sửa 23/12/2026 theo góp ý anh Hoàng: dùng BH10 có sẵn**, không làm màn bán mới ở open-ketoan, bỏ dãy `KT`. POS có lại thì kéo về `local_ledger` (khoá `pg:<id>`, nguồn `ketoan`, idempotent), trừ tồn, không đẩy ngược; đối soát hằng đêm báo thiếu/lệch. Trả hàng chéo: đơn POS trả lúc WP sập thì chờ POS lên lại trả ở POS (**chốt 23/12/2026**); hàng BH10 khách mang ra quầy trả thì sang kế toán lập BH11, POS không code mới (**chốt 23/12/2026**); BH10 lúc WP sập được để Chưa thu tiền, nợ ở kế toán TK 131, ngoại lệ luật "không nợ, không dư" (**chốt 23/12/2026**) — §4.3 C1, C2 | §4.3, G6b, T6 |
 | Q4 | Hoá đơn khi mất internet | Có mạng: phát hành ngay. Mất mạng: xếp hàng; có lại trong ngày thì tự phát hành giữ ngày bán; hết ngày vẫn mất thì chuyển kế toán, kế toán phát hành tay có lý do. **Cần hỏi kế toán trưởng** cách ghi ngày lập hoá đơn khi phát hành sang ngày sau | §4.3, G9c, T7 |
 | Q3 | Khuyến mãi | Định nghĩa kéo về WP, engine TS tính tại máy, WP kiểm lại (khớp D14) | G4, G7 |
 | Q5 | Thuế | Kế toán là nguồn; xử lý 449 mã lệch rồi bật đồng bộ thuế có cổng kiểm | G4 |
@@ -443,7 +447,9 @@ Thứ tự: G0 (ký) ‖ G1 + G2 + G3 + G4 làm ngay → (ADR đã ký, đã bá
 - [ ] Hỏi kế toán trưởng: ngày lập hoá đơn khi phát hành sang ngày sau.
 - [x] ~~Hỏi chủ repo open-ketoan: dãy `KT` + màn bán thay~~ — bỏ 23/12/2026 theo góp ý anh Hoàng: dùng BH10 có sẵn (§4.3, §10 điểm 5).
 - [x] C1 (i) đơn POS trả lúc WP sập: chờ POS lên lại, trả ở POS — anh Hoàng chốt 23/12/2026.
-- [ ] Anh Hoàng chốt C1 (ii) (hàng bán bằng BH10 trả ở quầy: POS nhận số BH làm phiếu gốc hay giữ trả ở BH11) và C2 (phiếu thu / có cho ghi nợ khi bán bằng BH10) — §4.3.
+- [x] C1 (ii) hàng BH10 trả ở quầy: sang kế toán lập BH11, POS không code mới — anh Hoàng chốt 23/12/2026.
+- [x] C2 BH10 lúc WP sập được để Chưa thu tiền (nợ ở kế toán TK 131), ngoại lệ "không nợ, không dư" — anh Hoàng chốt 23/12/2026.
+- [x] Shop đã nối = dấu "đã từng nối kế toán" lưu ở POS; tắt cầu nối không chặn bán, xuống bán dự phòng (P-0) — anh Hoàng chốt 23/12/2026; làm ở nhánh `feat/pos-ban-bo-msw-sec09`.
 - [ ] Kiểm khi làm G6b: khoá API cầu nối có `phieu-ban:read` chưa; `GET /docs/:id` có số bản sổ không (UNKNOWN).
 - [ ] Đếm lại số mã lệch thuế (449 theo bridge, D19 ghi 1.021).
 
@@ -526,6 +532,8 @@ Chạy trên máy local và UAT, bản gộp dev mới nhất, dựng `build:hyb
 - [ ] 6.6 Đối soát hằng đêm: đủ cả đơn POS và phiếu BH10 ở hai phía.
 - [ ] 6.7 WP tắt quá 10 lần thử lại của Core (sự kiện `dead`): bộ quét bù vẫn kéo đủ; phát lại sự kiện sau đó không sinh bản thứ hai.
 - [ ] 6.8 Bản sao BH10 không vào outbox gửi kế toán; không vào ca / két / báo cáo POS.
+- [ ] 6.9 Kế toán lập `BH2612000003` cho khách có mã, 1 × `SUA400`, để *Chưa thu tiền*: duyệt được, nợ 216.000đ ở kế toán (TK 131). Kéo về WP: bản sao có phiếu thu 0đ, ca / két POS không có khoản nợ hay chênh nào, chốt ca không lệch.
+- [ ] 6.10 Khách mang hàng của `BH2612000001` ra quầy trả 1 hộp: POS không có đường trả cho số `BH…`; kế toán lập BH11 `TL…` nối phiếu gốc, duyệt; bản sao phiếu trả về WP gắn đúng phiếu gốc, tồn `SUA400` cộng 1.
 
 **T7 — Hàng chờ hoá đơn điện tử**
 
@@ -544,6 +552,7 @@ Chạy trên máy local và UAT, bản gộp dev mới nhất, dựng `build:hyb
 - [ ] 8.3 Tắt kế toán (hoặc giả lập bị hack, trả 500 / dữ liệu rác): vẫn bán, dấu không mất.
 - [ ] 8.4 Tắt công tắc trên site chưa nối: bán bằng dữ liệu tsm nhập tay.
 - [ ] 8.5 Kế toán gửi lệnh xoá dấu: không có đường nào làm được.
+- [ ] 8.6 Site đã có dấu, tắt plugin cầu nối (hoặc xoá cấu hình cầu nối): `/pos/` không chặn, bán dự phòng (P-0); bật lại cầu nối thì về bán bình thường.
 
 **TG — Bộ 1.000 giỏ mẫu**
 
@@ -560,8 +569,9 @@ Chạy trên máy local và UAT, bản gộp dev mới nhất, dựng `build:hyb
 1. **Hoá đơn "phát hành ngay tại quầy, không điền sau / không hoãn" (01/12).** Q4 tạo ngoại lệ khi mất internet. ADR G0 ghi rõ đây là ngoại lệ có ghi lại; luật 01/12 cần thêm câu ngoại lệ sau khi kế toán trưởng trả lời về ngày lập.
 2. **D14 "cùng một code TS chạy ở máy và ở server".** Q8 cho WP kiểm lại bằng PHP, tức là hai bản code. Bộ 1.000 giỏ mẫu là cách giữ khớp; ADR G0 ghi D14 được sửa phần "server".
 3. **"Mọi cài đặt ở open-ketoan, website chỉ đọc" (25/11).** Công tắc "Bắt buộc nối kế toán" và `tgs_pos_source_mode` phải nằm ở WP (vì chúng dùng đúng lúc không có hoặc mất kế toán). Đề xuất ghi ngoại lệ: hai công tắc vận hành này ở WP, chỉ quản trị mạng đổi.
-4. **P-0 ý 4 "POS tự đứng, không có kế toán thì nhập tay tsm".** Q1 mặc định chặn site chưa từng nối. Không trái P-0 vì tắt công tắc là về đúng P-0, nhưng TGS mặc định chặn.
-5. **~~Kế toán bán thay cần màn bán ở kế toán~~ — đã gỡ 23/12/2026 theo góp ý anh Hoàng: dùng BH10 có sẵn.** open-ketoan đã có BH10 (phiếu bán nhập tay, có Loại bán = Bán lẻ, khách lẻ, thu tiền ngay), số `BH` + yyMM + 6 số theo cửa hàng, vốn tách khỏi số đơn POS; phiếu duyệt đã tự về `local_ledger` qua sự kiện + cầu nối. Không cần màn mới, không cần dãy `KT`, không việc ở repo open-ketoan. Còn vênh nhỏ: hướng dẫn ghi "bán lẻ tại quầy đi máy bán POS" (cần câu ngoại lệ lúc WP sập), C1 (ii) và C2 ở §4.3 chờ chốt (C1 (i) đã chốt 23/12/2026: đơn POS trả lúc WP sập thì chờ POS lên lại trả ở POS).
+4. **P-0 ý 4 "POS tự đứng, không có kế toán thì nhập tay tsm".** Q1 mặc định chặn site chưa từng nối. Không trái P-0 vì tắt công tắc là về đúng P-0, nhưng TGS mặc định chặn. Hiện trạng trái P-0: tắt plugin cầu nối / mất cấu hình thì POS coi là "chưa nối" và chặn bán; sửa (chốt 23/12/2026) bằng dấu "đã từng nối" lưu ở POS, tắt cầu nối thì xuống bán dự phòng — nhánh `feat/pos-ban-bo-msw-sec09`.
+5. **~~Kế toán bán thay cần màn bán ở kế toán~~ — đã gỡ 23/12/2026 theo góp ý anh Hoàng: dùng BH10 có sẵn.** open-ketoan đã có BH10 (phiếu bán nhập tay, có Loại bán = Bán lẻ, khách lẻ, thu tiền ngay), số `BH` + yyMM + 6 số theo cửa hàng, vốn tách khỏi số đơn POS; phiếu duyệt đã tự về `local_ledger` qua sự kiện + cầu nối. Không cần màn mới, không cần dãy `KT`, không việc ở repo open-ketoan. Còn vênh nhỏ: hướng dẫn ghi "bán lẻ tại quầy đi máy bán POS" (cần câu ngoại lệ lúc WP sập), C1 và C2 ở §4.3 đã chốt 23/12/2026 (đơn POS trả lúc WP sập: chờ POS lên lại trả ở POS; hàng BH10 trả: sang kế toán BH11; BH10 được ghi nợ ở kế toán).
 6. **D2 / Q17 cũ (khách thuộc kế toán).** Q7 đổi sang tạo ở WP. ADR G0 ghi đè.
 7. **Số mã lệch thuế:** bridge ghi 449, D19 (30/10) ghi 1.021. Cần đếm lại trước G4.
 8. **D8/D21 "chuyển cả mạng cùng lúc".** Q11 không shop thử, khớp tinh thần; nhưng kế hoạch giữ công tắc theo shop để quay về từng shop.
+9. **"POS không nợ, không dư" (29/11, luật TGS).** Chốt 23/12/2026: BH10 kế toán lập lúc WP/POS sập được để *Chưa thu tiền* như bán buôn — ngoại lệ vì phiếu do kế toán lập, không phải POS. Nợ ở kế toán (TK 131); bản sao về WP không tạo nợ trong ca / két POS.
