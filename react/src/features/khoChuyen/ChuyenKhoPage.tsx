@@ -218,7 +218,13 @@ export default function ChuyenKhoPage() {
                 className="cursor-pointer"
                 title="Bấm để xem chi tiết đề nghị và phiếu chuyển kho"
                 onClick={() => setOpen(r)}
-                onKeyDown={(e) => e.key === 'Enter' && setOpen(r)}
+                onKeyDown={(e) => {
+                  // POS-TEST-05: chặn mặc định để cùng phím Enter không kích hoạt nút Đóng vừa nhận focus trong hộp chi tiết.
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    setOpen(r)
+                  }
+                }}
               >
                 <TableCell className="font-mono text-xs font-semibold">{r.requestCode || '—'}</TableCell>
                 <TableCell className="font-mono text-xs font-semibold">{r.transferCode || '—'}</TableCell>

@@ -1153,3 +1153,40 @@ WordPress multisite tạm (pos-ci-f4e5f9c7, MariaDB 10.11.18 tạm cổng 33987,
 | Trang mạng "POS Site Permissions" (settings.php?page=tgs-pos-site-permissions) | Quản trị mạng 200, liệt kê đủ site 1/2/3; quản trị site 3 (không phải quản trị mạng) 403 ở cổng lõi manage_network; gọi thẳng callback plugin cũng 403 (7/7). Chạy trong tiến trình với cổng của wp-admin/network/admin.php: WP tạm thiếu wp-admin/network/*.php và wp-includes/class-wp-admin-bar.php nên không mở được qua HTTP. |
 
 Sau khi chạy: tắt 6 máy php -S; xoá hết bảng phase_test rồi nạp lại dump trước lượt (DROP DATABASE lỗi vì datadir tạm thiếu mysql.proc), dump lại so với dump trước: 0 dòng khác; trả thư mục plugin thử từ tar (danh sách tệp trùng); tắt MariaDB tạm. Không đụng CSDL site thật, không đụng kế toán docker.
+
+## Test BRANCH_CHANGED và trace trang trắng · 22–23/12/2026 · feat/pos-test-branch-changed-trang-trang
+
+Gốc 2311b0ec (feat/pos-tich-hop-framework-dot2). Không đổi logic bán (I-0): chỉ thêm test cho đường bán; sửa mã app chỉ ở hai màn kho (không thuộc đường bán).
+
+GATE-1-F1 · BRANCH_CHANGED (P0):
+
+| Test | Kết quả |
+|---|---|
+| src/api/branchChanged.test.ts (MSW) | 9/9: 401 → làm mới phiên sang chi nhánh khác → 409 BRANCH_CHANGED, đúng 1 POST ở chi nhánh gốc, 0 POST mang X-Branch mới, 0 đơn, classifyFailure = uncertain; quay về chi nhánh gốc gửi lại cùng khoá → 1 đơn; đối chứng cùng chi nhánh gửi lại 1 lần đúng khoá; lệnh đọc không khoá vẫn đi; đổi chi nhánh lúc POST đang bay (mất phản hồi) → không gửi lại, đơn ở chi nhánh gốc, gửi lại ở chi nhánh gốc = replay; đổi giữa hai lần thử IN_PROGRESS → 1 POST; thân đơn giữ chi nhánh lúc bấm; gửi bù dự phòng bị ngắt → đơn còn lại ở hàng đợi IndexedDB của chi nhánh gốc, chi nhánh mới không thấy / không gửi; khoá bootstrap và bản lưu bootstrap theo chi nhánh |
+| src/features/checkout/branchChanged.checkout.test.tsx (useCheckout) | 2/2: tab giữ khoá + đơn, failure uncertain BRANCH_CHANGED; Gửi lại và Bán dự phòng bị chặn ở chi nhánh khác (0 POST); về chi nhánh gốc Gửi lại cùng khoá → 1 đơn, tab trống; ca mất phản hồi khi đổi chi nhánh → replay |
+| e2e/branch-changed.spec.ts (màn bán, API giả) | 1/1: hai cửa hàng chung IndexedDB; đơn "chưa rõ" của cửa hàng gốc hiện ở cửa hàng khác, Gửi lại / Bán dự phòng bị chặn, 0 POST sang chi nhánh mới; về cửa hàng gốc Gửi lại cùng khoá, chốt được |
+| Gỡ thử chốt chặn (không commit) | bỏ kiểm chi nhánh ở client.ts → 2 ca đỏ; ở orders.ts → 2 ca đỏ; ở useCheckout.send → ca hook và Playwright đỏ |
+| npm run gates GATE-1 | PASS: 32 dòng, 10 P0, 9 có test; baseline chỉ còn POS-SEC-08 (chủ đã duyệt) |
+
+POS-TEST-05 (E2E_PORT=5282, cấu hình tạm `--trace retain-on-failure` + ảnh khi hỏng + log máy chủ Vite; video không bật được vì thiếu ffmpeg của Playwright; cấu hình tạm không commit). Trước sửa 11 lượt đầy đủ 193 test: --workers=3 193 · 193 · 191 · 192; --workers=6 192 · 193 · 193.
+
+| Lỗi | Bằng chứng | Nguyên nhân | Xử lý |
+|---|---|---|---|
+| keyboard.spec.ts:72 Xuất điều chỉnh (2/4 lượt --workers=3) | trace: dialog có ở snapshot 83974 ms, mất ở 83986 ms; yêu cầu chi tiết huỷ sau 5 ms; bản gắn log: keyup Enter trên nút Đóng rồi dialog bị gỡ; chạy riêng 5/30 hỏng (--workers=6) | Lỗi app: dòng bảng mở hộp ở keydown Enter không chặn mặc định, focus vào nút Đóng trước keypress nên Enter bấm luôn nút Đóng | preventDefault ở AdjustmentExportPage.tsx và ChuyenKhoPage.tsx; test khoTonXuat.test.tsx (đỏ khi gỡ sửa); sau sửa 60/60 và 30/30 |
+| pay-method.spec.ts:24 (--workers=6) | trace: Esc 94249 ms, hộp tiền mặt xuất hiện 94614 ms | Đua trong test: hộp chỉ mở sau bước kiểm giỏ (GET /pos/stock) | Chờ hộp mở rồi Esc, kiểm hộp đóng |
+| Trang trắng responsive.spec.ts /adjustment-export khổ 1366 (lượt --workers=3 thứ 3) | trace: /pos/@react-refresh net::ERR_CONNECTION_REFUSED 17 ms sau tài liệu, không IP; log Vite: "@vitejs/plugin-react can't detect preamble" ở src/components/ui/sonner.tsx:58; không có h1 sau 30 s | Cơ chế: preamble React Refresh không tải được → module đầu tiên ném lỗi → main.tsx không tới createRoot. Vì sao kết nối bị từ chối: CHƯA XÁC ĐỊNH | Không sửa mã. Đã loại trừ: net-log Edge 3 lượt --workers=6 (mọi kết nối [::1]:5282, 0 lần -102); 1000 kết nối cùng lúc vào Vite 0 từ chối; Windows chỉ từ chối khi >~232 kết nối chờ lúc vòng lặp Node bị chặn; nối lại cổng TIME_WAIT phía máy chủ được nhận |
+
+Sau sửa (1)(2), 5 lượt đầy đủ liền --workers=3 có net-log: 193 · 193 · 193 · 193 · 193 = 965/965, 0 trang trắng.
+
+Cổng trên nhánh:
+
+| Lệnh | Kết quả |
+|---|---|
+| npm ci | đạt |
+| npm run check × 3 | cả ba xanh: Vitest 169 tệp 1535/1535 |
+| npm run gates · gates:test (PHP 8.2.29) | 18/18 · 25/25 |
+| php -l mọi tệp PHP tracked | 190/190 |
+| npm run build:hybrid × 2 | trùng byte, 150 tệp, 0 tệp chứa dev/api; dist đổi vì AdjustmentExportPage / ChuyenKhoPage |
+| Chưa chạy trên nhánh này | e2e:wp, check-wp-rest-contract, Test-PosRelease, ma trận bảo mật trên WP (tests/test-security-matrix.php chỉ thêm nhãn ngoại lệ cho dòng KNOWN, php -l đạt, chưa chạy vì không dùng WP tạm) |
+
+Ngoại lệ 3 action AJAX mở (chủ repo duyệt 23/12): tgs_pos_check_session (đã đăng nhập, không nonce, 200), check_session nopriv (401), vtb_list_transactions (403 ở nonce); lý do không ghi dữ liệu, không lộ thông tin. Ghi ở REGRESSIONS POS-SEC-04/05, nhãn KNOWN trong ma trận, ghi chú baseline GATE-4 của tgs_pos_check_session, PROGRESS tiêu chí 3.
