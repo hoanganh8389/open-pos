@@ -29,3 +29,7 @@ Run the command below on the machine that captured a sanitized HAR. Keep the cap
     node tools/trace-legacy-scripts.mjs capture.har /wp-content/plugins/tgs_pos/ https://pos-sandbox.example
 
 A scoped report requires at least one plugin JavaScript response with status 200 or 304, then reports request statuses for the four exact target paths on that origin. A 404 still proves a request was attempted. A no-match result applies only to that capture. The narrow-shell Playwright run recorded successful gift selection and no matching requests. Real camera, lot selection, external plugin loaders and on-device routes remain pending.
+
+## Lô 22/12
+
+Lô gỡ JS MIGRATE ngày 22/12 không đụng bốn tệp UNKNOWN. test-legacy-script-loader (6/6 trên WP tạm) vẫn chốt bốn đường dẫn không vào hàng đợi script ở năm route POS cũ và trang pos-expiring. e2e:wp (3/3) ghi nhận vỏ React không yêu cầu bốn tệp này và không yêu cầu tệp nào trong lô 14 JS. Vẫn cần HAR camera, chọn lô, plugin ngoài và thiết bị thật như trên.
