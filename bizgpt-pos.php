@@ -319,6 +319,8 @@ if (file_exists($react_shell_file)) {
     // [2026-11-25 Võ Hoàng] Màn React "Kiểm tra gửi thuế": gửi lại, tra số, đền bù, HĐ thay thế, ngày HĐ, điều chỉnh hoàn, nhật ký CQT (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-einvoice-thao-tac-rest.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-qr-config-gateway.php';
+    // [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 7: đổi mật khẩu ngay trên POS — POST tgs-pos/v1/me/password (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-password-gateway.php';
     // [2026-11-25 Võ Hoàng] Màn React kho: phiếu chuyển kho, nhật ký, đề nghị chuyển kho, báo cáo chuyển kho nội bộ — REST chạy đúng AJAX cũ (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-kho-chuyen-rest.php';
     // [2026-11-25 Võ Hoàng] Màn React thay trang quỹ: Quản lý quỹ (sổ quỹ két), Phiếu chuyển tiền — REST gọi đúng lõi của AJAX cũ (đóng góp)

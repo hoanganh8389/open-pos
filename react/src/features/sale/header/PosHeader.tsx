@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { PosButton } from '@/shared/ui/pos'
 import { pageTabs } from '../legacy/pageTabs'
+import { ChangePasswordDialog } from './ChangePasswordDialog'
 import { MenuIcon } from './MenuIcon'
 import { openMenuItem } from './openPage'
 import { useKeepInViewport } from './keepInViewport'
@@ -91,6 +92,7 @@ function MenuSection({ title, items, onDone }: { title: string; items: HeaderMen
 /** Thẻ nhân viên: Chốt ca cuối ngày (tab Chốt ca), Đổi mật khẩu (hồ sơ WP), Đăng xuất. */
 function AccountGroup({ data, open, onToggle, onDone }: GroupProps & { data: PosHeaderData }) {
   const panelRef = useKeepInViewport(open)
+  const [passwordOpen, setPasswordOpen] = useState(false) // chốt 23/12 mục 7
   return (
     <div className={`pos-compact-menu__group pos-compact-menu__group--account${open ? ' is-open' : ''}`} data-compact-menu-group="account">
       <PosButton variant="menu-toggle" className="pos-compact-account" aria-expanded={open} aria-haspopup="true" aria-controls="pos-menu-account"
@@ -113,10 +115,16 @@ function AccountGroup({ data, open, onToggle, onDone }: GroupProps & { data: Pos
           <MenuIcon name="shift-close" />
           <span className="pos-shift-close__label">Chốt ca cuối ngày</span>
         </PosButton>
-        <a href={data.profileUrl} className="pos-compact-menu__btn pos-compact-menu__btn--child">
+        {/* [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 7: mở hộp thoại đổi mật khẩu ngay trên POS, không sang hồ sơ WP (đóng góp) */}
+        <PosButton variant="menu-child" title="Đổi mật khẩu đăng nhập (dùng chung mọi cửa hàng)"
+          onClick={() => {
+            onDone()
+            setPasswordOpen(true)
+          }}>
           <MenuIcon name="lock" />
           <span>Đổi mật khẩu</span>
-        </a>
+        </PosButton>
+        <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
         <a href={data.logoutUrl} className="pos-compact-menu__btn pos-compact-menu__btn--child pos-compact-account__logout">
           <MenuIcon name="logout" />
           <span>Đăng xuất</span>

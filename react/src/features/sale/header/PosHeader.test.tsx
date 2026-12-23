@@ -85,7 +85,11 @@ describe('PosHeader — dựng từ JSON', () => {
     // Thẻ nhân viên.
     expect(screen.getByText('Thu ngân A')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Đăng xuất' })).toHaveAttribute('href', HEADER.logoutUrl)
-    expect(screen.getByRole('link', { name: 'Đổi mật khẩu' })).toHaveAttribute('href', '/wp-admin/profile.php')
+    // [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 7: Đổi mật khẩu mở hộp thoại trên POS, không còn link hồ sơ WP (đóng góp)
+    expect(screen.queryByRole('link', { name: 'Đổi mật khẩu' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }))
+    expect(screen.getByRole('dialog', { name: 'Đổi mật khẩu' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Nhập lại mật khẩu mới')).toBeInTheDocument()
   })
 
   it('mục không có trong JSON (lọc theo quyền / công tắc ở PHP) thì không hiện', () => {
