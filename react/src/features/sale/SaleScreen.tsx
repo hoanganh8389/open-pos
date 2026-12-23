@@ -27,7 +27,7 @@ import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { receiptStore } from '@/features/receipt/receiptStore'
-import { PAY_METHOD_REQUIRED, chosenPayOption, isPayKey, payModeOf, payOptionForKey, type PayKey, type PayMode } from './payMethod'
+import { PAY_METHOD_REQUIRED, chosenPayOption, isPayKey, payModeOf, payOptionForKey, salePayMethods, type PayKey, type PayMode } from './payMethod'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
 import { LegacyCartTable } from './legacy/LegacyCartTable'
 import { LegacyPageTabs } from './legacy/LegacyHeader'
@@ -45,6 +45,7 @@ import { SalePaymentSummary } from './parts/SalePaymentSummary'
 import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 import { localBusinessDate, missingReason } from '@/features/checkout/checkout'
 import { useCodePoolKeeper } from '@/features/fallback/codePool'
+import { khachThieuCtkm, khachThieuMessage } from '@/features/promotions/khachBatBuoc'
 import { useFallback } from '@/application/fallbackStore'
 
 // Màn bán hàng — GIAO DIỆN GIỐNG MÀN POS CŨ (15/11/2026, tgs_pos templates/front/pos-layout-tailwind.php, bố cục "compact"):
@@ -73,8 +74,6 @@ export default function SaleScreen() {
   const addProduct = useCart((s) => s.addProduct)
   const setSaleSource = useCart((s) => s.setSaleSource)
   const setNote = useCart((s) => s.setNote)
-  const setShip = useCart((s) => s.setShip)
-  const setInvoiceDraft = useCart((s) => s.setInvoiceDraft)
   const queryClient = useQueryClient()
   // Tồn mới nhất máy đã biết (ô tìm / bảng hàng tải về, làm mới 30 giây): kiểm thêm vượt tồn không phải hỏi mạng.
   const cachedAvailable = (sku: string) => {
@@ -134,9 +133,9 @@ export default function SaleScreen() {
   const promoSeen = useRef(new Map<string, string>())
   const promoNext = useRef<PayMode>('cash')
   // Bản mới nhất cho openPayment đọc sau bước kiểm giỏ (await): lúc đó khuyến mãi của giỏ vừa quét đã tính xong.
-  const promoNow = useRef({ rows: promoRows, loading: promos.loading })
+  const promoNow = useRef({ rows: promoRows, loading: promos.loading, coreApplied: promos.coreApplied })
   useEffect(() => {
-    promoNow.current = { rows: promoRows, loading: promos.loading }
+    promoNow.current = { rows: promoRows, loading: promos.loading, coreApplied: promos.coreApplied }
   })
   const [promoTableOpen, setPromoTableOpen] = useState(false)
   const openPromoTable = () => {
@@ -164,7 +163,8 @@ export default function SaleScreen() {
   const credit = tab.exchange?.credit ?? 0
   // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-111: tiền ship thu hộ (khách trả) cộng vào số phải thu — tiền thối, chia tiền tính trên
   // tổng đơn + ship; ship không vào tổng đơn / hoá đơn / khuyến mại / điểm (đóng góp)
-  const ship = shipCollectAmount(tab, features.shipCollect)
+  // [2026-12-16 02:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-129 (chốt 16/12): nhánh main bỏ ô Tiền ship ở máy bán — không thu ship thu hộ tại quầy (nhánh Ớt Chuông giữ) (đóng góp)
+  const ship = 0
   const payTotal = Math.max(0, totals.total - credit - brandPaid) + ship
   useEffect(() => {
     if (!ready || !catalog.data) return
@@ -226,6 +226,12 @@ export default function SaleScreen() {
         return void toast.info('Kiểm tra khuyến mãi trước khi thanh toán')
       }
     }
+    // [2026-12-18 Võ Hoàng] NT-BH-133: chương trình đang áp bắt buộc thông tin khách mà khách thiếu / Khách lẻ → không mở thanh toán, đưa con trỏ về ô khách (đóng góp).
+    const thieuKhach = khachThieuCtkm(activeTab(useCart.getState()).customer, promoNow.current.coreApplied)
+    if (thieuKhach.length) {
+      customerRef.current?.focus()
+      return void toast.error(khachThieuMessage(thieuKhach))
+    }
     // Chương trình khuyến mại có hạn mức lượt ở cửa hàng (kế toán NT-BH-025): hết lượt thì báo trước, không mở thanh toán.
     // Mất mạng / không hỏi được thì cho đi tiếp — máy chủ kiểm lần cuối lúc nhận đơn.
     const quotaBlock = await checkPromoQuota((priced?.policyRefs ?? []).map((r) => r.key), (keys) =>
@@ -236,7 +242,7 @@ export default function SaleScreen() {
     if (mode === 'qr') {
       if (activeTab(useCart.getState()).exchange) return void toast.error('Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức.')
       // NT-BH-111: QR chờ tiền không thu được ship (ship phải thu ngay) — dùng tiền mặt / Đa hình thức.
-      if (shipCollectAmount(activeTab(useCart.getState()), features.shipCollect) > 0) return void toast.error('Có tiền ship khách trả: thu bằng Tiền mặt hoặc Đa hình thức (QR chờ tiền không thu được ship).')
+      if (shipCollectAmount(activeTab(useCart.getState()), false) > 0) return void toast.error('Có tiền ship khách trả: thu bằng Tiền mặt hoặc Đa hình thức (QR chờ tiền không thu được ship).')
       return checkout.pay(activeTab(useCart.getState()), { mode: 'qr' }, priced, usedVoucherCodes)
     }
     const ex = activeTab(useCart.getState()).exchange
@@ -279,16 +285,17 @@ export default function SaleScreen() {
   // Chia tiền dùng mọi hình thức của chi nhánh trừ ghi nợ (máy bán không bán nợ). Có phần QR thì đơn chờ
   // chuyển khoản, hộp QR mở cho phần đó (như POS cũ).
   const splitMethods = useMemo(
-    () => (boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset' && !(qrOff && m.kind === 'qr')),
+    () => salePayMethods(boot.data?.paymentMethods ?? []).filter((m) => m.kind !== 'credit' && m.kind !== 'offset' && !(qrOff && m.kind === 'qr')),
     [boot.data, qrOff],
   )
-  // Ô "Hình thức TT" như màn cũ: các hình thức thu tiền của chi nhánh + "Nhiều hình thức". Nút Thanh toán đi theo ô này.
+  // Ô "Hình thức TT" như màn cũ: các hình thức thu tiền của chi nhánh + "Đa hình thức". Nút Thanh toán đi theo ô này.
   const payOptions = useMemo(
     () => [
-      ...(boot.data?.paymentMethods ?? [])
+      ...salePayMethods(boot.data?.paymentMethods ?? [])
         .filter((m) => m.kind !== 'credit' && m.kind !== 'offset')
         .map((m) => ({ value: m.code, label: m.name, kind: m.kind, off: !!qrOff && usesQrGateway(m.kind) })),
-      { value: '__split', label: 'Nhiều hình thức', kind: 'split', off: false },
+      // [2026-12-17 Võ Hoàng] Đổi chữ "Nhiều hình thức" thành "Đa hình thức" theo góp ý (đóng góp)
+      { value: '__split', label: 'Đa hình thức', kind: 'split', off: false },
     ],
     [boot.data, qrOff],
   )
@@ -319,7 +326,7 @@ export default function SaleScreen() {
   const printBill = () => receipt && void printReceipt(zReceipt ? [receipt, zReceipt] : receipt)
   // NT-BH-034 (như POS cũ openPaidReceiptWithViettelReview): shop có plugin Viettel → thanh toán xong tự mở màn "Khách xuất hoá đơn".
   // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: công tắc "kế toán phát hành hoá đơn" bật → không mở màn phát hành sau thanh toán (đóng góp)
-  const afterPayEinvoice = afterPayEinvoiceOrder(checkout.result?.order, hasEinvoice() && !features.invoiceHold, einvoiceHandled)
+  const afterPayEinvoice = afterPayEinvoiceOrder(checkout.result?.order, hasEinvoice(), einvoiceHandled) // NT-BH-129: cả đơn chờ kế toán phát hành
 
   // Khung tiền như màn cũ: Tiền hàng = giá gồm thuế × SL (trước giảm), Chiết khấu = khuyến mại + chiết khấu tay, Tổng = phải trả.
   const grossTotal = Math.round(tab.lines.reduce((s, l) => s + l.unitPrice * l.qty, 0))
@@ -382,6 +389,7 @@ export default function SaleScreen() {
                 payMissing={payMissing ? payFlag!.n : 0}
                 qrOff={qrOff}
                 saleSource={tab.saleSource}
+                saleSourceLocked={!!tab.onlineOrderId}
                 onSaleSourceChange={(code) => setSaleSource(tab.id, code)}
               />
               <ConnectionWarning bootError={boot.isError} catalog={catalog.data} />
@@ -443,13 +451,6 @@ export default function SaleScreen() {
               discountTotal={discountTotal}
               customerPays={!!(tab.exchange || brandPaid || ship)}
               payAmount={tab.exchange || brandPaid || ship ? payTotal : totals.total}
-              ship={
-                features.shipCollect
-                  ? { payer: tab.ship?.payer ?? 'customer', amount: tab.ship?.amount ?? 0, disabled: locked || !!tab.exchange, onChange: (v) => setShip(tab.id, v) }
-                  : null
-              }
-              // NT-BH-118: kế toán phát hành hoá đơn → nút "Hoá đơn" ghi thông tin nháp, gửi kèm đơn
-              invoiceDraft={features.invoiceHold ? { value: tab.einvoiceDraft, customer: tab.customer, onChange: (d) => setInvoiceDraft(tab.id, d) } : null}
               voucherUses={vouchersApplied.uses}
               exchange={tab.exchange && { orderCode: tab.exchange.orderCode, credit }}
               saleTotal={totals.total}

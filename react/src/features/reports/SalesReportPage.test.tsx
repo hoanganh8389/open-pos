@@ -49,8 +49,8 @@ describe('SalesReportPage', () => {
 
   it('loads the period from a legacy report link', async () => {
     openReport('/sales-report?from=2020-01-01&to=2020-01-02')
-    expect(screen.getByLabelText('Từ ngày')).toHaveValue('2020-01-01')
-    expect(screen.getByLabelText('Đến ngày')).toHaveValue('2020-01-02')
+    expect(screen.getByLabelText('Từ ngày')).toHaveValue('01/01/2020')
+    expect(screen.getByLabelText('Đến ngày')).toHaveValue('02/01/2020')
     expect(await screen.findByText('S1BT00000')).toBeInTheDocument()
     expect(screen.queryByText('S1BT00001')).not.toBeInTheDocument()
   })
@@ -157,7 +157,7 @@ describe('SalesReportPage', () => {
   it('khoảng ngày quá 92 ngày: báo ở thanh lọc, không gọi máy chủ', async () => {
     openReport()
     await (await table()).findAllByText('S1BT00001')
-    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2020-01-01' } })
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '01/01/2020' } })
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Khoảng ngày tối đa 92 ngày')
     expect(screen.queryByRole('table')).toBeNull()

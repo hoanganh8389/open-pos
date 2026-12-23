@@ -46,27 +46,23 @@ test.describe('thanh toán nhiều hình thức', () => {
     await expect(dialog.getByRole('button', { name: 'Xác nhận (Enter)' })).toBeDisabled()
   })
 
-  test('chuyển khoản phải hỏi lại (tiền về tài khoản công ty tổng); Huỷ thì không chọn', async ({ page }) => {
+  // 6c4c9c6e (main): chi nhánh có QR thì màn bán ẩn dòng "Chuyển khoản" (hai dòng cùng mở một mã QR). Câu hỏi lại của
+  // hình thức chuyển khoản vẫn được kiểm ở SplitDialog.test.tsx.
+  test('có QR thì hộp nhiều hình thức không còn dòng Chuyển khoản, vẫn có QR', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
     await page.keyboard.press('F9')
     const dialog = page.getByRole('dialog', { name: 'Thanh toán nhiều hình thức' })
-    const transfer = dialog.getByRole('checkbox', { name: 'Chuyển khoản' })
-    await transfer.click()
-    const ask = page.getByRole('alertdialog', { name: 'Chọn "Chuyển khoản"?' })
-    await expect(ask).toContainText('TÀI KHOẢN CÔNG TY TỔNG')
-    await ask.getByRole('button', { name: 'Huỷ' }).click()
-    await expect(transfer).not.toBeChecked()
-    await transfer.click()
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Đúng, chọn hình thức này' }).click()
-    await expect(transfer).toBeChecked()
+    await expect(dialog.getByRole('checkbox', { name: 'QR VTB CT' })).toBeVisible()
+    await expect(dialog.getByRole('checkbox', { name: 'Tiền mặt' })).toBeVisible()
+    await expect(dialog.getByRole('checkbox', { name: 'Chuyển khoản' })).toHaveCount(0)
   })
 
   test('đang ở hộp tiền mặt thì chuyển sang nhiều hình thức được', async ({ page }) => {
     await openSale(page)
     await scan(page, SKU.biomil400)
     await page.keyboard.press('F7')
-    await page.getByRole('dialog', { name: 'Thanh toán tiền mặt' }).getByRole('button', { name: 'Nhiều hình thức (F9)' }).click()
+    await page.getByRole('dialog', { name: 'Thanh toán tiền mặt' }).getByRole('button', { name: 'Đa hình thức (F9)' }).click()
     await expect(page.getByRole('dialog', { name: 'Thanh toán nhiều hình thức' })).toBeVisible()
   })
 })

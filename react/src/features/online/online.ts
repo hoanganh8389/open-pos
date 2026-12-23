@@ -1,6 +1,6 @@
 // [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: đơn online — nhãn trạng thái, nút theo trạng thái, Hoàn tất (điền sẵn hoá đơn), mô tả nhật ký / yêu cầu (hàm thuần) (đóng góp)
 import type { Bootstrap, Product } from '@/api/types'
-import type { CancelKind, OnlineEvent, OnlineOrder, OnlineRequest, OnlineStatus } from '@/api/hooks/online'
+import { ONLINE_MANUAL_SOURCE, type CancelKind, type OnlineEvent, type OnlineOrder, type OnlineRequest, type OnlineStatus } from '@/api/hooks/online'
 import { toCartProduct, type OnlineFill } from '@/features/cart/cartLogic'
 
 export const ONLINE_STATUS_LABEL: Record<OnlineStatus, string> = { new: 'Mới', confirmed: 'Đã xác nhận', shipping: 'Đang giao', done: 'Hoàn tất', cancelled: 'Đã huỷ' }
@@ -20,6 +20,43 @@ export function shopActions(status: OnlineStatus): ShopAction[] {
   if (status === 'confirmed') return ['ship', 'complete', 'cancel']
   if (status === 'shipping') return ['complete', 'cancel']
   return []
+}
+
+// [2026-12-17 Võ Hoàng] đơn online từng bước (nhân viên shop dễ rối khi nhiều nút): mỗi trạng thái MỘT nút chính + câu hướng dẫn;
+//   đơn Mới phải Xác nhận trước mới hiện bước sau. Máy chủ vẫn cho đi tắt — chỉ màn hình dẫn từng bước (đóng góp)
+export type StepAction = 'confirm' | 'ship' | 'complete'
+export type OnlineStep = {
+  /** Vị trí trên thanh bước: 0 Mới · 1 Đã xác nhận · 2 Đang giao · 3 Hoàn tất; -1 đã huỷ. */
+  index: number
+  primary: { action: StepAction; label: string } | null
+  /** Lựa chọn thứ hai ngang hàng nút chính (vd khách đến lấy tại shop). */
+  alt: { action: StepAction; label: string } | null
+  hint: string
+  canReschedule: boolean
+  cancelLabel: string | null
+}
+export const STEP_LABELS = ['Mới', 'Đã xác nhận', 'Đang giao', 'Hoàn tất'] as const
+
+export function onlineStep(o: Pick<OnlineOrder, 'status' | 'address'>): OnlineStep {
+  const pickup = !o.address.trim()
+  switch (o.status) {
+    case 'new':
+      return { index: 0, primary: { action: 'confirm', label: 'Xác nhận đơn' }, alt: null, canReschedule: true, cancelLabel: 'Huỷ đơn',
+        hint: 'Gọi khách xác nhận lại hàng và địa chỉ, rồi bấm Xác nhận đơn.' }
+    case 'confirmed':
+      return pickup
+        ? { index: 1, primary: { action: 'complete', label: 'Khách lấy hàng – Thu tiền' }, alt: null, canReschedule: true, cancelLabel: 'Huỷ đơn',
+          hint: 'Khách đến lấy tại shop: đưa hàng rồi bấm Khách lấy hàng – Thu tiền.' }
+        : { index: 1, primary: { action: 'ship', label: 'Giao đi' }, alt: { action: 'complete', label: 'Khách lấy tại shop' }, canReschedule: true, cancelLabel: 'Huỷ đơn',
+          hint: 'Soạn hàng, đưa cho người giao rồi bấm Giao đi.' }
+    case 'shipping':
+      return { index: 2, primary: { action: 'complete', label: 'Hoàn tất – Thu tiền' }, alt: null, canReschedule: false, cancelLabel: 'Khách không nhận / Huỷ',
+        hint: 'Giao xong thì bấm Hoàn tất – Thu tiền để mở màn bán thu tiền.' }
+    case 'done':
+      return { index: 3, primary: null, alt: null, canReschedule: false, cancelLabel: null, hint: 'Đơn đã hoàn tất.' }
+    default:
+      return { index: -1, primary: null, alt: null, canReschedule: false, cancelLabel: null, hint: 'Đơn đã huỷ.' }
+  }
 }
 
 // [2026-12-11 02:37 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: Hẹn lại — chỉ đơn Mới / Đã xác nhận (máy chủ chặn 409 trạng thái khác); giờ hẹn phải sau lúc này (đóng góp)
@@ -79,11 +116,30 @@ export function eventText(e: Pick<OnlineEvent, 'kind' | 'side' | 'data' | 'actor
   return `${who}: ${head}${extra ? ` — ${extra}` : ''}`
 }
 
+// [2026-12-17 Võ Hoàng] NGHIEM-THU — đơn online: kênh của hoá đơn khi Hoàn tất. Bot tính khuyến mại theo kênh online; nguồn bot gửi (vd FB) không
+//   trùng mã kênh nào mà để trống thì hoá đơn về kênh mặc định Gần shop (tại quầy) → khuyến mại chỉ cho online không áp (đóng góp)
+const SOURCE_ALIAS: Record<string, string[]> = { FB: ['FACEBOOK'], FACEBOOK: ['FACEBOOK'], ZL: ['ZALO'], ZALO: ['ZALO'], IG: ['IG', 'INSTAGRAM'], TT: ['TIKTOK', 'TIK TOK'], TIKTOK: ['TIKTOK', 'TIK TOK'], WEB: ['WEBSITE'] }
+const fold = (s: string) => s.normalize('NFC').trim().toUpperCase()
+/**
+ * Mã kênh bán cho hoá đơn từ đơn online: trùng mã → trùng tên → kênh online có mã / tên chứa tên nguồn (FB → Facebook) → kênh online đầu tiên.
+ * Đơn nhân viên lập tay (`tay`) giữ kênh mặc định. Không có kênh online nào → undefined (kênh mặc định).
+ */
+export function onlineSaleSource(source: string, list: readonly { code: string; name: string; kind?: 'online' | 'offline' }[]): string | undefined {
+  const src = fold(source)
+  if (!src || src === fold(ONLINE_MANUAL_SOURCE)) return undefined
+  const exact = list.find((s) => fold(s.code) === src) ?? list.find((s) => fold(s.name) === src)
+  if (exact) return exact.code
+  const online = list.filter((s) => s.kind === 'online')
+  const words = SOURCE_ALIAS[src] ?? [src]
+  const near = online.find((s) => words.some((w) => fold(s.code).replace(/_/g, ' ').includes(w) || fold(s.name).includes(w)))
+  return (near ?? online[0])?.code
+}
+
 export type OnlineFillResult = { fill: OnlineFill; missing: string[] }
 
 /**
  * Hoàn tất: đơn online → phần điền sẵn cho hoá đơn: hàng theo danh mục máy bán (mã không có trong danh mục → `missing`), khách (SĐT + tên),
- * kênh = nguồn nếu có trong DM Kênh bán. Thanh toán hoá đơn này = Hoàn tất đơn online (lúc này mới ghi sổ).
+ * kênh theo nguồn (onlineSaleSource), phí ship → Tiền ship khách trả (công tắc shipCollect). Thanh toán hoá đơn này = Hoàn tất đơn online (lúc này mới ghi sổ).
  */
 export function onlineFill(o: OnlineOrder, products: readonly Product[], boot: Bootstrap | undefined): OnlineFillResult {
   const bySku = new Map(products.map((p) => [p.sku, p]))
@@ -95,11 +151,13 @@ export function onlineFill(o: OnlineOrder, products: readonly Product[], boot: B
     else lines.push({ product: toCartProduct(product), ...(l.unitName ? { unitName: l.unitName } : {}), qty: l.qty })
   }
   const name = o.customerName.trim() || 'Khách online'
-  const source = (boot?.saleSources ?? []).find((s) => s.code.toUpperCase() === o.source.toUpperCase())
+  const source = onlineSaleSource(o.source, boot?.saleSources ?? [])
+  const shipFee = Math.max(0, Math.round(o.shipFee || 0))
   return {
     fill: {
       onlineOrderId: o.id, lines, customer: { name, phone: o.phone },
-      ...(source ? { saleSource: source.code } : {}),
+      ...(source ? { saleSource: source } : {}),
+      ...(shipFee > 0 ? { ship: { payer: 'customer' as const, amount: shipFee } } : {}),
       note: [`Đơn online ${o.code}`, o.address.trim() ? `Giao: ${o.address.trim()}` : '', o.note.trim()].filter(Boolean).join(' · '),
     },
     missing,

@@ -52,7 +52,7 @@ const input = (label: string) => screen.getByLabelText(label) as HTMLInputElemen
 const type = (label: string, value: string) => fireEvent.change(input(label), { target: { value } })
 const ledgerOf = (o: Order) => db.einvoiceLedger.get(o.id)!
 /** Đợi màn đọc xong đơn (form hiện) rồi trả nút gửi. */
-async function ready(name: RegExp = /Gửi thuế & in bill/) {
+async function ready(name: RegExp = /In bill \(Enter\)/) {
   await screen.findByLabelText('Mã số thuế / CCCD', {}, { timeout: 3000 })
   return screen.getByRole('button', { name })
 }
@@ -181,7 +181,7 @@ describe('Gửi thuế & in bill — in trước, phát hành ngầm', () => {
     expect(db.zaloNotifies).toEqual([])
     expect(db.einvoices.size).toBe(0)
     // Người mua để trống → Enter phát hành "Khách lẻ".
-    fireEvent.click(screen.getByRole('button', { name: /Gửi thuế & in bill/ }))
+    fireEvent.click(screen.getByRole('button', { name: /In bill \(Enter\)/ }))
     expect(onPrint).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(db.einvoices.get(ledgerOf(o))?.state).toBe('done'))
     expect(db.einvoices.get(ledgerOf(o))!.buyer).toEqual({})
@@ -233,6 +233,22 @@ describe('Gửi thuế & in bill — in trước, phát hành ngầm', () => {
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
     expect(db.einvoiceRetries).toEqual([{ saleLedgerId: id, excluded: [90001, 90002] }])
     expect(db.einvoices.get(id)).toMatchObject({ state: 'done', excluded: [90001, 90002], buyer: { customer_name: 'An' } })
+  })
+
+  // [2026-12-16 02:50 PM Võ Hoàng] NGHIEM-THU — NT-BH-129: đơn chờ kế toán phát hành — cùng màn, In bill → lưu ngầm người mua, KHÔNG phát hành (đóng góp)
+  it('đơn chờ kế toán phát hành: lưu người mua + dòng bỏ vào đơn, không phát hành hoá đơn', async () => {
+    const o = await sell()
+    const id = (await einvoice.sale(o.id)).saleLedgerId!
+    const held = { ...o, einvoiceHold: { status: 'waiting' } } as Order
+    const r = await sendTaxInBackground({ order: held, saleLedgerId: id, buyer: { name: 'Lan', taxCode: '0101234567', address: 'HN', excludedSkus: [] }, customer: { customer_name: 'Lan' }, excludedItemIds: [] })
+    expect(r).toMatchObject({ ok: true, nothingToSend: true })
+    expect(db.einvoices.get(id)?.state).not.toBe('done')
+    await waitFor(() => expect(db.orders.get(o.id)!.invoiceBuyer).toMatchObject({ name: 'Lan', taxCode: '0101234567' }))
+  })
+
+  it('đơn chờ kế toán phát hành vẫn tự mở màn Khách xuất hoá đơn sau thanh toán', async () => {
+    const o = await sell()
+    expect(afterPayEinvoiceOrder({ ...o, einvoiceHold: { status: 'waiting' } } as Order, true, null)?.id).toBe(o.id)
   })
 
   it('hàng chính dưới 24 tháng: bấm lần 1 cảnh báo, lần 2 mới gửi', async () => {

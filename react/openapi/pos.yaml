@@ -3524,6 +3524,11 @@ components:
           description: Dòng quà KM sữa dưới 24 tháng không đưa lên hoá đơn (POS cũ is_under24_promo_danger)
           items: { type: string }
         under24Confirmed: { type: boolean, description: Thu ngân đã xác nhận cảnh báo hàng chính dưới 24 tháng }
+        excludedItemIds:
+          type: array
+          maxItems: 200
+          items: { type: integer, minimum: 1 }
+          description: NT-BH-129 — mã dòng hoá đơn (website) thu ngân bỏ ở màn Khách xuất hoá đơn; đơn chờ kế toán phát hành dùng khi BH27 phát hành
 
     OrderQr:
       type: object

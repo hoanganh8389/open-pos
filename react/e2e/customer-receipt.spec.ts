@@ -11,7 +11,9 @@ test.describe('khách hàng', () => {
     await page.getByRole('button', { name: '+ Tạo khách' }).click()
     await page.getByPlaceholder('Tên khách').fill('Khách Thử E2E')
     await page.getByRole('button', { name: 'Dùng khách mới' }).click()
-    await expect(customer).toHaveValue(/Khách Thử E2E/)
+    // 33f2b957 (main): ô khách đã chọn chỉ hiện SĐT, rê chuột (title) xem tên.
+    await expect(customer).toHaveValue('0911222333')
+    await expect(customer).toHaveAttribute('title', /Khách Thử E2E/)
     const result = await payCash(page)
     await expect(result).toContainText('Khách Thử E2E · 0911222333')
     await result.getByRole('button', { name: /Bán đơn mới/ }).click()
@@ -28,7 +30,8 @@ test.describe('khách hàng', () => {
     await page.getByRole('button', { name: 'Thêm hoá đơn' }).click()
     await expect(customer).toBeVisible() // tab mới: khách lẻ
     await page.getByRole('tab', { name: /Hóa đơn 1/ }).click()
-    await expect(customer).toHaveValue(/Khách Thử E2E/)
+    await expect(customer).toHaveValue('0911222333')
+    await expect(customer).toHaveAttribute('title', /Khách Thử E2E/)
   })
 })
 

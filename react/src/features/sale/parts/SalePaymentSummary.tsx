@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { formatVnd } from '@tgs/pos-core'
-import type { CartCustomer, TabInvoiceDraft, TabShip } from '@/features/cart/cartLogic'
-import { InvoiceDraftDialog } from '@/features/einvoice/InvoiceDraftDialog'
-import { INVOICE_DRAFT_HINT, invoiceDraftSummary } from '@/features/einvoice/invoiceDraft'
 import { voucherLabel, type VoucherUse } from '@/features/voucher/shopVoucher'
 import { PosButton, PosLabel, PosTextarea } from '@/shared/ui/pos'
 
 // Khung thanh toán bên phải chân màn bán (như màn cũ): ghi chú tổng, Tiền hàng / Chiết khấu / Tổng, dòng voucher, phiếu hoàn khi
 // đổi hàng, nút Khuyến mãi · Thanh toán. Số tiền và điều kiện bấm do màn bán tính sẵn và truyền vào.
+// [2026-12-16 02:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-129 (chốt 16/12): nhánh main bỏ ô Tiền ship và nút Hoá đơn (nháp) — người mua điền ở màn
+//   Khách xuất hoá đơn sau thanh toán cho mọi shop (đóng góp)
 // [2026-11-30 09:50 AM Võ Hoàng] NGHIEM-THU — NT-BH-072: bỏ nút "Ghi (thu sau)" — POS không bán nợ, thu đủ tiền mỗi đơn (chốt 29/11); công nợ ở kế toán CN01 / BT03 (đóng góp)
 
 const EXPAND_ICON = 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'
@@ -38,19 +37,12 @@ type Props = {
   verifying: boolean
   onOpenPromo: () => void
   onPay: () => void
-  /** [2026-12-14 Võ Hoàng] NT-BH-111: ô Tiền ship + ai trả (công tắc BH17 shipCollect); null / không truyền = không có ô (TGS mặc định) (đóng góp). */
-  ship?: (TabShip & { disabled: boolean; onChange: (ship: TabShip | undefined) => void }) | null
-  /** [2026-12-14 Võ Hoàng] NT-BH-118: hoá đơn nháp (công tắc BH17 invoiceHold); null / không truyền = không có nút (TGS mặc định) (đóng góp). */
-  invoiceDraft?: { value: TabInvoiceDraft | undefined; customer: CartCustomer | undefined; onChange: (draft: TabInvoiceDraft | undefined) => void } | null
 }
 
-/** Ô số tiền: chỉ giữ chữ số (gõ "30.000" hay "30000" đều ra 30000). */
-const digits = (v: string) => Number(v.replace(/\D/g, '').slice(0, 10)) || 0
 
 export function SalePaymentSummary(p: Props) {
   // Nút Thu gọn của màn cũ: chỉ giữ tổng và các nút.
   const [mini, setMini] = useState(false)
-  const [drafting, setDrafting] = useState(false)
   return (
     <>
       <aside className="pos-compact-summary" aria-label="Thanh toán">
@@ -83,37 +75,6 @@ export function SalePaymentSummary(p: Props) {
             <span>Chiết khấu</span>
             <strong>{formatVnd(p.discountTotal)}</strong>
           </div>
-          {p.ship && (
-            // NT-BH-111: khách trả ship → cộng vào số phải thu (tiền thu hộ, không vào tổng đơn / hoá đơn); shop trả ship → không thu, kế toán ghi chi phí.
-            <div className="pos-compact-summary__line pos-pay-detail" data-testid="ship-collect">
-              <label htmlFor="pos-ship">Tiền ship</label>
-              <span className="inline-flex items-center gap-1">
-                <select
-                  aria-label="Ai trả tiền ship"
-                  className="h-6 rounded-md border px-1 text-xs"
-                  disabled={p.ship.disabled}
-                  value={p.ship.payer}
-                  onChange={(e) => p.ship?.onChange({ payer: e.target.value === 'shop' ? 'shop' : 'customer', amount: p.ship.amount })}
-                >
-                  <option value="customer">Khách trả ship</option>
-                  <option value="shop">Shop trả ship</option>
-                </select>
-                <input
-                  id="pos-ship"
-                  className="h-6 w-28 rounded-md border px-1.5 text-right font-bold tabular-nums"
-                  inputMode="numeric"
-                  placeholder="0"
-                  disabled={p.ship.disabled || p.ship.payer === 'shop'}
-                  title={p.exchange ? 'Đổi hàng không thu tiền ship' : p.ship.payer === 'shop' ? 'Shop trả ship: máy bán không thu, kế toán ghi chi phí' : 'Tiền ship khách trả, thu cùng đơn (không vào tổng đơn / hoá đơn)'}
-                  value={p.ship.payer === 'shop' || !p.ship.amount ? '' : formatVnd(p.ship.amount)}
-                  onChange={(e) => {
-                    const amount = digits(e.target.value)
-                    p.ship?.onChange(amount > 0 ? { payer: 'customer', amount } : undefined)
-                  }}
-                />
-              </span>
-            </div>
-          )}
           <div className="pos-compact-summary__line pos-compact-summary__line--grand">
             <span>{p.customerPays ? 'Khách phải trả' : 'Tổng thanh toán'}</span>
             <strong data-testid="pay-total">{formatVnd(p.payAmount)} đ</strong>
@@ -152,34 +113,11 @@ export function SalePaymentSummary(p: Props) {
             <span className="inline-flex items-center gap-1.5">Khuyến mãi</span>
             {p.promoCount > 0 && <span className="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-xs">{p.promoCount}</span>}
           </PosButton>
-          {/* NT-BH-118: thông tin hoá đơn khách muốn nhận — nháp, kế toán phát hành; không bắt buộc */}
-          {p.invoiceDraft && (
-            <PosButton
-              variant={p.invoiceDraft.value ? 'menu-promo' : 'menu-light'}
-              data-testid="invoice-draft-btn"
-              disabled={p.locked}
-              title={p.invoiceDraft.value ? `${INVOICE_DRAFT_HINT}: ${invoiceDraftSummary(p.invoiceDraft.value)}` : INVOICE_DRAFT_HINT}
-              onClick={() => setDrafting(true)}
-            >
-              {p.invoiceDraft.value ? 'Hoá đơn ✓' : 'Hoá đơn'}
-            </PosButton>
-          )}
           <PosButton variant="submit" disabled={!p.canPay} title={p.payBlocked || undefined} onClick={p.onPay}>
             {p.verifying ? 'Đang kiểm tra tồn…' : 'Thanh toán'}
           </PosButton>
         </div>
       </aside>
-      {drafting && p.invoiceDraft && (
-        <InvoiceDraftDialog
-          draft={p.invoiceDraft.value}
-          customer={p.invoiceDraft.customer}
-          onClose={() => setDrafting(false)}
-          onSave={(d) => {
-            p.invoiceDraft?.onChange(d)
-            setDrafting(false)
-          }}
-        />
-      )}
     </>
   )
 }

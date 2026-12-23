@@ -1,6 +1,6 @@
 # Ma trận PHP và JS · 1f5a077ebde980fe537ba39856f3c7be05db01fc
 
-KEEP giữ nguyên tích hợp, công cụ hoặc thư viện. MIGRATE là ứng viên cần kiểm tra tương đương. GENERATED là đầu ra build. UNKNOWN cần truy vết. REMOVE đã chứng minh tương đương và loại khỏi bản phát hành. Mẫu số giữ 103 ứng viên PHP/JS ở mốc trước khi loại bỏ.
+KEEP giữ nguyên tích hợp, công cụ hoặc thư viện. MIGRATE là ứng viên cần kiểm tra tương đương. GENERATED là đầu ra build. UNKNOWN cần truy vết. REMOVE đã chứng minh tương đương và loại khỏi bản phát hành. Mẫu số legacy = REMOVE + MIGRATE + UNKNOWN. Trước 22/12 bảng ghi 103 (64 REMOVE + 39 MIGRATE) nhưng bỏ sót 4 UNKNOWN vẫn còn trong bản phát hành, nên PROGRESS báo còn 39 trong khi bảng còn 43. Chủ chốt 22/12: toàn bộ templates/front/partials/shop-theme/* (yêu cầu ghi 15 tệp, cây nguồn và bảng thực có 13) và 3 admin-views (qr-config-overview, qr-config-shop, site-pos-permissions) chuyển MIGRATE → KEEP vì đang phục vụ, ra khỏi mẫu số. Tổng 16 tệp ra khỏi mẫu số. Mẫu số mới 64 + 23 + 4 = 91; đã bỏ 64/91, còn 27 (23 MIGRATE + 4 UNKNOWN).
 WordPress multisite thử nghiệm đã nạp 100 tệp PHP khớp SHA-256 sau chuẩn hóa CRLF. Xem trace.php và runtime.json. Nguồn nạp tĩnh chỉ chứng minh có đường dẫn trong mã.
 Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú thích. Cần kiểm tra loader động, hook, lịch chạy, người dùng bên ngoài và rollback trước khi xóa.
 
@@ -130,9 +130,9 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | functions/class-tgs-pos-unit-normalizer.php | KEEP | Đã nạp khi khởi động WordPress | 1 · bizgpt-pos.php:83 |
 | include/class-tgs-pos-expiring-products.php | KEEP | Đã nạp khi khởi động WordPress | 2 · include/class-tmdpos-init.php:241, include/class-tmdpos-init.php:242 |
 | include/class-tmdpos-init.php | KEEP | Đã nạp khi khởi động WordPress | 2 · bizgpt-pos.php:115, functions/ajax/class-tgs-pos-ajax-receipt-method.php:9 |
-| includes/admin-views/qr-config-overview.php | MIGRATE | Đường nạp tĩnh includes/class-tgs-pos-qr-config.php:479 | 1 · includes/class-tgs-pos-qr-config.php:479 |
-| includes/admin-views/qr-config-shop.php | MIGRATE | Đường nạp tĩnh includes/class-tgs-pos-qr-config.php:470 | 1 · includes/class-tgs-pos-qr-config.php:470 |
-| includes/admin-views/site-pos-permissions.php | MIGRATE | Đường nạp tĩnh includes/class-tgs-pos-site-permission.php:357 | 1 · includes/class-tgs-pos-site-permission.php:357 |
+| includes/admin-views/qr-config-overview.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Đường nạp tĩnh includes/class-tgs-pos-qr-config.php:479 | 1 · includes/class-tgs-pos-qr-config.php:479 |
+| includes/admin-views/qr-config-shop.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Đường nạp tĩnh includes/class-tgs-pos-qr-config.php:470 | 1 · includes/class-tgs-pos-qr-config.php:470 |
+| includes/admin-views/site-pos-permissions.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Đường nạp tĩnh includes/class-tgs-pos-site-permission.php:357 | 1 · includes/class-tgs-pos-site-permission.php:357 |
 | includes/cache/bootstrap.php | KEEP | Đã nạp khi khởi động WordPress | 2 · bizgpt-pos.php:57, bizgpt-pos.php:59 |
 | includes/cache/class-tgs-pos-cache.php | KEEP | Đã nạp khi khởi động WordPress | 1 · includes/cache/bootstrap.php:16 |
 | includes/cache/readers/class-tgs-pos-htsoft-reader.php | KEEP | Đã nạp khi khởi động WordPress | 1 · includes/cache/bootstrap.php:20 |
@@ -382,19 +382,19 @@ Dấu vết theo tên tệp có thể trùng tên, bao gồm cả test và chú 
 | templates/front/partials/pos-sidebar.php | KEEP | add_filter | 7 · includes/class-tgs-pos-header-menu.php:6, includes/class-tgs-pos-header-menu.php:32, includes/class-tgs-pos-react-shell.php:369 |
 | templates/front/partials/pos-theme-accent.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-react-shell.php:368, templates/front/partials/pos-layout-common.php:5 |
 | templates/front/partials/pos-ui-components.php | MIGRATE | Ứng viên giao diện | 1 · templates/front/partials/pos-layout-common.php:6 |
-| templates/front/partials/shop-theme/dip-le-chung.php | MIGRATE | Ứng viên giao diện | 8 · includes/class-tgs-pos-shop-theme.php:286, templates/front/partials/shop-theme/hieu-ung-dip-le.php:6, templates/front/partials/shop-theme/theme-noel.php:7 |
-| templates/front/partials/shop-theme/do-kho-man.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:396, includes/class-tgs-pos-shop-theme.php:626 |
-| templates/front/partials/shop-theme/hieu-ung-dip-le.php | MIGRATE | Ứng viên giao diện | 7 · react/src/features/sale/DipLeHieuUng.tsx:5, react/src/features/sale/hieuUng.ts:3, templates/front/partials/shop-theme/dip-le-chung.php:39 |
-| templates/front/partials/shop-theme/theme-co-dien.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:348 |
-| templates/front/partials/shop-theme/theme-dien-thoai.php | MIGRATE | Ứng viên giao diện | 4 · includes/class-tgs-pos-mobile-v2.php:7, includes/class-tgs-pos-shop-theme.php:246, templates/front/partials/shop-theme/theme-may-tinh-bang.php:16 |
-| templates/front/partials/shop-theme/theme-may-tinh-bang.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:62, includes/class-tgs-pos-shop-theme.php:236 |
-| templates/front/partials/shop-theme/theme-meo-than-tai.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:183 |
-| templates/front/partials/shop-theme/theme-noel.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:311, tests/test-hieu-ung-dip-le.php:22 |
-| templates/front/partials/shop-theme/theme-quoc-khanh.php | MIGRATE | Ứng viên giao diện | 3 · includes/class-tgs-pos-shop-theme.php:154, templates/front/partials/mobile-v2/css.php:5167, templates/front/partials/splash/splash-config.php:125 |
-| templates/front/partials/shop-theme/theme-tet.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:329, tests/test-hieu-ung-dip-le.php:24 |
-| templates/front/partials/shop-theme/theme-trung-thu.php | MIGRATE | Ứng viên giao diện | 6 · includes/class-tgs-pos-shop-theme.php:18, includes/class-tgs-pos-shop-theme.php:118, templates/front/partials/shop-theme/theme-meo-than-tai.php:10 |
-| templates/front/partials/shop-theme/theme-van-hoa.php | MIGRATE | Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:293, tests/test-hieu-ung-dip-le.php:23 |
-| templates/front/partials/shop-theme/theme-xanh-la.php | MIGRATE | Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:256 |
+| templates/front/partials/shop-theme/dip-le-chung.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 8 · includes/class-tgs-pos-shop-theme.php:286, templates/front/partials/shop-theme/hieu-ung-dip-le.php:6, templates/front/partials/shop-theme/theme-noel.php:7 |
+| templates/front/partials/shop-theme/do-kho-man.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:396, includes/class-tgs-pos-shop-theme.php:626 |
+| templates/front/partials/shop-theme/hieu-ung-dip-le.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 7 · react/src/features/sale/DipLeHieuUng.tsx:5, react/src/features/sale/hieuUng.ts:3, templates/front/partials/shop-theme/dip-le-chung.php:39 |
+| templates/front/partials/shop-theme/theme-co-dien.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:348 |
+| templates/front/partials/shop-theme/theme-dien-thoai.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 4 · includes/class-tgs-pos-mobile-v2.php:7, includes/class-tgs-pos-shop-theme.php:246, templates/front/partials/shop-theme/theme-may-tinh-bang.php:16 |
+| templates/front/partials/shop-theme/theme-may-tinh-bang.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:62, includes/class-tgs-pos-shop-theme.php:236 |
+| templates/front/partials/shop-theme/theme-meo-than-tai.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:183 |
+| templates/front/partials/shop-theme/theme-noel.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:311, tests/test-hieu-ung-dip-le.php:22 |
+| templates/front/partials/shop-theme/theme-quoc-khanh.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 3 · includes/class-tgs-pos-shop-theme.php:154, templates/front/partials/mobile-v2/css.php:5167, templates/front/partials/splash/splash-config.php:125 |
+| templates/front/partials/shop-theme/theme-tet.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:329, tests/test-hieu-ung-dip-le.php:24 |
+| templates/front/partials/shop-theme/theme-trung-thu.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 6 · includes/class-tgs-pos-shop-theme.php:18, includes/class-tgs-pos-shop-theme.php:118, templates/front/partials/shop-theme/theme-meo-than-tai.php:10 |
+| templates/front/partials/shop-theme/theme-van-hoa.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 2 · includes/class-tgs-pos-shop-theme.php:293, tests/test-hieu-ung-dip-le.php:23 |
+| templates/front/partials/shop-theme/theme-xanh-la.php | KEEP | Đang phục vụ (in active service) · chủ chốt 22/12 · Ứng viên giao diện | 1 · includes/class-tgs-pos-shop-theme.php:256 |
 | templates/front/partials/splash/splash-config.php | REMOVE | Orphaned legacy checkout splash | Sole loader pos-layout-tailwind.php removed in 8c358923; independent shop themes retained |
 | templates/front/partials/splash/theme-quoc-khanh.php | REMOVE | Orphaned legacy checkout splash | Sole loader pos-layout-tailwind.php removed in 8c358923; independent shop themes retained |
 | templates/front/partials/splash/theme-trung-thu.php | REMOVE | Orphaned legacy checkout splash | Sole loader pos-layout-tailwind.php removed in 8c358923; independent shop themes retained |
@@ -475,3 +475,11 @@ The old checkout layout was the only runtime caller of the splash configuration 
 ### Retired checkout fixture assets
 
 Eight checkout scripts have no remaining runtime loader after b1147284. The POS differential fixture generators read cart, cart verification and promotion sources at 09305fb6 from Git history. Fetch the historical commit before generating fixtures in a shallow clone. No active PHP subpage or theme dependencies are removed in this batch.
+
+## Chủ chốt 22/12 · phân loại lại và phạm vi legacy
+
+- 13 tệp templates/front/partials/shop-theme/* (yêu cầu ghi 15; git ls-files chỉ có 13; giao diện cửa hàng theo mùa, hiệu ứng dịp lễ) và 3 trang quản trị includes/admin-views/qr-config-overview.php, qr-config-shop.php, site-pos-permissions.php chuyển MIGRATE → KEEP với lý do "in active service": còn loader tĩnh trong includes/class-tgs-pos-shop-theme.php, class-tgs-pos-qr-config.php, class-tgs-pos-site-permission.php và màn React DipLeHieuUng đọc cùng dữ liệu. Không xoá tệp nào.
+- 16 tệp ra khỏi mẫu số. Mẫu số legacy tính cả UNKNOWN: 64 REMOVE + 23 MIGRATE + 4 UNKNOWN = 91. Đã bỏ 64/91, còn 27.
+- 14 JS MIGRATE trong assets/js (pos-auto-reload … pos-ui-system) được chủ đồng ý gỡ khi đã chứng minh hết loader; việc gỡ làm ở lượt riêng, chưa thực hiện trong lần gộp main → dev này.
+- 4 JS UNKNOWN (ajax.js, gift-product-functions.js, tgs-barcode-scanner.js, tgs-pos-lot-handler.js) giữ nguyên tới khi có bằng chứng HAR/thiết bị (LEGACY-TRACE.md).
+- Tệp đường bán (LUAT-TOI-THUONG I-0) không refactor; mọi thay đổi framework đi qua PR vào dev.

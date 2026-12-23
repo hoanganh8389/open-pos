@@ -16,8 +16,9 @@ for (const [route, endpoint] of [
       return endpoint === 'daily' || (url.searchParams.get('from') === from && url.searchParams.get('to') === to)
     })
     await page.goto('./' + route + '?from=' + from + '&to=' + to)
-    await expect(page.getByLabel('Từ ngày')).toHaveValue(from)
-    await expect(page.getByLabel('Đến ngày')).toHaveValue(to)
+    // Ô ngày hiển thị dd/mm/yyyy từ 9c0e18c3 (main); yêu cầu báo cáo vẫn gửi YYYY-MM-DD (kiểm ở response trên).
+    await expect(page.getByLabel('Từ ngày')).toHaveValue('01/01/2020')
+    await expect(page.getByLabel('Đến ngày')).toHaveValue('02/01/2020')
     await response
     if (endpoint === 'daily') {
       await expect(page.getByRole('table').locator('tbody tr td:nth-child(2)')).toHaveText(['01/01/2020', '02/01/2020'])

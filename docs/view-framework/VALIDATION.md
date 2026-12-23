@@ -348,3 +348,35 @@ Nguồn 35385e7098decccfc85802c89f7988875800359b. Các yêu cầu cùng origin m
 ## Kiểm tra release từ Git archive · 2026-12-22
 
 Nguồn 7cd30476d268cee996058eb32cc060a5b28cd2cf. Runner giải nén commit ra thư mục riêng, cài dependency sạch, chạy 1281 Vitest, 68 React E2E, 2 WordPress E2E, cổng hợp đồng 88 thao tác, kiểm release và rollback với ZIP trước. Bản ZIP từ runner đạt 268 REST multisite và 8 trace WordPress. GitHub Actions tiếp tục chặn do billing.
+
+## Gộp main vào dev · 2026-12-22
+
+Nguồn c70593b77972a0baa5651404f1a29700ff76dc9c (merge origin/main 46412c83 vào dev e3e28c51, nhánh feat/pos-dong-bo-main-vao-dev, worktree riêng, chưa đẩy). Chủ chốt 22/12: gộp main trước, logic bán của main thắng ở tệp đường bán (I-0), kho / quỹ giữ tính năng main + component dùng chung của dev, dist dựng lại bằng build:hybrid.
+
+Xung đột nguồn 8 tệp: useCheckout.ts, SaleScreen.tsx (main thắng: NT-BH-129 ship = 0 / invoiceHold tắt, NT-BH-133 khách bắt buộc; dev giữ useSubmitGuard, bootstrap theo chi nhánh, fallbackStore ở application/; chỉ thêm `void` trước toast, không đổi hành vi), StockLedgerPage, StockReportPage, StockCardPage, TransferRequestFormPage, AdjustmentExportPage, CashFundPage.test (gộp cả hai). react/dist không gộp tay.
+
+Lỗi lần chạy đầu và cách xử lý (không nới kiểm thử):
+- tsc 1 lỗi TS7030 ở dòng NT-BH-133 của main (`return toast.error`) — đổi `return void` như mọi dòng khác của dev.
+- ESLint 2 lỗi react-refresh ở ChonLo.tsx (NT-BH-131, main) — bỏ export hai hàm chỉ dùng nội bộ.
+- contract:check đỏ vì main thêm excludedItemIds tuỳ chọn vào OpenAPI (a839c0b5, NT-BH-129) — cập nhật vân tay sau khi soát diff.
+- Vitest 4/1308 đỏ, Playwright 9/68 đỏ: test dev kiểm ô ngày dạng YYYY-MM-DD trong khi main đổi ô ngày dùng chung sang dd/mm/yyyy (9c0e18c3); ô khách chỉ hiện SĐT, tên ở title (33f2b957); màn bán ẩn Chuyển khoản khi có QR (6c4c9c6e). Ba thay đổi là chủ ý của main và chính main chưa sửa e2e tương ứng. Đổi kỳ vọng theo hành vi mới, vẫn kiểm yêu cầu API gửi YYYY-MM-DD; câu hỏi lại của Chuyển khoản chuyển sang SplitDialog.test.tsx (thêm 1 ca).
+
+| Lệnh | Kết quả |
+|---|---|
+| npm ci (worktree riêng) | 545 gói |
+| npm run check | tsc, ESLint đạt; architecture 324 module, 0 vòng, 124 thao tác; OpenAPI khớp, 43 lời gọi có tài liệu; Vitest 1309/1309 trong 153 tệp |
+| node scripts/check-wp-rest-contract.mjs php | 88 thao tác có tài liệu khớp 92 đăng ký |
+| node --test (4 bộ công cụ CI) | 17/17 |
+| php -n tests/test-price-rules.php · test-legacy-route-parity.php | tất cả đạt · 38/38 |
+| php -l toàn bộ PHP tracked | 186/186 không lỗi |
+| npm run e2e -- --workers=4 (Edge) | 68/68 |
+| npm run e2e:wp | 2/2 |
+| npm run build:hybrid | đạt, 142 mục manifest; còn cảnh báo chunk lớn. dist tạo lại từ git archive trùng byte với dist đã commit |
+| tools/Invoke-PosLocalChecks.ps1 (PreviousArchive = ZIP dựng từ e3e28c51) | toàn bộ cổng trên đạt trên bản git archive c70593b7; Test-PosRelease.Tests 3/3; ZIP 595 mục, 142 mục Vite; rollback khôi phục 550 tệp; SHA-256 91C06EC3A944DBE9C32D7210F99A1138D128712D0BDF7E73B8037B1004D0DD03 |
+| REST multisite trên WP tạm + MariaDB 10.11.18 tạm (cổng 33987, DB riêng, chặn HTTP ngoài, tắt cron) | 9 nhóm 268/268 (18, 21, 23, 51, 2, 34, 46, 32, 41) |
+| test-bridge-trace-rest · test-legacy-script-loader · test-hieu-ung-dip-le | 8/8 · 5/5 · 20/20 |
+| test-phieu-chuyen-tien-theo-shop · test-hang-rao-cau-join (mới của main) | 10/10 · 14/14 |
+
+Tính năng main kiểm lại sau gộp (Vitest theo tệp): NT-BH-129 EinvoiceDialog 16/16, autoOpen 2/2, TaxStatusThaoTac 10/10, SalePaymentSummary 3/3; NT-BH-131 ChonLo 2/2, TransferRequestFormPage 27/27; NT-BH-133 khachBatBuoc 5/5; đơn online online.test 13/13; QR / chuyển khoản payMethod 8/8, SplitDialog 1/1, e2e split 4/4; ô ngày dd/mm/yyyy date.test 8/8, CashFundPage 6/6, báo cáo 4/4 + 3/3 + 8/8; tồn theo kho khoTheoKho 6/6, khoTonXuat 15/15, khoChuyen 15/15, flow 5/5; phiếu chuyển tiền: Vitest quỹ 26/26 + PHP 10/10.
+
+Sau khi chạy: trả thư mục plugin cũ của WP tạm, tắt MariaDB tạm. Không chạy trên CSDL site thật. Chưa gọi lại deactivate / activate toàn mạng với ZIP mới. GitHub Actions vẫn chặn do billing. Accounting local (localhost:8088) chưa dùng trong lượt này.

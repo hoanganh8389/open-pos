@@ -5,11 +5,11 @@
 // chối; shop chưa nối kế toán: Duyệt xuất, Hủy phiếu, Khôi phục… như sổ website) (đóng góp)
 // [2026-12-02 Võ Hoàng] Đổi tên màn thành "Phiếu chuyển kho"; "Tạo đề nghị" / "Sửa" mở form đề nghị trong MODAL (cùng khuôn "Tạo phiếu
 // xuất điều chỉnh mới") thay cho tab form — lưu xong đóng modal, danh sách tự làm mới (đóng góp)
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Filter, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { deNghiReady } from '@/api/deNghiKetoan'
-import { useDeleteAllTransferRequests, useTransferFlow } from '@/api/hooks/khoChuyen'
+import { deNghiReady, isReceiveDecidable } from '@/api/deNghiKetoan'
+import { useCanApproveReceive, useDeleteAllTransferRequests, useTransferFlow } from '@/api/hooks/khoChuyen'
 import { transferReady } from '@/api/khoChuyenKetoan'
 import { useSession } from '@/api/session'
 import { Button } from '@/components/ui/button'
@@ -21,7 +21,8 @@ import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { DataTable, DateRange, EmptyRow, PageShell, Section } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
-import { FLOW_FILTERS, buildFlow, filterFlow, flowCounts, flowSheetRows, qtyText, type FlowFilter, type FlowRow } from './flow'
+import { FLOW_FILTERS, buildFlow, filterFlow, flowCounts, flowSheetRows, needsAction, qtyText, type FlowFilter, type FlowRow } from './flow'
+import { transferFocus, useTransferFocus } from './transferFocus'
 import { dmy, isoOffset, num } from './khoChuyen'
 import { AskDialog, StateBadge } from './parts'
 import { Pagination } from '@/shared/table/Pagination'
@@ -64,7 +65,23 @@ export default function ChuyenKhoPage() {
     [list.data, range.from, range.to, me],
   )
   const counts = flowCounts(all)
-  const rows = filterFlow(all, filter, search)
+  // [2026-12-17 Võ Hoàng] Chế độ "Cần xử lý" (bấm tab đang nháy): mọi ngày, chỉ các dòng làm tab nháy — cùng cách đếm số trên tab (đóng góp)
+  const [focus, setFocus] = useState(false)
+  const focusSeq = useTransferFocus()
+  const canDecide = useCanApproveReceive(true).data === true
+  useEffect(() => {
+    if (!transferFocus.take()) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lệnh từ thanh tab (kho ngoài React), nhận một lần mỗi cú bấm
+    setFocus(true)
+    setDraft({ from: '', to: '' })
+    setRange({ from: '', to: '' })
+    setFilter('all')
+    setSearch('')
+    setPage(1)
+    setOpen(null)
+  }, [focusSeq])
+  const focusRows = useMemo(() => all.filter((r) => needsAction(r, (req) => canDecide && isReceiveDecidable(req))), [all, canDecide])
+  const rows = filterFlow(focus ? focusRows : all, focus ? 'all' : filter, search)
   const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE))
   const cur = Math.min(page, pages)
   const shown = rows.slice((cur - 1) * PER_PAGE, cur * PER_PAGE)
@@ -72,6 +89,7 @@ export default function ChuyenKhoPage() {
 
   function apply(next = draft) {
     if (next.from && next.to && next.from > next.to) return
+    setFocus(false)
     setRange(next)
     setPage(1)
   }
@@ -122,6 +140,7 @@ export default function ChuyenKhoPage() {
       filters={
         <>
           <DateRange
+            allowEmpty
             from={draft.from}
             to={draft.to}
             today={today}
@@ -147,10 +166,19 @@ export default function ChuyenKhoPage() {
         </>
       }
     >
+      {focus && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1">
+            <b>Cần xử lý</b> (mọi ngày) — {num(focusRows.length)} dòng làm tab nhấp nháy: phiếu chuyển về shop đang chờ <b>Duyệt nhận hàng</b>
+            {canDecide ? <> hoặc đề nghị chuyển về shop đang chờ shop duyệt</> : null}.
+          </span>
+          <Button size="xs" variant="outline" onClick={() => apply({ from: isoOffset(-3), to: isoOffset(3) })}>Xem tất cả</Button>
+        </div>
+      )}
       <div role="group" aria-label="Lọc nhanh" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {FLOW_FILTERS.map((f) => {
           const alert = f.value === 'cho-nhan' && counts['cho-nhan'] > 0
-          const active = filter === f.value
+          const active = !focus && filter === f.value
           return (
             <Button
               key={f.value}
@@ -160,6 +188,7 @@ export default function ChuyenKhoPage() {
               title={f.value === 'cho-nhan' ? 'Phiếu chuyển về shop mình đang chờ kiểm hàng, bấm Duyệt nhận hàng' : undefined}
               onClick={() => {
                 setFilter(f.value)
+                setFocus(false)
                 setPage(1)
               }}
             >
