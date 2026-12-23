@@ -144,15 +144,19 @@ function SaleMetaFields({ boot, bootError, locked, now, payOptions, payMethod, o
 }
 
 /** Dải cảnh báo dưới hàng ô: không nối được máy chủ, hoặc đang bán theo danh mục lưu trên máy. */
-export function ConnectionWarning({ bootError, catalog }: { bootError: boolean; catalog: { source: string; savedAt: number } | undefined }) {
+export function ConnectionWarning({ bootError, catalog }: { bootError: boolean; catalog: { source: string; savedAt: number; rejected?: string } | undefined }) {
   if (!(bootError || catalog?.source === 'stale')) return null
+  const at = catalog ? new Date(catalog.savedAt).toLocaleString('vi-VN') : ''
   return (
-    <div role="alert" className="pos-gift-approval-banner is-warning">
+    <div role="alert" className="pos-gift-approval-banner is-warning" data-testid="connection-warning">
       {bootError
         ? catalog
-          ? `Không kết nối được máy chủ — đang dùng danh mục lưu trên máy (đồng bộ lần cuối lúc ${new Date(catalog.savedAt).toLocaleString('vi-VN')})`
+          ? `Không kết nối được máy chủ — đang dùng danh mục lưu trên máy (đồng bộ lần cuối lúc ${at})`
           : 'Không kết nối được máy chủ — máy chưa có danh mục, cần có mạng ở lần mở đầu tiên'
-        : `Không tải được danh mục mới — đang bán theo bản đồng bộ lần cuối lúc ${new Date(catalog!.savedAt).toLocaleString('vi-VN')}`}
+        // [2026-12-23] G1: kế toán gửi danh mục sai / bất thường → không dùng, báo rõ để thu ngân báo quản trị (khác mất mạng).
+        : catalog?.rejected
+          ? `Danh mục kế toán gửi về không hợp lệ nên máy không dùng — đang bán theo bản đồng bộ lần cuối lúc ${at}. Báo quản trị.`
+          : `Không tải được danh mục mới — đang bán theo bản đồng bộ lần cuối lúc ${at}`}
     </div>
   )
 }

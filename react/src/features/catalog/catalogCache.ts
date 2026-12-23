@@ -1,3 +1,4 @@
+import { isRejectedResponse } from '@/api/client'
 import type { CatalogSnapshot } from '@/api/types'
 import type { PosDb } from '@/infrastructure/posDb'
 
@@ -9,8 +10,11 @@ const storageKey = (scope: string) => 'catalog.snapshot:v2:' + scope
 
 type Stored = CatalogSnapshot & { savedAt: number }
 
-/** network: vừa tải từ server; cache: bản lưu đúng phiên bản; stale: bản lưu cũ vì không tải được. */
-export type CatalogResult = CatalogSnapshot & { source: 'network' | 'cache' | 'stale'; savedAt: number }
+/**
+ * network: vừa tải từ server; cache: bản lưu đúng phiên bản; stale: bản lưu cũ vì không tải được.
+ * rejected (G1): bản mới kế toán gửi bị lớp kiểm từ chối (mã POS-API-…) — đang bán theo bản lưu, màn bán báo rõ.
+ */
+export type CatalogResult = CatalogSnapshot & { source: 'network' | 'cache' | 'stale'; savedAt: number; rejected?: string }
 
 export async function readCatalog(db: PosDb, scope: string): Promise<Stored | null> {
   const row = await db.kv.get(storageKey(scope))
@@ -51,12 +55,15 @@ export async function loadCatalog(
   try {
     const fresh = await fetchSnapshot()
     signal?.throwIfAborted()
+    // [2026-12-23] G1 (T2 "danh mục rỗng"): đang có bản lưu có hàng mà kế toán trả danh mục rỗng → không ghi đè, bán theo bản lưu.
+    if (cached && cached.items.length > 0 && fresh.items.length === 0) return { ...cached, source: 'stale', rejected: 'POS-API-IMPLAUSIBLE' }
     const stored: Stored = { ...fresh, savedAt: now() }
     await db.kv.put({ key, value: stored }).catch(() => undefined)
     return { ...stored, source: 'network' }
   } catch (err) {
     signal?.throwIfAborted()
-    if (cached) return { ...cached, source: 'stale' }
+    // G1: phản hồi bị lớp kiểm api/inbound từ chối thì cũng như mất mạng — giữ bản lưu tốt gần nhất, không ghi gì.
+    if (cached) return { ...cached, source: 'stale', ...(isRejectedResponse(err) ? { rejected: (err as { code: string }).code } : {}) }
     throw err
   }
 }

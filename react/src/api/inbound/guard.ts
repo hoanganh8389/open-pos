@@ -30,6 +30,8 @@ type Check = (data: any, ctx: InboundContext, match: RegExpExecArray) => Issue[]
 type Endpoint = { id: string; method: 'GET' | 'POST'; pattern: RegExp; schema: z.ZodType; check?: Check }
 
 const MAX_DEPTH = 32
+/** Luật zod / luật riêng về MIỀN giá trị (kiểu đúng): vi phạm = POS-API-IMPLAUSIBLE. */
+const VALUE_RULES = new Set(['too_big', 'too_small', 'not_multiple_of', 'tax-rate-not-allowed', 'positive', 'quantity-precision', 'non-negative', 'range'])
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 /** Kiểm chung một lượt O(n) không đệ quy: khoá nguy hiểm, số không hữu hạn (JSON 1e999 → Infinity), độ sâu. */
@@ -260,7 +262,12 @@ export function inspectInbound(ctx: InboundContext, data: unknown): InboundVerdi
   if (structural.length) return { code: INBOUND_BAD_RESPONSE, endpoint, issues: structural }
   if (!hit) return null
   const parsed = hit.endpoint.schema.safeParse(data)
-  if (!parsed.success) return { code: INBOUND_BAD_RESPONSE, endpoint, issues: zodIssues(parsed.error) }
+  if (!parsed.success) {
+    const issues = zodIssues(parsed.error)
+    // Đúng kiểu nhưng giá trị ngoài miền (giá âm, thuế 99 %, mảng quá dài…) là "bất thường"; sai kiểu / thiếu trường là "sai khuôn".
+    const implausible = issues.every((i) => VALUE_RULES.has(i.rule))
+    return { code: implausible ? INBOUND_IMPLAUSIBLE : INBOUND_BAD_RESPONSE, endpoint, issues }
+  }
   const issues = hit.endpoint.check?.(data, ctx, hit.match) ?? []
   return issues.length ? { code: INBOUND_IMPLAUSIBLE, endpoint, issues: issues.slice(0, 20) } : null
 }
