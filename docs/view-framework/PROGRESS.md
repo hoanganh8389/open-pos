@@ -8,9 +8,9 @@
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: 82/91
 - API đã xác minh: ?
-- Vitest: 1535/1535 (nhánh feat/pos-test-branch-changed-trang-trang)
+- Vitest: 1523/1523
 - REST multisite: 268/268
-- E2E React: 965/965 (5 lượt liền sau sửa POS-TEST-05 (1)(2), nhánh test); trước đó 767/768
+- E2E React: 767/768
 - E2E WP giả lập: 3/3
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
 - Tiếp theo: Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot2 (đã dựng vào thư mục tgs_pos của site local), rồi PR vào dev theo thứ tự: sửa nhỏ đợt 2, Theo dõi sản phẩm, PR đường bán vá quyền (riêng, I-0); gộp nhánh feat/pos-test-branch-changed-trang-trang (test BRANCH_CHANGED, sửa POS-TEST-05 (1)(2), ngoại lệ 3 action AJAX); tìm nguyên nhân kết nối bị từ chối của POS-TEST-05 (3).
