@@ -8,10 +8,12 @@
  *   - `local`: POS (website) là nơi ghi gốc. Sự kiện kế toán nhắm chứng từ POS CHỈ cập nhật biên nhận
  *     (TGS_POS_Ketoan_Guard::receipt), không ghi đè số lượng / tiền / dòng, không xoá mềm; gửi khác nội dung → nhật ký + cảnh báo;
  *     chứng từ POS website chưa có → "chờ xem", không ghi.
- * Luật chống chéo nguồn (sự kiện POS không ghi lên phiếu kế toán lập và ngược lại) chạy ở CẢ HAI chế độ — đường hợp lệ không bao giờ
- * đụng nó (id phiếu kế toán và id đơn POS là hai dãy UUID khác nhau).
+ * Luật chống chéo nguồn (sự kiện POS không ghi lên phiếu kế toán lập và ngược lại) chạy ở CẢ HAI chế độ — quyết định của anh Hoàng
+ * 23/12/2026; đường hợp lệ không bao giờ đụng nó (id phiếu kế toán và id đơn POS là hai dãy UUID khác nhau).
+ * Shop `local`: kế toán không kích phát hành hoá đơn cho đơn POS (pos.einvoice.requested bị từ chối) — hoá đơn đơn POS phát hành từ POS.
  *
- * Ai đổi được: quản trị mạng, hoặc quản trị (manage_options) của ĐÚNG shop đó; REST đòi nonce `wp_rest` (header X-WP-Nonce).
+ * Ai đổi được: CHỈ quản trị mạng (chốt anh Hoàng 23/12/2026, đúng kế hoạch §… "chỉ quản trị mạng đổi"); một site: manage_options.
+ * REST đòi nonce `wp_rest` (header X-WP-Nonce).
  * Mỗi lần đổi ghi nhật ký (site option, 100 dòng gần nhất): shop, cũ → mới, người, lúc.
  *
  *   GET  /wp-json/tgs-pos/v1/source-mode[?blog_id=]      { blogId, mode, canChange, default }
@@ -54,21 +56,14 @@ final class TGS_POS_Source_Mode
         return self::get($blog_id) === self::LOCAL;
     }
 
-    /** Quản trị mạng, hoặc người có manage_options ở chính shop đó (thành viên shop). */
+    /** CHỈ quản trị mạng (chốt 23/12/2026); quản trị shop không đổi được. Một site (không multisite): manage_options. */
     public static function can_change($blog_id, $user_id = null)
     {
         $user_id = $user_id === null ? (int) get_current_user_id() : (int) $user_id;
         $blog_id = (int) $blog_id;
         if ($user_id <= 0 || $blog_id <= 0) return false;
         if (is_multisite()) {
-            if (is_super_admin($user_id)) return true;
-            if (!get_site($blog_id) || !is_user_member_of_blog($user_id, $blog_id)) return false;
-            switch_to_blog($blog_id);
-            try {
-                return user_can($user_id, 'manage_options');
-            } finally {
-                restore_current_blog();
-            }
+            return get_site($blog_id) && is_super_admin($user_id);
         }
         return user_can($user_id, 'manage_options');
     }
@@ -82,7 +77,7 @@ final class TGS_POS_Source_Mode
             return new WP_Error('tgs_pos_source_mode_invalid', 'Chế độ chỉ nhận ketoan hoặc local', ['status' => 422]);
         }
         if (!self::can_change($blog_id, $user_id)) {
-            return new WP_Error('tgs_pos_source_mode_forbidden', 'Chỉ quản trị mạng hoặc quản trị của đúng shop được đổi nguồn chứng từ', ['status' => 403]);
+            return new WP_Error('tgs_pos_source_mode_forbidden', 'Chỉ quản trị mạng được đổi nguồn chứng từ', ['status' => 403]);
         }
         $prev = self::get($blog_id);
         if (class_exists('TGS_POS_Site')) {
@@ -132,7 +127,7 @@ final class TGS_POS_Source_Mode
             return new WP_Error('rest_cookie_invalid_nonce', 'Thiếu hoặc sai nonce', ['status' => 403]);
         }
         if (!self::can_change(self::blog_of($req))) {
-            return new WP_Error('rest_forbidden', 'Chỉ quản trị mạng hoặc quản trị của đúng shop', ['status' => 403]);
+            return new WP_Error('rest_forbidden', 'Chỉ quản trị mạng', ['status' => 403]);
         }
         return true;
     }

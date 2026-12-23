@@ -145,6 +145,13 @@ try {
     [$s, $d] = mirror_req($doc);
     check('local: REST ledger-mirror ghi đè tiền → bỏ qua, sổ không đổi', $s === 200 && ($d['refused'] ?? '') === 'local_source' && snap($BLOG, $P2) === $before);
 
+    /* ---- Shop local: kế toán không kích phát hành hoá đơn cho đơn POS (chốt 23/12) ---- */
+    $n_before = count(TGS_POS_Ketoan_Guard::log());
+    [$s, $d] = ev('pos.einvoice.requested', ['orderId' => $P2, 'code' => 'G2B' . $run, 'branchCode' => $BR, 'version' => 1, 'buyer' => ['name' => 'Cty Thử', 'taxCode' => '0101234567']]);
+    $top = TGS_POS_Ketoan_Guard::log()[0] ?? [];
+    check('local: pos.einvoice.requested đơn POS → refused + cảnh báo einvoice-pos-doc, sổ không đổi', $s === 200 && ($d['status'] ?? '') === 'refused' && ($top['rule'] ?? '') === 'einvoice-pos-doc' && count(TGS_POS_Ketoan_Guard::log()) > $n_before && snap($BLOG, $P2) === $before, $s . ' ' . wp_json_encode($d, JSON_UNESCAPED_UNICODE));
+    check('cảnh báo hoá đơn không ghi người mua / MST', strpos(wp_json_encode($top, JSON_UNESCAPED_UNICODE), '0101234567') === false && strpos(wp_json_encode($top, JSON_UNESCAPED_UNICODE), 'Cty') === false);
+
     /* ---- Đơn lạ ở shop local → chờ xem ---- */
     [$s, $d, $eid3] = oev('pos.order.recorded', order($P3, 'G2C' . $run, 1, 10000, $SKU), 1);
     check('local: đơn POS website chưa có → held, không ghi', ($d['status'] ?? '') === 'held' && snap($BLOG, $P3) === '', wp_json_encode($d));
@@ -155,11 +162,18 @@ try {
     add_user_to_blog($BLOG, $sub, 'subscriber');
     $r = TGS_POS_Ketoan_Events::decide_held($eid3, 'approve', $sub);
     check('nhân viên thường duyệt chờ xem → 403', is_wp_error($r) && ($r->get_error_data()['status'] ?? 0) === 403);
+    $shopadm = wp_insert_user(['user_login' => 'g2adm' . $run, 'user_pass' => wp_generate_password(), 'role' => 'subscriber']);
+    $made_users[] = $shopadm;
+    add_user_to_blog($BLOG, $shopadm, 'administrator');
+    $r = TGS_POS_Ketoan_Events::decide_held($eid3, 'approve', $shopadm);
+    check('quản trị shop (không phải quản trị mạng) duyệt chờ xem → 403', is_wp_error($r) && ($r->get_error_data()['status'] ?? 0) === 403);
     $r = TGS_POS_Ketoan_Events::decide_held($eid3, 'approve', 1);
     check('quản trị duyệt → ghi như chế độ ketoan', !is_wp_error($r) && ($r['status'] ?? '') === 'applied' && snap($BLOG, $P3) !== '', wp_json_encode($r));
 
     /* ---- Chống chéo nguồn (mọi chế độ): khoá của phiếu kế toán lập ---- */
     TGS_POS_Source_Mode::set($BLOG, 'ketoan', 1);
+    $r = TGS_POS_Ketoan_Events::process(['id' => wp_generate_uuid4(), 'type' => 'pos.einvoice.requested', 'data' => ['orderId' => $pg(9), 'code' => 'G2Z', 'branchCode' => $BR, 'version' => 1]]);
+    check('ketoan: pos.einvoice.requested đi đường cũ NT-BH-110 (đơn chưa có bản sao → 409 chờ phát lại, không bị từ chối)', is_wp_error($r) && $r->get_error_code() === 'tgs_ketoan_mirror_not_ready', wp_json_encode($r));
     $p = $wpdb->get_blog_prefix($BLOG);
     $wpdb->insert("{$p}tgs_pos_mirror", ['pg_id' => $PX, 'role' => 'sale', 'ledger_id' => 0, 'entity' => 'manual_sale', 'version' => 1, 'updated_at' => current_time('mysql')]);
     [$s, $d] = oev('pos.order.recorded', order($PX, 'G2X' . $run, 1, 10000, $SKU), 9);
@@ -168,31 +182,24 @@ try {
     [$s, $d] = mirror_req($doc);
     check('ketoan: REST ledger-mirror lên khoá phiếu BH10 → 409 cross_source', $s === 409 && ($d['code'] ?? '') === 'tgs_mirror_cross_source', $s . ' ' . wp_json_encode($d));
 
-    /* ---- Ca 7: quyền đổi công tắc ---- */
+    /* ---- Ca 7: quyền đổi công tắc — CHỈ quản trị mạng (chốt 23/12) ---- */
     check('nhân viên thường không đổi được', !TGS_POS_Source_Mode::can_change($BLOG, $sub) && is_wp_error(TGS_POS_Source_Mode::set($BLOG, 'local', $sub)) && TGS_POS_Source_Mode::get($BLOG) === 'ketoan');
-    $shopadm = wp_insert_user(['user_login' => 'g2adm' . $run, 'user_pass' => wp_generate_password(), 'role' => 'subscriber']);
-    $made_users[] = $shopadm;
-    add_user_to_blog($BLOG, $shopadm, 'administrator');
-    $other = wp_insert_user(['user_login' => 'g2oth' . $run, 'user_pass' => wp_generate_password(), 'role' => 'subscriber']);
-    $made_users[] = $other;
-    $OTHER_BLOG = $BLOG === 2 ? 3 : 2;
-    add_user_to_blog($OTHER_BLOG, $other, 'administrator');
-    check('quản trị đúng shop đổi được', TGS_POS_Source_Mode::can_change($BLOG, $shopadm));
-    check('quản trị shop khác không đổi được shop này', !TGS_POS_Source_Mode::can_change($BLOG, $other) && TGS_POS_Source_Mode::can_change($OTHER_BLOG, $other));
+    $e = TGS_POS_Source_Mode::set($BLOG, 'local', $shopadm);
+    check('quản trị đúng shop KHÔNG đổi được (403), công tắc giữ nguyên', !TGS_POS_Source_Mode::can_change($BLOG, $shopadm) && is_wp_error($e) && ($e->get_error_data()['status'] ?? 0) === 403 && TGS_POS_Source_Mode::get($BLOG) === 'ketoan');
+    check('quản trị mạng đổi được', TGS_POS_Source_Mode::can_change($BLOG, 1));
     check('chế độ lạ → 422', is_wp_error($e = TGS_POS_Source_Mode::set($BLOG, 'xyz', 1)) && ($e->get_error_data()['status'] ?? 0) === 422);
     wp_set_current_user($shopadm);
-    [$s] = mode_req('local', null, $BLOG);
-    check('REST không nonce → 403', $s === 403, (string) $s);
-    [$s] = mode_req('local', 'sai', $BLOG);
-    check('REST sai nonce → 403', $s === 403, (string) $s);
-    [$s, $d] = mode_req('local', wp_create_nonce('wp_rest'), $BLOG);
-    check('REST quản trị shop + nonce → 200, đổi sang local', $s === 200 && TGS_POS_Source_Mode::get($BLOG) === 'local', $s . ' ' . wp_json_encode($d));
-    wp_set_current_user($other);
-    [$s] = mode_req('ketoan', wp_create_nonce('wp_rest'), $BLOG, $OTHER_BLOG);
-    check('REST (từ site của mình) quản trị shop khác + nonce, nhắm shop này → 403, không đổi', $s === 403 && TGS_POS_Source_Mode::get($BLOG) === 'local', (string) $s);
-    $last = TGS_POS_Source_Mode::log()[0] ?? [];
-    check('nhật ký đổi công tắc ghi shop, cũ → mới, người', (int) ($last['blog'] ?? 0) === $BLOG && ($last['to'] ?? '') === 'local' && (int) ($last['user'] ?? 0) === $shopadm, wp_json_encode($last));
+    [$s] = mode_req('local', wp_create_nonce('wp_rest'), $BLOG);
+    check('REST quản trị shop + nonce → 403, không đổi', $s === 403 && TGS_POS_Source_Mode::get($BLOG) === 'ketoan', (string) $s);
     wp_set_current_user(1);
+    [$s] = mode_req('local', null, $BLOG);
+    check('REST quản trị mạng không nonce → 403', $s === 403, (string) $s);
+    [$s] = mode_req('local', 'sai', $BLOG);
+    check('REST quản trị mạng sai nonce → 403', $s === 403, (string) $s);
+    [$s, $d] = mode_req('local', wp_create_nonce('wp_rest'), $BLOG);
+    check('REST quản trị mạng + nonce → 200, đổi sang local', $s === 200 && TGS_POS_Source_Mode::get($BLOG) === 'local', $s . ' ' . wp_json_encode($d));
+    $last = TGS_POS_Source_Mode::log()[0] ?? [];
+    check('nhật ký đổi công tắc ghi shop, cũ → mới, người', (int) ($last['blog'] ?? 0) === $BLOG && ($last['from'] ?? '') === 'ketoan' && ($last['to'] ?? '') === 'local' && (int) ($last['user'] ?? 0) === 1, wp_json_encode($last));
 
     /* ---- Ca 8: shop local, POS vẫn ghi sổ được (đơn dự phòng — đường bán WP hiện có) ---- */
     switch_to_blog($BLOG);

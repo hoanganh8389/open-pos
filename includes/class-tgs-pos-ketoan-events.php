@@ -21,7 +21,8 @@
  *
  * G2 (23/12/2026, KE-HOACH-DOC-LAP-KE-TOAN): khoá pg:<id> của phiếu kế toán lập (manual_sale / manual_return) → từ chối ('refused'),
  * mọi chế độ. Shop `tgs_pos_source_mode = local` (TGS_POS_Source_Mode): pos.order.* / pos.return.recorded chỉ cập nhật biên nhận
- * ('receipted', TGS_POS_Ketoan_Guard), huỷ → 'refused', chứng từ chưa có → 'held' (chờ xem, REST /ketoan-hold duyệt hoặc bỏ).
+ * ('receipted', TGS_POS_Ketoan_Guard), huỷ → 'refused', chứng từ chưa có → 'held' (chờ xem, REST /ketoan-hold duyệt hoặc bỏ —
+ * chỉ quản trị mạng); pos.einvoice.requested → 'refused' (chốt 23/12). Chống chéo nguồn chạy mọi shop (quyết định anh Hoàng 23/12).
  * Mọi sự kiện ghi vào bảng {base_prefix}tgs_pos_ketoan_inbox (id sự kiện, loại, shop, trạng thái, lỗi) để tra và đối soát.
  * Lỗi ghi bản sao → trả 5xx: Core thử lại, hết lượt thì "dead" (xem ở Hệ thống → Sự kiện, phát lại sau khi sửa).
  */
@@ -63,7 +64,7 @@ final class TGS_POS_Ketoan_Events
         ]);
     }
 
-    /** Đăng nhập + nonce wp_rest; quyền theo shop kiểm thêm ở decide_held (GET: quản trị đúng shop blogId hoặc quản trị mạng). */
+    /** Đăng nhập + nonce wp_rest; quyền (chỉ quản trị mạng, TGS_POS_Source_Mode::can_change) kiểm thêm ở decide_held. */
     public static function hold_permission(WP_REST_Request $r)
     {
         if (!is_user_logged_in() || !class_exists('TGS_POS_Source_Mode')) return new WP_Error('rest_forbidden', 'Cần đăng nhập', ['status' => 401]);
@@ -160,6 +161,12 @@ final class TGS_POS_Ketoan_Events
             // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-027: chưa ghi bản sao phiếu trả nhưng vẫn nâng bộ đếm hoàn 'bt' của website (đóng góp)
             self::raise_bt_code($blog_id, (string) ($data['code'] ?? ''));
             return ['status' => 'queued', 'blog_id' => $blog_id, 'reason' => 'Phiếu trả chưa có bộ ánh xạ bản sao — chờ ghi sau'];
+        }
+        if ($type === 'pos.einvoice.requested' && $local) {
+            // [2026-12-23 Nguyễn Văn Thủy] G2 — chốt anh Hoàng 23/12: shop ghi gốc ở POS thì hoá đơn đơn POS phát hành từ POS; kế toán
+            // không kích được (hàng chờ hoá đơn lúc mất mạng đi đường G9c riêng). Shop ketoan giữ NT-BH-110 như cũ (đóng góp)
+            TGS_POS_Ketoan_Guard::warn($blog_id, TGS_POS_Ketoan_Guard::R_EINVOICE, (string) ($data['code'] ?? ''), (string) ($data['orderId'] ?? ''), ['einvoice'], (string) ($evt['id'] ?? ''));
+            return ['status' => 'refused', 'blog_id' => $blog_id, 'reason' => 'Shop ghi gốc ở POS: hoá đơn đơn POS phát hành từ POS, kế toán không kích phát hành'];
         }
         if ($type === 'pos.einvoice.requested') {
             return self::einvoice_requested($data, $blog_id);
@@ -267,7 +274,7 @@ final class TGS_POS_Ketoan_Events
             return new WP_Error('tgs_ketoan_hold_missing', 'Không có sự kiện chờ xem này', ['status' => 404]);
         }
         if (!TGS_POS_Source_Mode::can_change((int) $row->blog_id, $user_id)) {
-            return new WP_Error('tgs_ketoan_hold_forbidden', 'Chỉ quản trị mạng hoặc quản trị của đúng shop', ['status' => 403]);
+            return new WP_Error('tgs_ketoan_hold_forbidden', 'Chỉ quản trị mạng', ['status' => 403]);
         }
         $evt = json_decode((string) $row->body, true);
         $uid = $user_id === null ? get_current_user_id() : (int) $user_id;

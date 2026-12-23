@@ -6,12 +6,15 @@
  *   - nhóm `pos`    : order, return, payment, cash_entry, stock_doc, fallback_order (máy bán lập);
  *   - nhóm `ketoan` : manual_sale, manual_return (phiếu BH10 / BH11 kế toán lập, cầu nối ghi).
  *
+ * Luật chống chéo nguồn chạy ở MỌI shop — quyết định của anh Hoàng 23/12/2026.
  * Luật (gọi từ TGS_POS_Ketoan_Events, TGS_POS_Ledger_Mirror và cầu nối):
  *   cross-source        sự kiện / bản sao nhóm này nhắm khoá pg:<id> đang thuộc nhóm kia → từ chối (CẢ HAI chế độ).
  *   cancel-pos-doc      shop `local`: kế toán huỷ / xoá chứng từ POS → từ chối, ghi biên nhận "cancel_refused".
  *   content-mismatch    shop `local`: kế toán gửi đơn khác mã / tổng tiền / dòng hàng POS đã ghi → biên nhận + cảnh báo, sổ không đổi.
  *   unknown-pos-doc     shop `local`: kế toán gửi đơn POS website chưa có → "chờ xem", không ghi.
  *   mirror-local-source shop `local`: kế toán gọi REST ledger-mirror → không ghi.
+ *   einvoice-pos-doc    shop `local`: kế toán yêu cầu phát hành hoá đơn cho đơn POS → từ chối (hoá đơn đơn POS phát hành từ POS;
+ *                       hàng chờ hoá đơn lúc mất mạng là việc G9c), chốt anh Hoàng 23/12/2026.
  *
  * Biên nhận: bảng {prefix}tgs_pos_ketoan_receipt — một dòng / chứng từ POS: docKey kế toán, số bản kế toán, trạng thái
  * (recorded | cancel_refused | mirror_refused), mã sự kiện, các TRƯỜNG lệch (không giá trị), lúc nhận. KHÔNG đụng local_ledger*.
@@ -35,6 +38,7 @@ final class TGS_POS_Ketoan_Guard
     const R_MISMATCH = 'content-mismatch';
     const R_UNKNOWN = 'unknown-pos-doc';
     const R_LOCAL_MIRROR = 'mirror-local-source';
+    const R_EINVOICE = 'einvoice-pos-doc';
 
     const LOG = 'tgs_pos_ketoan_guard_log';
     const LOG_KEEP = 200;
