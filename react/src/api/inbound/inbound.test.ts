@@ -13,7 +13,6 @@ import { checkCodeRange, shopSaleSeq } from './rules'
 import stagingCatalog from './__fixtures__/catalog-local-staging.json'
 
 const BR = '08022'
-const clone = <T,>(v: T): T => structuredClone(v)
 const ctx = (method: string, path: string, extra: Partial<InboundContext> = {}): InboundContext => ({ method, path, branch: BR, ...extra })
 const codeOf = (c: InboundContext, data: unknown) => inspectInbound(c, data)?.code ?? null
 const rulesOf = (c: InboundContext, data: unknown) => inspectInbound(c, data)?.issues.map((i) => i.rule) ?? []

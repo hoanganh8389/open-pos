@@ -70,6 +70,12 @@ export const orderHandlers = [
       db.lostResponseSeen.add(key)
       return HttpResponse.error()
     }
+    // G1: kế toán ghi đơn xong nhưng phản hồi bị sửa tổng (kế toán bị chiếm quyền / proxy sửa) — máy bán phải ra "chưa rõ".
+    if (isActive('corrupt_order') && outcome.status < 300) {
+      const body = structuredClone(outcome.body) as { data: { order: { total: number } } }
+      body.data.order.total += 1_000_000
+      return HttpResponse.json(body, { status: outcome.status })
+    }
     return HttpResponse.json(outcome.body as object, { status: outcome.status })
   }),
 
