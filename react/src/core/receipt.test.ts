@@ -135,10 +135,6 @@ describe('bill: tiền ship thu hộ + hoá đơn chờ kế toán', () => {
   })
 })
 
-function m0() {
-  return buildReceipt(order, { store: { name: 'Shop 1' }, cashier: 'A' })
-}
-
 // [2026-12-14 10:50 AM Võ Hoàng] Tester 08/12: ghi chú hoá đơn thu ngân gõ phải in trên bill (đóng góp)
 describe('ghi chú hoá đơn trên bill', () => {
   const ctx = { store: { name: 'Shop 1' }, cashier: 'A' }
