@@ -54,7 +54,7 @@ final class TGS_POS_React_Shell
         add_action('network_admin_menu', [__CLASS__, 'network_menu']);
         // [2026-12-23] Q1: công tắc "Bắt buộc nối kế toán mới cho bán" — trang của shop (quản trị site) + cột ở màn mạng "POS React".
         add_action('admin_menu', [__CLASS__, 'site_menu']);
-        add_action('admin_post_' . self::REQUIRE_ACCOUNTING_ACTION, [__CLASS__, 'handle_require_accounting_save']);
+        add_action('admin_post_tgs_pos_require_accounting_save', [__CLASS__, 'handle_require_accounting_save']); // = REQUIRE_ACCOUNTING_ACTION; không có bản nopriv
     }
 
     public static function is_react($blog_id = null)

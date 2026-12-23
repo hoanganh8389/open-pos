@@ -226,5 +226,7 @@
   "submenu:bizgpt-tmd-pos>tgs-pos-site-permission": 1,
   "submenu:settings.php>self::PAGE_OVERVIEW": 1,
   "submenu:settings.php>tgs-pos-engine": 1,
-  "submenu:settings.php>tgs-pos-site-permissions": 1
+  "submenu:settings.php>tgs-pos-site-permissions": 1,
+  "action:admin_post_tgs_pos_require_accounting_save": 1,
+  "submenu:bizgpt-tmd-pos>self::REQUIRE_ACCOUNTING_PAGE": 1
 }
