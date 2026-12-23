@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import * as S from './schemas'
-import { checkCodeRange, checkSingleCode, normalizePhone, sameBranch, zodIssues, type Issue } from './rules'
+import { checkCodeRange, checkSingleCode, sameBranch, zodIssues, type Issue } from './rules'
 
 // G1 — ranh giới tin cậy, phần đọc (KE-HOACH-DOC-LAP-KE-TOAN §5): mọi phản hồi kế toán mà đường bán dùng đi qua MỘT lớp kiểm
 // ở api/client.ts `request()` trước khi tới React Query / IndexedDB / state:
@@ -157,19 +157,21 @@ const checkReserve: Check = (r: z.infer<typeof S.sequenceReservation>, ctx) => {
   return out
 }
 
-/** Khuyến mãi: tiền giảm chỉ ở dòng đã gửi, đúng mã, cộng theo dòng không vượt tiền dòng (SL × giá đã gửi). */
+/**
+ * Khuyến mãi: tiền giảm chỉ ở dòng đã gửi, cộng theo dòng không vượt tiền dòng (SL × giá đã gửi — Core tính trên đúng số này).
+ * Không so mã hàng của dòng giảm: máy bán chỉ dùng lineKey (corePromotions.coreOutcome).
+ */
 const checkEvaluate: Check = (r: z.infer<typeof S.coreEvaluate>, ctx) => {
   const sent = requestBody(ctx)
-  const lines = new Map<string, { sku: string; gross: number }>()
-  for (const l of Array.isArray(sent.lines) ? sent.lines as { lineKey?: unknown; sku?: unknown; qty?: unknown; price?: unknown }[] : []) {
-    if (typeof l.lineKey === 'string') lines.set(l.lineKey, { sku: String(l.sku ?? ''), gross: Number(l.qty ?? 0) * Number(l.price ?? 0) })
+  const lines = new Map<string, { gross: number }>()
+  for (const l of Array.isArray(sent.lines) ? sent.lines as { lineKey?: unknown; qty?: unknown; price?: unknown }[] : []) {
+    if (typeof l.lineKey === 'string') lines.set(l.lineKey, { gross: Number(l.qty ?? 0) * Number(l.price ?? 0) })
   }
   const out: Issue[] = []
   const used = new Map<string, number>()
   r.discounts.forEach((d, i) => {
     const line = lines.get(d.lineKey)
     if (!line) return void out.push({ path: `discounts.${i}.lineKey`, rule: 'unknown-line' })
-    if (line.sku !== d.sku) out.push({ path: `discounts.${i}.sku`, rule: 'sku-mismatch' })
     used.set(d.lineKey, (used.get(d.lineKey) ?? 0) + d.amount)
   })
   for (const [key, amount] of used) {
@@ -199,13 +201,6 @@ const checkExchange: Check = (r: z.infer<typeof S.exchangeResult>, ctx) => {
   return out
 }
 
-/** Tra khách theo SĐT: khách trả về phải đúng SĐT đã hỏi (kế toán chuẩn hoá SĐT về 0xxxxxxxxx). */
-const checkPhone = (c: { phone: string } | null | undefined, ctx: InboundContext, at: string): Issue[] => {
-  const asked = normalizePhone(ctx.query?.phone)
-  if (!c || !asked || !c.phone) return []
-  return normalizePhone(c.phone) === asked ? [] : [{ path: at, rule: 'phone-mismatch' }]
-}
-
 const ORDER_ID = '([^/]+)'
 
 /** Endpoint đường bán đi qua lớp kiểm (kế toán module pos `…/m`, Core `/policies/evaluate`). Khớp theo đường trước moduleRoute. */
@@ -216,11 +211,10 @@ export const INBOUND_ENDPOINTS: readonly Endpoint[] = [
   { id: 'pos.catalog.barcode', method: 'GET', pattern: /^\/pos\/catalog\/barcode\/[^/]+$/, schema: S.product.nullable() },
   { id: 'pos.stock', method: 'GET', pattern: /^\/pos\/stock$/, schema: S.stockList, check: checkStock },
   { id: 'pos.customers.search', method: 'GET', pattern: /^\/pos\/customers$/, schema: S.customerList },
-  { id: 'pos.customers.lookup', method: 'GET', pattern: /^\/pos\/customers\/lookup$/, schema: S.customerOrNull, check: (c, ctx) => checkPhone(c, ctx, 'phone') },
-  {
-    id: 'pos.customers.check', method: 'GET', pattern: /^\/pos\/customers\/check$/, schema: S.customerCheck,
-    check: (r: z.infer<typeof S.customerCheck>, ctx) => (r?.status === 'exists' ? checkPhone(r.customer, ctx, 'customer.phone') : []),
-  },
+  // Tra khách: chỉ kiểm khuôn. Không so SĐT trả về với SĐT hỏi — kế toán khớp theo mã khách / mobile / phone nhưng trả `mobile || phone`
+  // (modules/pos/api/customers.ts customerByPhone), nên khách đúng vẫn có thể mang số khác.
+  { id: 'pos.customers.lookup', method: 'GET', pattern: /^\/pos\/customers\/lookup$/, schema: S.customerOrNull },
+  { id: 'pos.customers.check', method: 'GET', pattern: /^\/pos\/customers\/check$/, schema: S.customerCheck },
   { id: 'pos.sequences.reserve', method: 'POST', pattern: /^\/pos\/sequences\/reserve$/, schema: S.sequenceReservation, check: checkReserve },
   { id: 'pos.orders.create', method: 'POST', pattern: /^\/pos\/orders$/, schema: S.createOrderResult, check: checkCreateOrder },
   { id: 'pos.orders.lookup', method: 'GET', pattern: /^\/pos\/orders\/lookup$/, schema: S.order, check: (o: S.OrderShape) => checkOrder(o, null, 'order') },

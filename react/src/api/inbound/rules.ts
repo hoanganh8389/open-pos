@@ -10,8 +10,8 @@ export type Issue = { path: string; rule: string }
 export const MAX_VND = 10_000_000_000
 /** Thuế suất GTGT đầu ra được phép (kế toán: 6 loại cố định KCT / 0 / 5 / 8 / 10 / KKKN, migration 0169) — null = chưa khai. */
 export const ALLOWED_TAX_RATES: ReadonlySet<number> = new Set([0, 5, 8, 10])
-/** Số lẻ tối đa của số lượng / tỉ lệ ĐVT (máy bán chỉ bán theo ĐVT; bốn số lẻ là dư cho mọi tỉ lệ quy đổi). */
-export const QTY_DECIMALS = 4
+/** Số lẻ tối đa của số lượng / tỉ lệ ĐVT: bằng độ chính xác cột tỉ lệ của kế toán (numeric scale 6). */
+export const QTY_DECIMALS = 6
 /** Mã phiếu: hợp đồng maxLength 12 (+ "Z" cho bill Z). */
 export const MAX_CODE_LENGTH = 13
 
@@ -23,7 +23,7 @@ export const vnd = z.number().int().min(0).max(MAX_VND)
 /** Số lượng có không quá `places` số lẻ (bỏ sai số dấu phẩy động bằng toPrecision 12 chữ số). Không phải làm tròn tiền. */
 const decimalsOk = (n: number, places = QTY_DECIMALS) => Number.isInteger(Number((n * 10 ** places).toPrecision(12)))
 
-/** Số lượng / tỉ lệ: hữu hạn, không quá 4 số lẻ. */
+/** Số lượng / tỉ lệ: hữu hạn, không quá 6 số lẻ. */
 export const qty = finite.refine((n) => Math.abs(n) <= 1e9 && decimalsOk(n), 'quantity-precision')
 export const positiveQty = qty.refine((n) => n > 0, 'positive')
 /** Tồn: có thể âm (đơn mất mạng bán vượt), hữu hạn trong trần — không ép số lẻ (kế toán quy đổi ĐVT). */
@@ -123,9 +123,3 @@ export function checkSingleCode(code: string, branch: string | null, kind: 'sale
 /** So mã chi nhánh không phân biệt hoa thường (bootSnapshot đã so như vậy). */
 export const sameBranch = (a: unknown, b: string | null | undefined) =>
   typeof a === 'string' && !!b && a.trim().toUpperCase() === b.trim().toUpperCase()
-
-/** SĐT về dạng 0xxxxxxxxx để so (bỏ khoảng trắng / dấu, +84 / 84 → 0). */
-export function normalizePhone(p: unknown): string {
-  const d = String(p ?? '').replace(/\D/g, '')
-  return d.startsWith('84') && d.length >= 11 ? '0' + d.slice(2) : d
-}

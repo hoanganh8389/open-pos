@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { docCode, nonEmpty, positiveQty, qty, skuString, stockQty, taxRate, vnd } from './rules'
+import { MAX_VND, docCode, nonEmpty, positiveQty, qty, skuString, stockQty, taxRate, vnd } from './rules'
 
 // G1: khuôn tối thiểu của dữ liệu kế toán mà đường bán dùng (hợp đồng openapi/pos.yaml + khuôn `output` của module pos bên
 // kế toán, bizcity-open-ketoan modules/pos/api/actions/*). Chỉ ép những trường máy bán đọc để tính tiền / số phiếu / phạm vi;
@@ -20,6 +20,8 @@ export const LIMITS = {
 } as const
 
 const str = z.string().max(2_000)
+/** Số tiền không âm trong trần, cho phép số lẻ (kết quả tính của Core). */
+const money = z.number().min(0).max(MAX_VND)
 
 export const saleUnit = z.looseObject({
   unit: nonEmpty(64),
@@ -84,7 +86,7 @@ export const bootstrap = z.looseObject({
   giftTaxMode: z.enum(['warn', 'block']).optional(),
   manualPromo: z.boolean().optional(),
   features: z.record(z.string(), z.boolean()).optional(),
-  receipt: z.looseObject({ logoUrl: z.string().max(2_000), website: z.string().max(500) }).optional(),
+  receipt: z.looseObject({ logoUrl: z.string(), website: z.string().max(2_000) }).optional(),
 })
 
 export const stockList = z.array(z.looseObject({
@@ -164,8 +166,9 @@ export const coreEvaluate = z.looseObject({
   skipped: z.array(z.looseObject({ key: z.string().max(200) })).max(LIMITS.promoRows),
   policyRefs: z.array(policyRef).max(LIMITS.promoRows),
   gifts: z.array(z.looseObject({ sku: skuString, qty: positiveQty, policyRef })).max(LIMITS.promoRows),
-  discounts: z.array(z.looseObject({ lineKey: nonEmpty(200), sku: skuString, qty: qty, amount: vnd, policyRef })).max(LIMITS.promoRows),
-  capped: z.array(z.looseObject({ lineKey: z.string().max(200), before: vnd, after: vnd })).max(LIMITS.promoRows).optional(),
+  // Tiền giảm của Core: không âm, trong trần; không ép số nguyên (luật % của Core có thể ra số lẻ — máy bán cộng rồi làm tròn ở pos-core).
+  discounts: z.array(z.looseObject({ lineKey: nonEmpty(200), sku: skuString, qty: qty, amount: money, policyRef })).max(LIMITS.promoRows),
+  capped: z.array(z.looseObject({ lineKey: z.string().max(200), before: money, after: money })).max(LIMITS.promoRows).optional(),
 })
 
 const remaining = z.looseObject({ remaining: z.number().min(0).nullable() })
@@ -177,8 +180,8 @@ export const promoQuota = z.looseObject({ items: z.array(z.looseObject({})).max(
 const voucherMoney = {
   discountType: z.string().max(32),
   discountValue: z.number().min(0).max(10_000_000_000),
-  maxDiscount: vnd.optional(),
-  minOrderAmount: vnd.optional(),
+  maxDiscount: money.nullable().optional(),
+  minOrderAmount: money.nullable().optional(),
 }
 export const loyaltyVoucher = z.looseObject({ code: nonEmpty(64), ...voucherMoney })
 export const customerLoyalty = z.looseObject({

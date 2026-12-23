@@ -206,12 +206,11 @@ describe('G1 — tồn, khách', () => {
     expect(codeOf(S, [{ sku: '100021001', available: 1, held: -1 }])).toBe(ODD)
     expect(codeOf(S, [{ sku: '100021001', available: 'nhiều', held: 0 }])).toBe(BAD)
   })
-  it('tra SĐT trả khách khác SĐT → bất thường; khách mới (status new) không so', () => {
+  it('khách: sai khuôn bị chặn; SĐT trả về khác SĐT hỏi vẫn nhận (kế toán khớp theo mã / mobile / phone, trả mobile || phone)', () => {
     const L = ctx('GET', '/pos/customers/lookup', { query: { phone: '0912345678' } })
-    expect(rulesOf(L, customer('0987654321'))).toEqual(['phone-mismatch'])
+    expect(codeOf(L, customer('0987654321'))).toBeNull()
+    expect(codeOf(L, { ...customer(), orderCount: -1 })).toBe(ODD)
     const C = ctx('GET', '/pos/customers/check', { query: { phone: '0912345678', name: 'x' } })
-    expect(rulesOf(C, { status: 'exists', customer: customer('0987654321'), message: '' })).toEqual(['phone-mismatch'])
-    expect(codeOf(C, { status: 'new', customer: customer('0987654321'), message: '' })).toBeNull()
     expect(codeOf(C, { status: 'hacked', customer: null, message: '' })).toBe(BAD)
     expect(codeOf(ctx('GET', '/pos/customers'), { rows: [] })).toBe(BAD)
   })
@@ -284,9 +283,10 @@ describe('G1 — tạo đơn / gửi lại / tra đơn', () => {
 
 describe('G1 — khuyến mãi, voucher, điểm', () => {
   const E = ctx('POST', '/policies/evaluate', { body: evaluateBody })
-  it('giảm ở dòng không gửi / sai mã / vượt tiền dòng / quà SL âm → chặn', () => {
+  it('giảm ở dòng không gửi / tiền giảm âm / vượt tiền dòng / quà SL âm → chặn; tiền giảm số lẻ của Core vẫn nhận', () => {
     expect(rulesOf(E, evaluate({ discounts: [{ lineKey: 'z', sku: '100033020', qty: 1, amount: 1, policyRef: { key: 'K' } }] }))).toEqual(['unknown-line'])
-    expect(rulesOf(E, evaluate({ discounts: [{ lineKey: 'a', sku: '160219002', qty: 1, amount: 1, policyRef: { key: 'K' } }] }))).toEqual(['sku-mismatch'])
+    expect(codeOf(E, evaluate({ discounts: [{ lineKey: 'a', sku: '100033020', qty: 2, amount: 12_200.5, policyRef: { key: 'K' } }] }))).toBeNull()
+    expect(codeOf(E, evaluate({ discounts: [{ lineKey: 'a', sku: '100033020', qty: 2, amount: -1, policyRef: { key: 'K' } }] }))).toBe(ODD)
     expect(rulesOf(E, evaluate({ discounts: [{ lineKey: 'b', sku: '160219002', qty: 1, amount: 14_001, policyRef: { key: 'K' } }] }))).toEqual(['discount-above-line'])
     expect(codeOf(E, evaluate({ gifts: [{ sku: 'X', qty: -3, policyRef: { key: 'K' } }] }))).toBe(ODD)
     expect(codeOf(E, evaluate({ discounts: 'all' }))).toBe(BAD)
@@ -315,7 +315,7 @@ function respond(body: unknown, id = 'trace-g1') {
 describe('G1 — qua request()', () => {
   it('ApiError 502 mã ổn định, giữ mã yêu cầu, câu tiếng Việt, retryable (đường lùi bản lưu), nhật ký không có giá trị / SĐT', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    respond({ ok: true, data: { status: 'exists', customer: customer('0987654321'), message: '' } })
+    respond({ ok: true, data: { status: 'exists', customer: { ...customer('0987654321'), orderCount: -5 }, message: '' } })
     const err = await request('/pos/customers/check', { query: { phone: '0912345678' } }).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect(err).toMatchObject({ status: 502, code: ODD, requestId: 'trace-g1', retryable: true })
