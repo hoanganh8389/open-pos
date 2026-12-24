@@ -262,12 +262,14 @@ final class TGS_POS_React_Shell
 
     /**
      * [2026-12-23] Đường bán độc lập (không kế toán, dữ liệu nhập tay ở tsm — luật P-0; sau này app máy tính) đã sẵn sàng chưa.
-     * Hiện CHƯA có (giai đoạn G3 + G5 của kế hoạch POS độc lập) → false. Giai đoạn đó bật bằng filter `tgs_pos_standalone_sale_ready`.
+     * G5: shop nguồn `local` (quản trị mạng đổi) → true; shop ketoan → false. Bộ lọc `tgs_pos_standalone_sale_ready` vẫn ghi đè được.
      * Không bao giờ dùng API giả (MSW) cho đường này.
      */
     public static function standalone_ready($blog_id)
     {
-        return (bool) apply_filters('tgs_pos_standalone_sale_ready', false, (int) $blog_id);
+        // [2026-12-24 Võ Hoàng] G5 — shop nguồn `local` có đường bán ở WP (TGS_POS_Local_Orders + máy bán chế độ local) → sẵn sàng (đóng góp)
+        $ready = class_exists('TGS_POS_Local_Api') && TGS_POS_Local_Api::is_local((int) $blog_id);
+        return (bool) apply_filters('tgs_pos_standalone_sale_ready', $ready, (int) $blog_id);
     }
 
     /**
@@ -737,6 +739,9 @@ ol { padding-left: 20px; line-height: 1.6; }
             // [2026-12-23] G1 ranh giới tin cậy: máy bán kiểm khuôn + hợp lý mọi phản hồi kế toán trước khi dùng (react/src/api/inbound).
             // Đường quay về: wp-config define('TGS_POS_STRICT_INBOUND', false) → chỉ ghi nhật ký trình duyệt, không chặn.
             'strictInbound' => !(defined('TGS_POS_STRICT_INBOUND') && TGS_POS_STRICT_INBOUND === false),
+            // [2026-12-24 Võ Hoàng] G5 — nguồn chứng từ của shop (tgs_pos_source_mode, mặc định ketoan): `local` thì máy bán gửi các đường
+            // /pos/{bootstrap, catalog, stock, customers, orders, sequences/reserve, shifts} sang REST WP (react/src/api/client.ts) (đóng góp)
+            'sourceMode' => class_exists('TGS_POS_Source_Mode') ? TGS_POS_Source_Mode::get() : 'ketoan',
         ];
         header('Content-Type: text/html; charset=utf-8');
         ?>

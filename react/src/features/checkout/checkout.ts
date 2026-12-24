@@ -1,5 +1,5 @@
 import { CORE_VERSION, formatVnd, type Vnd } from '@tgs/pos-core'
-import { ApiError } from '@/api/client'
+import { ApiError, LOCAL_VOUCHER_MESSAGE } from '@/api/client'
 import type { OrderDraft, PaymentDraft } from '@/api/types'
 import { cleanInvoiceDraft, cleanReason, MANUAL_REASON_MAX, shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { draftLines, isManualGiftKey, selectionsOf, type PricedLine, type PricedTab } from '@/features/promotions/pricing'
@@ -28,6 +28,20 @@ export type CheckoutContext = {
 }
 
 export { localBusinessDate } from '@/core/businessDate'
+
+// [2026-12-24 Võ Hoàng] G5 — shop nguồn `local` (WP ghi gốc đơn): trước G8 chỉ tiền mặt, không voucher / điểm, không đổi hàng (đóng góp)
+/**
+ * Lý do chưa cho thanh toán khi shop ở nguồn `local` (null = được). Chốt anh Hoàng 24/12: ý 3 chỉ tiền mặt (QR / chuyển khoản ở G8),
+ * ý 8 voucher / điểm chặn kèm câu cho thu ngân; TGS không nợ (pos-khong-no-khong-du). Máy chủ WP kiểm lại đúng các luật này.
+ */
+export function localPayBlock(tab: InvoiceTab, payment: PaymentDraft, vouchers: readonly string[] = []): string | null {
+  if (tab.exchange) return 'Cửa hàng đang bán độc lập (đơn ghi ở website): đổi / hoàn hàng chưa làm được — chỉ bán mới.'
+  if (vouchers.length || tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code))) return LOCAL_VOUCHER_MESSAGE
+  if (payment.mode !== 'cash') return 'Cửa hàng đang bán độc lập (đơn ghi ở website): chỉ thu tiền mặt — QR / chuyển khoản / nhiều hình thức chưa dùng được.'
+  if ((payment.debt ?? 0) > 0) return 'Cửa hàng đang bán độc lập: không ghi nợ — khách trả đủ tiền mặt.'
+  if (shipCollectAmount(tab, false) > 0) return 'Cửa hàng đang bán độc lập: không thu tiền ship thu hộ — chọn "Shop trả ship".'
+  return null
+}
 
 /** Lý do chưa cho thanh toán (null = được). Server vẫn kiểm lại; đây chỉ để báo sớm, đỡ một vòng mạng. */
 /** `priced`: hoá đơn sau khuyến mãi (features/promotions); không có = tính như không có khuyến mãi. */

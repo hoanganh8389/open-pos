@@ -1,0 +1,37 @@
+{
+    "id": "a5e00002-0000-4000-8000-000000000000",
+    "businessDate": "2026-12-24",
+    "shiftId": "x",
+    "exportReasonCode": "XBA",
+    "customer": {
+        "phone": "0912000999",
+        "name": "Khách thử G5"
+    },
+    "lines": [
+        {
+            "lineId": "l1",
+            "productId": "G5T-SP1",
+            "sku": "G5T-SP1",
+            "unitName": "Hộp",
+            "unitQty": 2,
+            "clientUnitPrice": 108000
+        },
+        {
+            "lineId": "l2",
+            "productId": "G5T-SP2",
+            "sku": "G5T-SP2",
+            "unitName": "Gói",
+            "unitQty": 1,
+            "clientUnitPrice": 22000
+        }
+    ],
+    "promotionSelections": [],
+    "payment": {
+        "mode": "cash",
+        "cashGiven": 300000
+    },
+    "clientTotal": 238000,
+    "coreVersion": "",
+    "promotionsVersion": "",
+    "reservedCode": "HD2612000001"
+}

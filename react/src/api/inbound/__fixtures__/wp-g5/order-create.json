@@ -1,0 +1,89 @@
+{
+    "nextReservedCodes": [
+        "HD2612000002",
+        "HD2612000003",
+        "HD2612000004",
+        "HD2612000005",
+        "HD2612000006"
+    ],
+    "order": {
+        "id": "a5e00002-0000-4000-8000-000000000000",
+        "code": "HD2612000001",
+        "status": "completed",
+        "businessDate": "2026-12-24",
+        "createdAt": "2026-12-24T04:51:11Z",
+        "customer": {
+            "id": "0912000999",
+            "name": "Khách thử G5",
+            "phone": "0912000999"
+        },
+        "lines": [
+            {
+                "lineId": "l1",
+                "productId": "G5T-SP1",
+                "sku": "G5T-SP1",
+                "name": "Hàng thử G5T-SP1",
+                "unitName": "Hộp",
+                "unitQty": 2,
+                "unitRatio": 1,
+                "clientUnitPrice": 108000,
+                "unitPrice": 108000,
+                "taxRate": 8,
+                "amount": 200000,
+                "taxAmount": 16000,
+                "promoDiscount": 0,
+                "promotions": [],
+                "itemId": null,
+                "sendTax": true
+            },
+            {
+                "lineId": "l2",
+                "productId": "G5T-SP2",
+                "sku": "G5T-SP2",
+                "name": "Hàng thử G5T-SP2",
+                "unitName": "Gói",
+                "unitQty": 1,
+                "unitRatio": 1,
+                "clientUnitPrice": 22000,
+                "unitPrice": 22000,
+                "taxRate": 10,
+                "amount": 20000,
+                "taxAmount": 2000,
+                "promoDiscount": 0,
+                "promotions": [],
+                "itemId": null,
+                "sendTax": true
+            }
+        ],
+        "subtotal": 220000,
+        "taxTotal": 18000,
+        "total": 238000,
+        "payment": {
+            "mode": "cash",
+            "cashGiven": 300000,
+            "change": 62000
+        },
+        "flags": {
+            "oversold": false,
+            "promoMismatch": false
+        },
+        "promotions": [],
+        "mirror": {
+            "status": "done"
+        },
+        "shiftId": "ca-5efedea1-c610-416b-959c-27f92f4c4d8a",
+        "cashier": "Thu ngân g5o_staff2",
+        "cashierId": "user:117",
+        "branch": {
+            "code": "TEST02",
+            "name": "Shop 2",
+            "taxCode": ""
+        },
+        "saleSourceName": "Gần shop"
+    },
+    "einvoiceReview": {
+        "required": false,
+        "lines": [],
+        "warnings": []
+    }
+}

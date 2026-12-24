@@ -53,6 +53,11 @@ export type PosBoot = {
    * đường quay về). Không có / true = chặn (mặc định).
    */
   strictInbound?: boolean
+  /**
+   * [2026-12-24 Võ Hoàng] G5: nguồn chứng từ của shop (tgs_pos_source_mode, mặc định ketoan — chỉ quản trị mạng đổi). `local` = WP ghi gốc
+   * đơn: các đường /pos/{bootstrap, catalog, stock, customers, orders, sequences/reserve, shifts} đi REST WP (api/client.ts localRoute).
+   */
+  sourceMode?: 'ketoan' | 'local'
 }
 
 /** Số cuối bộ đếm 'bt' của shop ở website (trang vỏ WP đưa). */

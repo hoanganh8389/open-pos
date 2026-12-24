@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { uuidv7 } from '@tgs/pos-core'
 import { bootstrapKey, useBootstrap } from '@/application/useBootstrap'
-import { ApiError, api } from '@/api/client'
+import { ApiError, LOCAL_SOURCE, api } from '@/api/client'
 import { submitOrder, type SubmitOrderResult } from '@/api/orders'
 import type { Bootstrap, CreateOrderResult, Order, OrderDraft, PaymentDraft, ReturnOrder } from '@/api/types'
 import { shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
@@ -16,7 +16,7 @@ import { isPromoLimitError } from '@/features/promotions/promoLimits'
 import { buildLocalOrder } from '@/features/fallback/localOrder'
 import { canMirrorFallback, currentFallbackScope, saveToWp, useFallback } from '@/application/fallbackStore'
 import { POOL_WARN, useCodePool } from '@/features/fallback/codePool'
-import { buildDraft, classifyFailure, localBusinessDate, precheck, type CheckoutFailure } from './checkout'
+import { buildDraft, classifyFailure, localBusinessDate, localPayBlock, precheck, type CheckoutFailure } from './checkout'
 
 // Điều phối chốt đơn trên màn bán hàng:
 //   pay()    : lần bấm mới → key mới, lưu key + đơn vào tab (khoá tab) rồi gửi.
@@ -113,6 +113,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (reason || !data?.openShift) return void toast.error(reason)
     const due = (priced?.totals ?? tabTotals(tab)).total
     const fallback = useFallback.getState().active
+    const localBlock = LOCAL_SOURCE ? localPayBlock(tab, rawPayment, vouchers) : null
+    if (localBlock) return void toast.error(localBlock)
     if (fallback && tab.exchange) return void toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán kết nối lại.')
     if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return void toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
     // NT-BH-108: mất mạng không ghi nợ (máy chủ phải kiểm công tắc + khách; đơn gửi bù bị từ chối thì hàng đã đưa mà sổ không ghi nợ).

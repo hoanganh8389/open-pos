@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { uuidv7 } from '@tgs/pos-core'
-import { api, KETOAN_MODULE } from '@/api/client'
+import { api, KETOAN_MODULE, LOCAL_SOURCE } from '@/api/client'
 import { posDb } from '@/infrastructure/posDb'
 
 // [2026-12-01 01:20 PM Võ Hoàng] NT-BH-077 (L4) — dải số phiếu thật giữ sẵn trên máy (đóng góp):
@@ -14,7 +14,8 @@ export const POOL_LOW = 20
 export const POOL_WARN = 10
 
 export type CodePool = { branch: string; codes: string[]; expiresAt: string | null }
-const kvKey = (branch: string) => `codePool:${branch}`
+// [2026-12-24 Võ Hoàng] G5 — nguồn `local`: số do WP cấp, giữ riêng một ngăn (không lẫn số kế toán đã giữ trước khi đổi nguồn) (đóng góp)
+export const kvKey = (branch: string, local = LOCAL_SOURCE) => (local ? `codePool:local:${branch}` : `codePool:${branch}`)
 
 /** Bỏ dải đã hết hạn. */
 export function livePool(p: CodePool | null, now = Date.now()): CodePool | null {
