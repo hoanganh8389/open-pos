@@ -34,7 +34,6 @@
   "action:wp_ajax_tgs_pos_cash_fund_export": 1,
   "action:wp_ajax_tgs_pos_cash_fund_save_settings": 1,
   "action:wp_ajax_tgs_pos_cash_fund_state": 1,
-  "action:wp_ajax_tgs_pos_check_payment_status": 1,
   "action:wp_ajax_tgs_pos_check_promotions": 1,
   "action:wp_ajax_tgs_pos_check_session": 1,
   "action:wp_ajax_tgs_pos_commit_return_order": 1,
@@ -227,5 +226,8 @@
   "submenu:bizgpt-tmd-pos>tgs-pos-site-permission": 1,
   "submenu:settings.php>self::PAGE_OVERVIEW": 1,
   "submenu:settings.php>tgs-pos-engine": 1,
-  "submenu:settings.php>tgs-pos-site-permissions": 1
+  "submenu:settings.php>tgs-pos-site-permissions": 1,
+  "action:admin_post_tgs_pos_require_accounting_save": 1,
+  "submenu:bizgpt-tmd-pos>self::REQUIRE_ACCOUNTING_PAGE": 1,
+  "action:admin_post_tgs_pos_ketoan_linked_clear": 1
 }

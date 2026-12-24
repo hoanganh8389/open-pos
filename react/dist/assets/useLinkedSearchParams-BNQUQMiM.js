@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-QTnfLwEv.js";import{lt as t}from"./button-DfUios37.js";import{f as n}from"./chunk-KS7C4IRE-D1yf4yRb.js";var r=e(t(),1),i=(0,r.createContext)(null);function a(){let e=(0,r.useContext)(i),[t]=n();return(0,r.useMemo)(()=>e===null?t:new URLSearchParams(e),[t,e])}export{a as n,i as t};

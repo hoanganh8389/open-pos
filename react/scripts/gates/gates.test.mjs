@@ -70,6 +70,23 @@ describe('RULE-4 private imports', () => {
     assert.ok(has(bad, 'deep-package:'))
     assert.ok(has(bad, 'cross-feature-legacy:'))
   })
+
+  // [2026-12-23] RULE-4-F1: import mock duyệt kiểu clean-dist chỉ có hiệu lực khi bản dựng cho vỏ WP không còn MSW.
+  const CFG = JSON.stringify({ approvedPrivateImports: { 'react/src/main.tsx|@/mocks/browser': { requires: 'clean-dist', reason: 'mock only' } } })
+  const MAIN = "if (import.meta.env.VITE_API_MODE !== 'hybrid') { await import('@/mocks/browser') }\nexport {}\n"
+  test('clean-dist approval holds while react/dist has no MSW', () => {
+    const ok = rule4.run(fixture({ 'react/scripts/gates/config.json': CFG, 'react/src/main.tsx': MAIN, 'react/dist/assets/index-a.js': 'fetch("/api/v1/m/pos/customers/check")', 'react/dist/index.html': '<div id="root"></div>' }))
+    assert.deepEqual(keys(ok), [])
+    assert.equal(ok.stats.mockLeaksInBuild, 0)
+  })
+  test('MSW code or mockServiceWorker.js in react/dist voids the approval and fails', () => {
+    const code = rule4.run(fixture({ 'react/scripts/gates/config.json': CFG, 'react/src/main.tsx': MAIN, 'react/dist/assets/browser-a.js': 'const w=setupWorker(...h);w.start({serviceWorker:{url:"/pos/mockServiceWorker.js"}})' }))
+    assert.ok(has(code, 'mock-in-dist:dist:react/dist/assets/browser-a.js'))
+    assert.ok(has(code, 'non-production:react/src/main.tsx|@/mocks/browser'))
+    const worker = rule4.run(fixture({ 'react/scripts/gates/config.json': CFG, 'react/src/main.tsx': MAIN, 'react/dist/mockServiceWorker.js': '/* Mock Service Worker */' }))
+    assert.ok(has(worker, 'mock-in-dist:dist:react/dist/mockServiceWorker.js'))
+    assert.ok(has(worker, 'non-production:react/src/main.tsx|@/mocks/browser'))
+  })
 })
 
 describe('RULE-5 UI frameworks', () => {
