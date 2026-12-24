@@ -1,0 +1,510 @@
+{
+  "requests": [
+    "action=tgs_pos_get_expiring_products&days=0&hsd_filter=all&nonce=nonce-tgs_pos_nonce",
+    "action=tgs_pos_get_expiring_products&days=0&hsd_filter=has_hsd&nonce=nonce-tgs_pos_nonce",
+    "action=tgs_pos_get_expiring_products&days=0&hsd_filter=all&nonce=nonce-tgs_pos_nonce",
+    "action=tgs_pos_get_expiring_products&days=0&hsd_filter=all&nonce=nonce-tgs_pos_nonce"
+  ],
+  "views": {
+    "390": {
+      "rows": [
+        [
+          "1",
+          "200005",
+          "Đường kính Biên Hòa 1kg",
+          "27.000 đ",
+          "2",
+          "20",
+          "01/02/2027"
+        ],
+        [
+          "2",
+          "100021001",
+          "Sữa Biomil Plus 1 400g",
+          "250.000 đ",
+          "3",
+          "30",
+          "19/12/2026"
+        ],
+        [
+          "3",
+          "160219002",
+          "Bột ăn dặm Gerber",
+          "45.000 đ",
+          "7,5",
+          "0",
+          "22/12/2026"
+        ],
+        [
+          "4",
+          "0089000123",
+          "Bánh quy Cosy 240g",
+          "32.000 đ",
+          "10",
+          "12",
+          "30/12/2026"
+        ],
+        [
+          "5",
+          "200002",
+          "Bột ngũ cốc Calsome",
+          "89.000 đ",
+          "10",
+          "6",
+          "06/01/2027"
+        ],
+        [
+          "6",
+          "200004",
+          "Khăn giấy Pulppy",
+          "18.500 đ",
+          "50",
+          "0",
+          "Chưa có date"
+        ],
+        [
+          "7",
+          "200003",
+          "Nước suối Lavie 500ml",
+          "5.000 đ",
+          "24",
+          "48",
+          "07/01/2027"
+        ]
+      ],
+      "headers": [
+        "#",
+        "SKU",
+        "Sản phẩm",
+        "Giá",
+        "SL",
+        "Tồn max",
+        "HSD"
+      ],
+      "footer": [
+        [
+          "7",
+          "",
+          "",
+          "466.500 đ",
+          "106,5",
+          "116",
+          ""
+        ]
+      ],
+      "meta": "Tổng SKU: 7Có theo dõi: 2Không theo dõi: 5Tổng hàng: 106,5",
+      "summary": "7sản phẩm",
+      "chips": [
+        "SG01 - Sữa bột2",
+        "SG02 - Ăn dặm1"
+      ],
+      "badgeClasses": [
+        "tgs-days-badge tgs-days-normal",
+        "tgs-days-badge tgs-days-critical",
+        "tgs-days-badge tgs-days-critical",
+        "tgs-days-badge tgs-days-warning",
+        "tgs-days-badge tgs-days-warning",
+        "tgs-days-badge tgs-days-normal",
+        "tgs-days-badge tgs-days-normal"
+      ]
+    },
+    "768": {
+      "rows": [
+        [
+          "1",
+          "200005",
+          "Đường kính Biên Hòa 1kg",
+          "27.000 đ",
+          "2",
+          "20",
+          "01/02/2027"
+        ],
+        [
+          "2",
+          "100021001",
+          "Sữa Biomil Plus 1 400g",
+          "250.000 đ",
+          "3",
+          "30",
+          "19/12/2026"
+        ],
+        [
+          "3",
+          "160219002",
+          "Bột ăn dặm Gerber",
+          "45.000 đ",
+          "7,5",
+          "0",
+          "22/12/2026"
+        ],
+        [
+          "4",
+          "0089000123",
+          "Bánh quy Cosy 240g",
+          "32.000 đ",
+          "10",
+          "12",
+          "30/12/2026"
+        ],
+        [
+          "5",
+          "200002",
+          "Bột ngũ cốc Calsome",
+          "89.000 đ",
+          "10",
+          "6",
+          "06/01/2027"
+        ],
+        [
+          "6",
+          "200004",
+          "Khăn giấy Pulppy",
+          "18.500 đ",
+          "50",
+          "0",
+          "Chưa có date"
+        ],
+        [
+          "7",
+          "200003",
+          "Nước suối Lavie 500ml",
+          "5.000 đ",
+          "24",
+          "48",
+          "07/01/2027"
+        ]
+      ],
+      "headers": [
+        "#",
+        "SKU",
+        "Sản phẩm",
+        "Giá",
+        "SL",
+        "Tồn max",
+        "HSD"
+      ],
+      "footer": [
+        [
+          "7",
+          "",
+          "",
+          "466.500 đ",
+          "106,5",
+          "116",
+          ""
+        ]
+      ],
+      "meta": "Tổng SKU: 7Có theo dõi: 2Không theo dõi: 5Tổng hàng: 106,5",
+      "summary": "7sản phẩm",
+      "chips": [
+        "SG01 - Sữa bột2",
+        "SG02 - Ăn dặm1"
+      ],
+      "badgeClasses": [
+        "tgs-days-badge tgs-days-normal",
+        "tgs-days-badge tgs-days-critical",
+        "tgs-days-badge tgs-days-critical",
+        "tgs-days-badge tgs-days-warning",
+        "tgs-days-badge tgs-days-warning",
+        "tgs-days-badge tgs-days-normal",
+        "tgs-days-badge tgs-days-normal"
+      ]
+    },
+    "1366": {
+      "rows": [
+        [
+          "1",
+          "200005",
+          "Đường kính Biên Hòa 1kg",
+          "27.000 đ",
+          "2",
+          "20",
+          "01/02/2027"
+        ],
+        [
+          "2",
+          "100021001",
+          "Sữa Biomil Plus 1 400g",
+          "250.000 đ",
+          "3",
+          "30",
+          "19/12/2026"
+        ],
+        [
+          "3",
+          "160219002",
+          "Bột ăn dặm Gerber",
+          "45.000 đ",
+          "7,5",
+          "0",
+          "22/12/2026"
+        ],
+        [
+          "4",
+          "0089000123",
+          "Bánh quy Cosy 240g",
+          "32.000 đ",
+          "10",
+          "12",
+          "30/12/2026"
+        ],
+        [
+          "5",
+          "200002",
+          "Bột ngũ cốc Calsome",
+          "89.000 đ",
+          "10",
+          "6",
+          "06/01/2027"
+        ],
+        [
+          "6",
+          "200004",
+          "Khăn giấy Pulppy",
+          "18.500 đ",
+          "50",
+          "0",
+          "Chưa có date"
+        ],
+        [
+          "7",
+          "200003",
+          "Nước suối Lavie 500ml",
+          "5.000 đ",
+          "24",
+          "48",
+          "07/01/2027"
+        ]
+      ],
+      "headers": [
+        "#",
+        "SKU",
+        "Sản phẩm",
+        "Giá",
+        "SL",
+        "Tồn max",
+        "HSD"
+      ],
+      "footer": [
+        [
+          "7",
+          "",
+          "",
+          "466.500 đ",
+          "106,5",
+          "116",
+          ""
+        ]
+      ],
+      "meta": "Tổng SKU: 7Có theo dõi: 2Không theo dõi: 5Tổng hàng: 106,5",
+      "summary": "7sản phẩm",
+      "chips": [
+        "SG01 - Sữa bột2",
+        "SG02 - Ăn dặm1"
+      ],
+      "badgeClasses": [
+        "tgs-days-badge tgs-days-normal",
+        "tgs-days-badge tgs-days-critical",
+        "tgs-days-badge tgs-days-critical",
+        "tgs-days-badge tgs-days-warning",
+        "tgs-days-badge tgs-days-warning",
+        "tgs-days-badge tgs-days-normal",
+        "tgs-days-badge tgs-days-normal"
+      ],
+      "exportName": "thong-ke-san-pham-han-dung-22-12-2026.xlsx",
+      "exportSheet": "Dữ liệu",
+      "exportRows": [
+        [
+          "#",
+          "SKU",
+          "Sản phẩm",
+          "Giá",
+          "SL",
+          "Tồn max",
+          "HSD"
+        ],
+        [
+          1,
+          "200005",
+          "Đường kính Biên Hòa 1kg",
+          27000,
+          2,
+          20,
+          "01/02/2027"
+        ],
+        [
+          2,
+          "100021001",
+          "Sữa Biomil Plus 1 400g",
+          250000,
+          3,
+          30,
+          "19/12/2026"
+        ],
+        [
+          3,
+          "160219002",
+          "Bột ăn dặm Gerber",
+          45000,
+          7.5,
+          0,
+          "22/12/2026"
+        ],
+        [
+          4,
+          "0089000123",
+          "Bánh quy Cosy 240g",
+          32000,
+          10,
+          12,
+          "30/12/2026"
+        ],
+        [
+          5,
+          "200002",
+          "Bột ngũ cốc Calsome",
+          89000,
+          10,
+          6,
+          "06/01/2027"
+        ],
+        [
+          6,
+          "200004",
+          "Khăn giấy Pulppy",
+          18500,
+          50,
+          0,
+          "Chưa có date"
+        ],
+        [
+          7,
+          "200003",
+          "Nước suối Lavie 500ml",
+          5000,
+          24,
+          48,
+          "07/01/2027"
+        ],
+        [
+          7,
+          "",
+          "",
+          466500,
+          106.5,
+          116,
+          ""
+        ]
+      ],
+      "filtered": {
+        "#tgs-filter-sku=2000": [
+          "200005",
+          "200002",
+          "200004",
+          "200003"
+        ],
+        "#tgs-filter-product=bột": [
+          "160219002",
+          "200002"
+        ],
+        "#tgs-filter-product=bot": [
+          "Không có sản phẩm phù hợp bộ lọc đang chọn."
+        ],
+        "#tgs-filter-price=45.000": [
+          "160219002"
+        ],
+        "#tgs-filter-quantity=7,5": [
+          "160219002"
+        ],
+        "#tgs-filter-maxqty=30": [
+          "100021001"
+        ],
+        "#tgs-filter-expiry=19/12": [
+          "100021001"
+        ],
+        "#tgs-filter-expiry=còn 0 ngày": [
+          "160219002"
+        ],
+        "#tgs-filter-expiry=không hsd": [
+          "200004"
+        ],
+        "#tgs-filter-expiry=còn -3": [
+          "100021001"
+        ]
+      },
+      "chipFiltered": [
+        "200005",
+        "100021001"
+      ],
+      "chipMeta": "Tổng SKU: 2Có theo dõi: 2Không theo dõi: 0Tổng hàng: 5",
+      "afterReset": 7,
+      "details": {
+        "200004": {
+          "type": "Không theo dõi",
+          "title": "Khăn giấy Pulppy",
+          "summary": "50 sản phẩm trên 1 mốc HSD",
+          "list": [
+            "Hạn dùng: Không HSDSố lượng: 50Chưa có date"
+          ],
+          "closedByEsc": true
+        },
+        "200005": {
+          "type": "Có theo dõi",
+          "title": "Đường kính Biên Hòa 1kg",
+          "summary": "2 sản phẩm trên 2 mốc HSD",
+          "list": [
+            "Hạn dùng: 01/02/2027Số lượng: 1Còn 41 ngày",
+            "Hạn dùng: Không HSDSố lượng: 1Chưa có date"
+          ],
+          "closedByEsc": true
+        },
+        "100021001": {
+          "type": "Có theo dõi",
+          "title": "Sữa Biomil Plus 1 400g",
+          "summary": "3 sản phẩm trên 2 mốc HSD",
+          "list": [
+            "Hạn dùng: 19/12/2026Số lượng: 2Đã quá hạn 3 ngày",
+            "Hạn dùng: 05/01/2027Số lượng: 1Còn 14 ngày"
+          ],
+          "closedByEsc": true
+        },
+        "160219002": {
+          "type": "Không theo dõi",
+          "title": "Bột ăn dặm Gerber",
+          "summary": "7,5 sản phẩm trên 2 mốc HSD",
+          "list": [
+            "Hạn dùng: 29/12/2026Số lượng: 2,5Còn 7 ngày",
+            "Hạn dùng: 22/12/2026Số lượng: 5Còn 0 ngày"
+          ],
+          "closedByEsc": true
+        }
+      },
+      "sortedByPriceAsc": [
+        "200003",
+        "200004",
+        "200005",
+        "0089000123",
+        "160219002",
+        "200002",
+        "100021001"
+      ],
+      "sortedByHsdAsc": [
+        "200004",
+        "100021001",
+        "160219002",
+        "0089000123",
+        "200002",
+        "200003",
+        "200005"
+      ],
+      "hasHsdRows": [
+        "100021001",
+        "160219002",
+        "0089000123",
+        "200002",
+        "200003",
+        "200005"
+      ]
+    }
+  }
+}

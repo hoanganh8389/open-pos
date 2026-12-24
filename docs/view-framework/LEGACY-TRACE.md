@@ -33,3 +33,8 @@ A scoped report requires at least one plugin JavaScript response with status 200
 ## Lô 22/12
 
 Lô gỡ JS MIGRATE ngày 22/12 không đụng bốn tệp UNKNOWN. test-legacy-script-loader (6/6 trên WP tạm) vẫn chốt bốn đường dẫn không vào hàng đợi script ở năm route POS cũ và trang pos-expiring. e2e:wp (3/3) ghi nhận vỏ React không yêu cầu bốn tệp này và không yêu cầu tệp nào trong lô 14 JS. Vẫn cần HAR camera, chọn lô, plugin ngoài và thiết bị thật như trên.
+
+## Theo dõi sản phẩm · 22/12
+
+Gỡ cụm Pos Expiring (pos-expiring.php, pos-layout-common.php, 3 partial, 12 JS, 3 CSS) không đụng bốn tệp UNKNOWN: ajax.js, gift-product-functions.js, tgs-barcode-scanner.js, tgs-pos-lot-handler.js vẫn ở assets/js và vẫn trong ZIP phát hành. test-legacy-route-parity (PHP CLI) chốt bốn tệp còn nguyên. Đếm mới trên mẫu số 91: 82 REMOVE + 5 MIGRATE + 4 UNKNOWN, còn 9. Vẫn cần HAR camera, chọn lô và plugin ngoài như mục trên trước khi phân loại bốn tệp này.
+

@@ -275,7 +275,7 @@ export const rule5 = {
       const files = ctx.files.filter(f => /^assets\/js\//.test(f) && fw.file.test(f))
       if (!files.length) continue
       stats.legacyFrameworksShipped++
-      findings.push(finding('RULE-5', { key: 'legacy-framework:' + fw.name, file: files[0], line: 1, severity: 'medium', message: fw.name + ' ships next to React for PHP pages (' + files.map(f => f + ' ' + (classes.get(f) ?? 'unclassified')).join(', ') + ')', action: 'Retire with the remaining MIGRATE PHP pages (pos-expiring, recon gate, QR admin).' }))
+      findings.push(finding('RULE-5', { key: 'legacy-framework:' + fw.name, file: files[0], line: 1, severity: 'medium', message: fw.name + ' ships next to React for PHP pages (' + files.map(f => f + ' ' + (classes.get(f) ?? 'unclassified')).join(', ') + ')', action: 'Retire with the remaining MIGRATE PHP pages (recon gate, QR admin).' }))
     }
     return { stats, findings }
   },

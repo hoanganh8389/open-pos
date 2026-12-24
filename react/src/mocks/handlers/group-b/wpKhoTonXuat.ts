@@ -4,6 +4,8 @@ import type {
   AdjContext, AdjDetail, AdjDraft, AdjProduct, AdjRow, LedgerRow, MovedItem, StockCard, StockDoc, StockRow,
 } from '@/api/khoTonXuat'
 import { wpRestUrl } from '@/api/wpRest'
+import type { ExpiringPayload } from '@/api/expiringProducts'
+import expiringFixture from '../../fixtures/expiring-products.json'
 import { localBusinessDate } from '@/features/checkout/checkout'
 
 // 🧪 Máy thật: tgs_pos REST tgs-pos/v1 (TGS_POS_Kho_Ton_Xuat_Rest) — đọc sổ kho website, tạo phiếu xuất điều chỉnh chạy đúng handler
@@ -101,7 +103,27 @@ export function resetWpKhoTonXuatMock() {
 
 const today = () => localBusinessDate()
 
+// [2026-12-22] Theo dõi sản phẩm: cùng tệp mẫu đã chạy qua trang PHP cũ (fixtures/expiring-products.legacy.json là kết quả trang cũ).
+// has_hsd: máy chủ bỏ dòng không HSD và sản phẩm không còn dòng nào (TGS_POS_Expiring_Products::matches_expiry_filter).
+function expiringPayload(hsd: string): ExpiringPayload {
+  const base = expiringFixture as unknown as ExpiringPayload
+  if (hsd !== 'has_hsd') return base
+  const products = base.products
+    .map((p) => {
+      const entries = p.expiry_entries.filter((e) => e.days_remaining !== null)
+      const qty = entries.reduce((s, e) => s + e.quantity, 0)
+      return { ...p, expiry_entries: entries, total_qty: qty, total_entries: entries.length, total_lots: entries.length }
+    })
+    .filter((p) => p.expiry_entries.length > 0)
+  return { ...base, hsd_filter: 'has_hsd', products }
+}
+
 export const wpKhoTonXuatHandlers = [
+  http.get(wpRestUrl('/expiring-products'), ({ request }) => {
+    const hsd = new URL(request.url).searchParams.get('hsd_filter') ?? 'all'
+    if (hsd !== 'all' && hsd !== 'has_hsd') return wpError(400, 'rest_invalid_param', 'Tham số không hợp lệ: hsd_filter')
+    return HttpResponse.json(expiringPayload(hsd))
+  }),
   http.get(wpRestUrl('/stock-report'), () => HttpResponse.json({ rows: STOCK, shop: 'Shop Hoàn Kiếm (giả)' })),
   http.get(wpRestUrl('/stock-report/moved'), ({ request }) => {
     const u = new URL(request.url)

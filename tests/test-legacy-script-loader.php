@@ -24,9 +24,14 @@ function check_loader($label, $positive, $enqueue)
     $scripts = wp_scripts();
     $scripts->all_deps($scripts->queue);
     $unknown = ['ajax.js', 'gift-product-functions.js', 'tgs-barcode-scanner.js', 'tgs-pos-lot-handler.js'];
-    $retired = ['pos-bctk-reports.js', 'pos-return-payment-modal.js', 'pos-vietinbank-transactions.js', 'pos-stock-max.js', 'pos-stock-max-new.js', 'pos-stock-report.js', 'pos-internal-transfers.js', 'pos-order-recon.js', 'pos-shift-close.js'];
+    $retired = ['pos-bctk-reports.js', 'pos-return-payment-modal.js', 'pos-vietinbank-transactions.js', 'pos-stock-max.js', 'pos-stock-max-new.js', 'pos-stock-report.js', 'pos-internal-transfers.js', 'pos-order-recon.js', 'pos-shift-close.js',
+        // Theo dõi sản phẩm 22/12: Pos Expiring moved to React; the shared PHP layout and these twelve are gone.
+        'pos-ui-system.js', 'pos-pagination.js', 'pos-order-detail-modal.js', 'pos-return-modal.js', 'pos-table-excel-tools.js',
+        'pos-column-resizer.js', 'pos-smart-grid.js', 'pos-tab-sync.js', 'pos-mobile-subpage.js', 'pos-return-tax-preview.js',
+        'pos-font-scale.js', 'pos-auto-reload.js'];
     $pluginPath = wp_parse_url(TMDPOS_PLUGIN_URL, PHP_URL_PATH);
-    $seenPositive = false;
+    // 'jquery' = the front loader adds no plugin script at all; only the core jQuery handle is expected.
+    $seenPositive = $positive === 'jquery' && in_array('jquery', $scripts->queue, true);
     foreach (array_unique(array_merge($scripts->queue, $scripts->to_do)) as $handle) {
         $path = wp_parse_url($scripts->registered[$handle]->src ?? '', PHP_URL_PATH);
         if (!is_string($path) || !str_starts_with($path, $pluginPath . 'assets/js/')) continue;
@@ -43,12 +48,13 @@ function check_loader($label, $positive, $enqueue)
 // Exercise the current plugin callbacks without creating pages in the database.
 $loader = (new ReflectionClass(Tmdpos_Init::class))->newInstanceWithoutConstructor();
 $routes = [
-    'pos' => 'pos-font-scale.js',
-    'pos-stock-card' => 'pos-auto-reload.js',
-    'pos-stock-max-existing' => 'pos-auto-reload.js',
-    'pos-vietinbank-transactions' => 'pos-auto-reload.js',
-    // Pos Expiring has no React route and still renders the shared PHP layout.
-    'pos-expiring' => 'pos-font-scale.js',
+    // Since 22/12 POS front pages enqueue no plugin script (font-scale / auto-reload retired with the PHP layout).
+    'pos' => 'jquery',
+    'pos-stock-card' => 'jquery',
+    'pos-stock-max-existing' => 'jquery',
+    'pos-vietinbank-transactions' => 'jquery',
+    // Pos Expiring now redirects to the React route expiring-products.
+    'pos-expiring' => 'jquery',
 ];
 foreach ($routes as $slug => $positive) {
     $query = new WP_Query();

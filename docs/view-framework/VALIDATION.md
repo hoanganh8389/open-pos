@@ -742,11 +742,11 @@ Rà mã thấy câu `IN()` chỉ ghép số đã `intval` hoặc placeholder c�
 
 | ID | Mức | Vị trí | Bằng chứng | Xử lý |
 |---|---|---|---|---|
-| SEC-01 | Cao | `includes/class-tgs-pos-permission.php:154` | Chế độ phân quyền site tắt là mặc định. Khi đó `current_user_can_use_pos()` trả true cho mọi người đã đăng nhập. Subscriber gọi được 199 endpoint (REST và AJAX có nonce). Trong đó có lệnh ghi: `POST /settings` (tên shop và logo in trên hoá đơn), `shop-theme`, cài đặt sổ quỹ, `stock-max` và `cash-transfers`. | Chỉ báo cáo. Hàm này nằm trên đường bán (ajax-order, ajax-return), luật I-0. Cần chủ sản phẩm chốt: bật mặc định chế độ phân quyền, hoặc đòi capability riêng cho lệnh ghi. |
-| SEC-02 | Cao | như SEC-01 | Nhân viên site 3 gọi site 2 được 199 endpoint, tức đọc và ghi dữ liệu shop khác. | Như SEC-01. |
-| SEC-03 | Cao | như SEC-01 | Tài khoản mạng không có vai trò ở site nào vẫn gọi được 199 endpoint. | Như SEC-01. |
+| SEC-01 | Cao | `includes/class-tgs-pos-permission.php:154` | Chế độ phân quyền site tắt là mặc định. Khi đó `current_user_can_use_pos()` trả true cho mọi người đã đăng nhập. Subscriber gọi được 199 endpoint (REST và AJAX có nonce). Trong đó có lệnh ghi: `POST /settings` (tên shop và logo in trên hoá đơn), `shop-theme`, cài đặt sổ quỹ, `stock-max` và `cash-transfers`. | **Đã sửa** ở nhánh `feat/pos-va-quyen-ban-hang` (mục "Vá quyền bán hàng" bên dưới). |
+| SEC-02 | Cao | như SEC-01 | Nhân viên site 3 gọi site 2 được 199 endpoint, tức đọc và ghi dữ liệu shop khác. | **Đã sửa** ở nhánh `feat/pos-va-quyen-ban-hang` (mục "Vá quyền bán hàng" bên dưới). |
+| SEC-03 | Cao | như SEC-01 | Tài khoản mạng không có vai trò ở site nào vẫn gọi được 199 endpoint. | **Đã sửa** ở nhánh `feat/pos-va-quyen-ban-hang` (mục "Vá quyền bán hàng" bên dưới). |
 | SEC-06 | Cao | `includes/class-tgs-pos-permission.php:175-185` (dự phòng theo `read` của mọi blog) | Bật chế độ phân quyền nhưng REST màn sau bán vẫn cho người chưa được cấp quyền qua. Trên ZIP gốc, staff3 `POST /settings` site 2 → 200. Ma trận ZIP gốc có 43 lỗi thuộc nhóm này. | **Đã sửa** ở 78466ef2 cho REST màn sau bán. Lớp mới `TGS_POS_Rest_Guard::site_denied()` được gọi trong `can_use()` của 10 lớp REST. Hồi quy nằm ở mục 3 của ma trận. Phần chưa sửa: 71 action AJAX có nonce vẫn mở, và REST đường bán (QR, fallback, customer, einvoice-gateway) không sửa theo I-0. |
-| SEC-07 | Cao, đường bán | `includes/class-tgs-pos-fallback.php:32-46` (`/ticket`), `includes/class-tgs-pos-react-shell.php:680` | Mọi người đã đăng nhập xin được vé SSO mang `pos:sell`. Kế toán tự tạo tài khoản `viewer` với các quyền trong vé. **Chạy local-staging thấy subscriber site 2 bán được đơn MAU01BT10009, đã ghi sổ.** | Chỉ báo cáo (I-0). Đề xuất: chỉ cấp vé khi `current_user_can_use_pos()` đúng, hoặc khi người dùng được cấp quyền site. |
+| SEC-07 | Cao, đường bán | `includes/class-tgs-pos-fallback.php:32-46` (`/ticket`), `includes/class-tgs-pos-react-shell.php:680` | Mọi người đã đăng nhập xin được vé SSO mang `pos:sell`. Kế toán tự tạo tài khoản `viewer` với các quyền trong vé. **Chạy local-staging thấy subscriber site 2 bán được đơn MAU01BT10009, đã ghi sổ.** | **Đã sửa** ở nhánh `feat/pos-va-quyen-ban-hang` (mục "Vá quyền bán hàng" bên dưới). |
 | SEC-08 | Cao, phía kế toán | module `pos` của open-ketoan | Vé của nhân viên shop 3 (`branch_code` MAU02) đọc được đơn MAU01 (200) và **bán được trên MAU01** (201, ghi sổ). Tài khoản này chưa mở ca, chưa bán, chưa được gán MAU01. | Ngoài phạm vi tgs_pos. Báo chủ repo kế toán. |
 | SEC-04 | Thấp | `includes/class-tgs-pos-activity-hook.php:28-43` | Hook ghi nhật ký ưu tiên 1 nhận yêu cầu không nonce, không capability (ví dụ `tgs_pos_save_transfer`, `save_po_request`, `save_internal_transfer`, `update_*`, `stock_max_export`). Có thể giả dòng nhật ký hoặc bị CSRF. `check_payment_status` không có nonce (đường bán). | Chỉ báo cáo. |
 | SEC-05 | Trung bình | `include/class-tmdpos-init.php:57-58, 622` | Action nopriv `tgs_pos_log_logout_reason` cho người ẩn danh ghi vào tệp công khai `uploads/.../tgs-pos-logout.log`. Tệp có trần 1 MB, quá trần thì bị xoá. `check_session` đúng thiết kế, `vtb_list` có nonce. | Chỉ báo cáo. Đề xuất: bỏ nopriv hoặc ghi ra ngoài thư mục công khai. |
@@ -1040,3 +1040,116 @@ Phát hiện, chưa sửa (cần chủ quyết):
 - Nhật ký jsonl dựa vào .htaccess + index.html; nginx không đọc .htaccess. Dữ liệu ghi đã bỏ PII ngoài user id.
 - POS-TEST-05: không tái hiện được, chưa có nguyên nhân (xem REGRESSIONS.md).
 
+## Theo dõi sản phẩm sang React và gỡ cụm Pos Expiring · 22/12/2026 · feat/pos-react-theo-doi-san-pham
+
+Nhánh từ feat/pos-tich-hop-framework-dot1 @52973b95, worktree riêng. Không đụng tệp đường bán, logic bán hay sổ (I-0); không gọi tsm; REST mới dùng permission_callback can_use (TGS_POS_Rest_Guard + TGS_POS_Permission).
+
+Đặc tả trước khi chuyển: chạy thật trang PHP cũ (render PHP CLI + Edge với JS cũ, AJAX trả tệp mẫu) → docs/view-framework/evidence/pos-expiring/legacy-capture.json, dùng làm chuẩn so cho Vitest. Bảng đối chiếu và khác có chủ đích ở MIGRATION.md (mục "Theo dõi sản phẩm sang React và gỡ cụm Pos Expiring").
+
+| Kiểm | Kết quả |
+|---|---|
+| php -l mọi tệp PHP theo dõi bởi Git | 187 tệp, 0 lỗi |
+| tests/test-legacy-route-parity.php (PHP CLI) | 71/71: pos-expiring.php 302 về /pos/expiring-products/?hsd_filter=has_hsd, iframe và compact_embed trả 410 kèm link _top; 19 tệp đã gỡ không còn tệp và không còn tên trong nguồn phát hành; init gọi redirect_retired, không còn chuỗi template; loader front không còn nạp font-scale / auto-reload; giữ pos-theme-accent, pos-sidebar; 4 UNKNOWN còn nguyên |
+| npm run check | đạt: tsc, eslint, architecture, contract:check ("OpenAPI fingerprint matches and 43 direct POS call sites are documented"), Vitest 166 tệp / 1513 test |
+| expiringProducts.test.tsx | 18/18 (so trang cũ: thứ tự + chữ từng ô, màu, chip, lọc cột, nhóm, chi tiết, sắp xếp, Excel; màn: tải, lọc + nhóm + xoá, sắp xếp 3 trạng thái, has_hsd gọi lại máy chủ, hộp chi tiết Esc + trả focus, Excel khoá bấm đôi, rỗng, 503, 403) |
+| stateMatrix | thêm expiring-products (đang tải, 500, 403, dữ liệu cũ, rỗng) |
+| check-wp-rest-contract.mjs với PHP 8.2 | "89 documented WordPress operations match 93 concrete registrations" |
+| npm run gates | 17/18; FAIL duy nhất GATE-1 p0-without-test:POS-SEC-08 có sẵn trên 52973b95 (chạy cổng trên worktree tạm của 52973b95 cho cùng kết quả 17/18), không do lượt này |
+| npm run gates:test | 23/24; ca hỏng là "all static gates pass against baseline.json" vì cùng GATE-1 POS-SEC-08 có sẵn |
+| Playwright React (E2E_PORT=5283) | 189/189 với 4 worker (thêm 6 test expiring-products + 3 khổ màn). Lượt đầu với số worker mặc định 183/189: 6 test hết giờ (excel-export stock ledger, keyboard điều chỉnh xuất, 2 legacy-report-period, 2 legacy-transfer-links); chạy lại riêng 4 tệp đó 16/16 đạt |
+| Baseline cổng | gỡ 13 mục đã hết thật: 12 legacy-js của lô JS + ajax-no-capability:tgs_pos_get_expiring_products |
+
+Chưa chạy ở lượt này (cần WP, để chạy lúc tích hợp): tests/test-mac-dinh-react.php (đã đổi kỳ vọng: pos-expiring.php → /pos/expiring-products/), tests/test-legacy-script-loader.php (thêm 12 tệp vào danh sách retired, dấu hiệu dương nay là chỉ có jquery), react/e2e-wp/wp-shell.spec.ts (thêm mở /pos/expiring-products, cả 14 tệp lô không được tải), bộ REST multisite tạm. Chưa thử trên WordPress thật route REST mới với dữ liệu global thật.
+
+## Vá quyền bán hàng SEC-01/02/03/07 · 22/12/2026 · feat/pos-va-quyen-ban-hang
+
+PR đường bán riêng (I-0), chủ chốt 22/12 đợt 2: "chỉ thành viên site có vai trò trên subscriber, hoặc được cấp quyền POS; quản trị mạng vẫn qua". Gốc `feat/pos-tich-hop-framework-dot1` 52973b95. Mã kiểm thử 638d40e1. Thử trên máy local.
+
+### Rủi ro khoá ngoài (đọc CSDL site local, chỉ SELECT)
+
+| Site | Bật phân quyền | Dòng cấp quyền | Phiếu local_ledger | Người tạo phiếu | Bị chặn bởi luật mới |
+|---|---|---|---|---|---|
+| 1 (mạng) | không | 0 | 0 | — | — |
+| 2 | không | 0 | 692 | admin (538, quản trị mạng), user_id 0/NULL 154 (phiếu hệ thống / bản sao) | 0 |
+| 3 | không | 0 | 18 | admin (4, quản trị mạng, không là thành viên site 3), user_id 0 14 | 0 |
+| 6, 7 | không | 0 | 0 | — | — |
+
+3 tài khoản: admin (quản trị mạng → qua mọi site), shop3 (administrator site 3 → qua ở site 3, bị chặn ở site khác), 0912345678 (vai trò customer site 2, không có phiếu POS nào → bị chặn, đúng chủ đích). Không thu ngân nào đang bán bị khoá. Chỉ là số của máy local; site thật chưa đo.
+
+### Thiết kế
+
+- Luật nằm một chỗ: `TGS_POS_Permission::site_access_error()`. Chưa đăng nhập → 401 `POS-AUTH-NOT_LOGGED_IN`. Site bật phân quyền → chỉ bảng cấp quyền (như trang POS từ trước, không ngoại lệ). Site tắt (mặc định) → quản trị mạng, hoặc có dòng cấp quyền POS ở site, hoặc `is_user_member_of_blog` + vai trò ở site có quyền ngoài `read` / `level_0` (subscriber và customer không đạt; `tmd_pos_user`, contributor trở lên đạt). Bộ lọc `tgs_pos_user_can_use_pos_site`. Còn lại → 403 `POS-AUTH-FORBIDDEN_SITE`, câu tiếng Việt. Bỏ dự phòng "quyền `read` ở bất kỳ blog nào" (gốc SEC-06). `current_user_can_use_pos()` gọi luật này, nên các chỗ dùng cũ (ajax-order, ajax-return, shop-theme, mobile, plugin hoá đơn) theo cùng luật.
+- `TGS_POS_Rest_Guard`: `rest_request_before_callbacks` cho mọi route `tgs-pos/v1` trừ 3 route ký (cron, ledger-mirror, ketoan-events); `admin_init` ưu tiên 0 cho action `wp_ajax_*` do plugin đăng ký (trừ `AJAX_OPEN`: check_session, log_logout_reason, 4 action quản trị mạng tự kiểm is_super_admin, cron_info). Nonce của từng handler giữ nguyên. Ẩn danh để route tự trả 401 như cũ.
+- Vé: `TGS_POS_React_Shell::ticket()` trả null khi không được dùng POS; trang `/pos/` và trang POS cũ trả 403 kèm mã. REST login-only (fallback, ticket, qr, qr/ready, einvoice/sale, einvoice/return-status) gọi thêm `site_denied()` trong permission_callback.
+- Máy bán: `messageFor('POS-AUTH-FORBIDDEN_SITE')` dùng câu máy chủ, thiếu thì câu cố định. Không đổi cách tính, payload hay luồng bán.
+
+### Kết quả
+
+| Lệnh | Kết quả |
+|---|---|
+| ZIP `git archive` 638d40e1 → thư mục tgs_pos → build-release.ps1 | 598 mục |
+| `POS_SECURITY_DISPOSABLE=1 test-security-matrix.php` qua 6 máy `php -S` + router (WP multisite tạm, MariaDB 10.11.18 cổng 33987) | **2631 đạt, 0 lỗi**. REST: subscriber2, customer2, nobody, staff3_on_site2, admin2_on_site3 bị 403 `POS-AUTH-FORBIDDEN_SITE` ở cả 105 route (525 kiểm); staff2, granted, admin2, network_admin không bị cổng chặn (356 kiểm). AJAX: 132 action × 4 vai trò có nonce bị cổng chặn (528 kiểm). Vé: 20 kiểm POS-SEC-07 (403, không vé, câu tiếng Việt, `/pos/` 403 có mã); 4 vai trò được phép nhận vé `pos:sell` đúng `blog_id`; thu hồi cấp quyền → chặn ngay. KNOWN SEC-01/02/03 = 0 (trước 199 mỗi mục), SEC-04 còn 2 (2 action mở có chủ đích), SEC-05 còn 3 |
+| Lượt 1 (trước sửa trang POS cũ) | 2626/5: trang `/pos/` của người bị chặn trả trang cũ với 200 → sửa `render_access_denied()` trả 403 + mã |
+| 9 bộ REST | 268/268: thiết lập 41, quỹ 46, backoffice 23, đề nghị 51, einvoice-thao-tác 2, ketoan-orders 21, kho-chuyển 34, kho-tồn-xuất 32, react-backoffice 18 |
+| bridge-trace-rest · legacy-script-loader · hiệu-ứng-dịp-lễ · phiếu-chuyển-tiền-theo-shop · hàng-rào-cầu-join · header-menu · mặc-định-react | 8/8 · 6/6 · 20/20 · 10/10 · 14/14 · 9/9 · 14/14 |
+| `test-plugin-lifecycle.php` snapshot (ZIP 52973b95) → compare (ZIP 638d40e1) → cycle | 7/7 (139 bảng, 33 tuỳ chọn site, 9 mạng) · 17/17 |
+| `php -n test-legacy-route-parity.php` · `test-price-rules.php` · `php -l` | 56/56 · tất cả đạt · 191/191 |
+| npm run gates | 17/18: GATE-4 đạt; GATE-1 đỏ vì POS-SEC-08 chưa có test trong repo (có từ trước, chờ chủ quyết) |
+| npm run gates:test | 24/25: canary mới cho cổng AJAX trung tâm đạt; ca "repo thật" đỏ cùng lý do GATE-1 |
+| npm run check | tsc, ESLint, 326 module 0 vòng, Vitest 166 tệp 1493/1493 |
+| E2E_PORT=5281 npx playwright test --workers=3 | 180/180 |
+| E2E_WP_PORT=5291 npm run e2e:wp | 3/3 |
+| npm run build:hybrid | đạt (còn cảnh báo chunk lớn); dist commit sau cùng |
+
+Sau khi chạy: tắt 6 máy php -S, nạp lại dump phase_test trước lượt (177 bảng, 0 người dùng sec_*), trả thư mục plugin thử từ bản tar trước lượt, tắt MariaDB tạm. Không ghi CSDL site thật (chỉ SELECT để đo rủi ro), không đụng kế toán docker 8088. Không chạy lại local-staging kế toán: WP đã từ chối cấp vé trước khi gọi kế toán (mục 2b).
+
+Còn mở: SEC-05 (nopriv ghi log), SEC-08 (kế toán bán chéo chi nhánh, ngoài repo); site bật phân quyền vẫn chặn cả quản trị mạng chưa được cấp (giữ luật cũ của trang POS); số rủi ro khoá ngoài chỉ đo trên máy local.
+
+## Tích hợp đợt 2 · 22/12/2026 · feat/pos-tich-hop-framework-dot2
+
+Nhánh từ feat/pos-tich-hop-framework-dot1 (52973b95), worktree riêng. Gộp --no-ff theo thứ tự: feat/pos-sua-nho-dot2 (03640bf1) → 3e5f14b1, feat/pos-react-theo-doi-san-pham (b18b06f8) → 0a41451c, feat/pos-va-quyen-ban-hang (33e72ea3, đường bán, một commit gộp riêng để vẫn PR riêng theo I-0) → 9af7a340; dist build:hybrid 9a3d5689 (mã đã kiểm). origin/main 46412c83 và origin/dev e3e28c51 không đổi khi fetch nên không gộp thêm.
+
+Xung đột và cách giải:
+
+| Tệp | Cách giải |
+|---|---|
+| include/class-tmdpos-init.php | Giữ bảng tmdpos_legacy_pages() (sửa nhỏ), bỏ nhánh riêng "Pos Expiring còn template thật". Pos Expiring đi chung đường mark_retired_page → redirect_legacy_page → redirect_retired: 302 /pos/expiring-products/ giữ query, trong khung 410 kèm link _top (hành vi nhánh Theo dõi sản phẩm). |
+| tests/test-legacy-route-parity.php (gộp tự động, sửa kỳ vọng) | 0 trang cũ còn template thật; Pos Expiring được kiểm 302 / 410 như mọi trang cũ; loader không còn redirect_retired('pos-expiring.php') riêng: 146 PASS. |
+| react/scripts/gates/baseline.json | Gốc 52973b95 trừ hợp mọi mục các nhánh đã gỡ: GATE-4 −119 (sửa nhỏ 10, Theo dõi 1, vá quyền 108), RULE-7 −21, RULE-8 −12, GATE-5 −1; ghi chú GATE-5 docs/tailieuviettel.text lấy bản sửa nhỏ. Chỉ thêm p0-without-test:POS-SEC-08 (chủ đã duyệt). Kết quả chỉ là dòng xoá so với bản sửa nhỏ. |
+| include/class-tgs-pos-expiring-products.php, includes/class-tgs-pos-kho-ton-xuat-rest.php | AJAX và REST Theo dõi sản phẩm hỏi luật quyền chung (site_denied → TGS_POS_Permission::site_access_error) đúng một lần ở mỗi lớp, thay vì site_denied rồi current_user_can_use_pos (cùng luật, hỏi hai lần). Hành vi không đổi. Cổng trung tâm (rest_request_before_callbacks, admin_init ưu tiên 0) vẫn chặn trước handler; hook nhật ký request_passes chỉ quyết có ghi hay không, chạy sau cổng. |
+| docs (VALIDATION, MIGRATION, CHANGELOG, FRAMEWORK, VIEWS, ACCEPTANCE-CHECKLIST, REGRESSIONS) | Giữ bằng chứng cả hai phía; VIEWS 36/36; POS-SEC-08 giữ ghi chú baseline đã duyệt; GATE-5 lấy bản sửa nhỏ. |
+| react/dist | Không giải từng tệp: giữ tạm một phía, cuối cùng dựng lại bằng build:hybrid và commit sau cùng. |
+
+Cổng tự động trên 9a3d5689 (PHP 8.2.29):
+
+| Lệnh | Kết quả |
+|---|---|
+| npm ci | đạt |
+| npm run check × 2 | cả hai xanh, không timeout: tsc, ESLint, architecture 329 module 0 vòng + 5/5, contract 43 call site, Vitest 167 tệp 1523/1523 |
+| npm run gates · gates:test | 18/18 · 25/25. GATE-4: 75 endpoint REST, 0 public, 0 login-only, 110 action AJAX qua TGS_POS_Rest_Guard::ajax_gate, 2 nopriv, baseline 2. GATE-1: 10 dòng P0, 8 có test, 2 mục baseline (BRANCH_CHANGED, POS-SEC-08 đã duyệt). GATE-7: 298 đăng ký, 0 mất, 2 mới |
+| node --test tools/{reconcile-pos,reconcile-fallback,trace-legacy-scripts}.test.mjs react/scripts/check-api-contract.test.mjs · check-architecture.test.mjs | 17/17 · 5/5 |
+| check-wp-rest-contract.mjs | 89 thao tác có tài liệu khớp 93 đăng ký |
+| php -l mọi tệp PHP tracked | 190/190, 0 lỗi |
+| PHP độc lập | route parity 146 PASS · network-pos-permissions 17 · sec-log-hooks 102 · price-rules 11 PASS · promo-migrate tất cả PASS · de-nghi-uu-tien-ton 5/5 · qr-relay 3/3 |
+| Playwright đầy đủ E2E_PORT=5284 --workers=3, 4 lượt | 192/192 · 191/192 · 192/192 · 192/192 (lượt 3, 4 có --trace retain-on-failure) = 767/768. Lỗi duy nhất: POS-TEST-05 trang trắng ở excel-export.spec.ts:81 (stock-ledger) lượt 2; chưa bắt được trace; chạy riêng 3/3 đạt |
+| npm run e2e:wp (E2E_WP_PORT=5294) | 3/3 (build thường; sau đó dựng lại hybrid) |
+| npm run build:hybrid × 2 | trùng byte (băm cây 19f1c830…), 150 tệp, manifest 137 mục, 138 tham chiếu, 0 thiếu, 0 tệp chứa dev/api, có chunk ExpiringProductsPage |
+| git archive 9a3d5689 → thư mục tgs_pos → build-release.ps1 | ZIP 487 mục, 0 mục docs/, SHA-256 6CEB97C4EF3089A985BDC25349E03AC26387B3BAFFEE877E80AD8F03E5B226BF |
+| ZIP bản trước: git archive 52973b95 → build-release.ps1 của chính 52973b95 | 598 mục, SHA-256 82D3E7E2508C744D3A5CC0CF873E1C658904D4099F33D183D93F0C5AB101BE22 |
+| tools/Test-PosRelease.Tests.ps1 · Test-PosRelease.ps1 -PreviousArchive (ZIP 52973b95) | 7/7 · Archive verified 137 Vite entries · Rollback verified 556 tệp |
+| run-gates --only GATE-5 --zip (ZIP mới) | PASS, 454 mục ZIP quét, 0 mới, 0 baseline cũ |
+
+WordPress multisite tạm (pos-ci-f4e5f9c7, MariaDB 10.11.18 tạm cổng 33987, CSDL phase_test, 3 site, chặn HTTP ngoài, tắt cron). Trước lượt: dump phase_test (177 bảng, 0 người dùng sec_*) và tar thư mục plugin thử.
+
+| Lệnh | Kết quả |
+|---|---|
+| Cài ZIP 52973b95 → test-plugin-lifecycle.php snapshot | 139 bảng, 27 tuỳ chọn site, 9 tuỳ chọn mạng |
+| Cài đè ZIP 9a3d5689 → compare · cycle | 7/7 (cùng bảng, giữ số dòng, 0 đổi cột, 0 tuỳ chọn mới) · 17/17 (tắt / bật toàn mạng) |
+| 9 bộ REST (WP_HOST=localhost, WP_BLOG=2) | 268/268: thiết lập 41, quỹ 46, backoffice 23, đề nghị 51, einvoice-thao-tác 2, ketoan-orders 21, kho-chuyển 34, kho-tồn-xuất 32, react-backoffice 18 |
+| POS_SECURITY_DISPOSABLE=1 test-security-matrix.php qua 6 máy php -S (8765–8770) + router | 2602 đạt, 0 lỗi; liệt kê 110 thao tác REST, 130 action AJAX, nopriv: tgs_pos_vtb_list_transactions, tgs_pos_check_session. KNOWN: SEC-01 0, SEC-02 0, SEC-03 0, SEC-04 1 (check_session không nonce → 200), SEC-05 2 (nopriv check_session → 401, vtb_list_transactions → 403 -1), AJAX-OPEN 8 (check_session, log_logout_reason × 4 vai trò) |
+| test-legacy-script-loader · test-mac-dinh-react · test-header-menu · test-bridge-trace-rest · test-hieu-ung-dip-le · test-phieu-chuyen-tien-theo-shop · test-hang-rao-cau-join | 6/6 · 14/14 · 9/9 · 8/8 · 20/20 · 10/10 · 14/14 |
+| REST GET /tgs-pos/v1/expiring-products trên dữ liệu WP tạm (kịch bản tạm, không commit) | 8/8: route có đăng ký; ẩn danh 401; quản trị mạng all / has_hsd 200, dữ liệu trùng TGS_POS_Expiring_Products::payload (all: 1 sản phẩm, 50 đơn vị; has_hsd: 0); hsd_filter sai 400; người không vai trò 403 POS-AUTH-FORBIDDEN_SITE |
+| HTTP trang cũ Pos Expiring (php -S, quản trị mạng) | /shop2/pos-expiring/ → 302 /shop2/pos/expiring-products/; ?hsd_filter=has_hsd giữ query; ?compact_embed=1 → 410 kèm link _top; ẩn danh → 302 trang đăng nhập |
+| Trang mạng "POS Site Permissions" (settings.php?page=tgs-pos-site-permissions) | Quản trị mạng 200, liệt kê đủ site 1/2/3; quản trị site 3 (không phải quản trị mạng) 403 ở cổng lõi manage_network; gọi thẳng callback plugin cũng 403 (7/7). Chạy trong tiến trình với cổng của wp-admin/network/admin.php: WP tạm thiếu wp-admin/network/*.php và wp-includes/class-wp-admin-bar.php nên không mở được qua HTTP. |
+
+Sau khi chạy: tắt 6 máy php -S; xoá hết bảng phase_test rồi nạp lại dump trước lượt (DROP DATABASE lỗi vì datadir tạm thiếu mysql.proc), dump lại so với dump trước: 0 dòng khác; trả thư mục plugin thử từ tar (danh sách tệp trùng); tắt MariaDB tạm. Không đụng CSDL site thật, không đụng kế toán docker.
