@@ -45,6 +45,8 @@ export const RULE_SOURCES = [
 /** PHP rules mirrored in TypeScript, and the test that proves both give the same numbers. */
 export const DUAL_RULES = [
   { rule: 'VAT split and book amounts', ts: 'react/packages/pos-core/src/tax.ts', php: 'functions/class-tgs-pos-money.php', parity: 'react/packages/pos-core/src/tax.legacy.test.ts', fixture: 'react/scripts/spike-thue/php-results.json' },
+  // [2026-12-24 Võ Hoàng] G5 — luật kiểm đơn TS ↔ PHP, đối chiếu bằng ~1.000 giỏ mẫu (TG) (đóng góp)
+  { rule: 'Order draft validation (G5 local source)', ts: 'react/packages/pos-core/src/orderRules.ts', php: 'includes/class-tgs-pos-order-rules.php', parity: 'react/packages/pos-core/src/orderRules.golden.test.ts', fixture: 'tests/golden-carts/gio-mau.json' },
   { rule: 'Unit price by sale unit', ts: 'react/packages/pos-core/src/units.ts', php: 'functions/class-tgs-pos-price-list.php', parity: null, fixture: null },
 ]
 
