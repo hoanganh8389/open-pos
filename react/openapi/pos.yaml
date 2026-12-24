@@ -1053,8 +1053,8 @@ paths:
       summary: Ghi gốc đơn bán ở WP — luật kiểm đơn (bản PHP của pos-core orderRules), tồn, số phiếu, sổ + hộp thư đi G6 một giao dịch
       description: >-
         Chỉ khi shop ở nguồn `local` (mặc định ketoan → 409 POS_SOURCE_KETOAN). Trước G8 chỉ tiền mặt; voucher / đổi điểm, giảm tay / quà
-        tay, ship thu hộ bị chặn (422, error.details.reason = POS_ORDER_RULES, details.issues = danh sách mã luật). Thiếu tồn → 409
-        OUT_OF_STOCK (details.skus). Bắt buộc mở ca (BH17) mà chưa có ca WP → 409 SHIFT_NOT_OPEN. reservedCode không dùng được (máy khác,
+        tay, ship thu hộ bị chặn (422, error.details = { reason: POS_<mã luật>, items: [{ sku, lineId }], issues } như module pos kế toán).
+        Thiếu tồn → 409, details = { reason: POS_STOCK_SHORT, items: [{ sku, need, have }] }. Bắt buộc mở ca (BH17) mà chưa có ca WP → 409 SHIFT_NOT_OPEN. reservedCode không dùng được (máy khác,
         dải hết hạn, đã dùng) thì WP cấp số mới — không chặn bán vì số. Gửi lại cùng id đơn → 200 + Idempotent-Replayed: true, đúng phản hồi
         lần đầu. Kênh lạ → 400 reason POS_SALE_SOURCE.
       security: [{ wpCookie: [] }]

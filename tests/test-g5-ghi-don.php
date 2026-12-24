@@ -188,7 +188,7 @@ $rules = [
 ];
 foreach ($rules as $name => [$over, $code]) {
     [$st, $d] = $post($draft($over + ['reservedCode' => $codes[1]]));
-    check("luật: {$name}", $st === 422 && ($d['code'] ?? '') === $code && ($d['error']['details']['reason'] ?? '') === 'POS_ORDER_RULES' && !empty($d['error']['message']), "$st " . wp_json_encode($d));
+    check("luật: {$name}", $st === 422 && ($d['code'] ?? '') === $code && ($d['error']['details']['reason'] ?? '') === 'POS_' . $code && is_array($d['error']['details']['items'] ?? null) && !empty($d['error']['message']), "$st " . wp_json_encode($d));
 }
 check('đơn bị luật từ chối: không dòng đơn, không hộp thư, không tốn số', [$count('local_orders'), $count('outbox'), $count('code_uses')] === $before);
 [$st, $d] = $post($draft(['saleSource' => 'KENH-KHONG-CO']));
@@ -198,7 +198,10 @@ check('thân thiếu id UUID → 400', $st === 400, "$st");
 
 /* ---------------- tồn ---------------- */
 [$st, $d] = $post($draft(['lines' => [['lineId' => 'l1', 'sku' => 'G5T-SP2', 'unitName' => 'Gói', 'unitQty' => 5, 'clientUnitPrice' => 22000]], 'clientTotal' => 110000, 'payment' => ['mode' => 'cash', 'cashGiven' => 110000]]));
-check('thiếu tồn (SP2 còn 4, bán 5) → 409 OUT_OF_STOCK, kèm mã', $st === 409 && ($d['code'] ?? '') === 'OUT_OF_STOCK' && ($d['error']['details']['skus'][0]['sku'] ?? '') === 'G5T-SP2', "$st " . wp_json_encode($d));
+check('thiếu tồn (SP2 còn 4, bán 5) → 409, details { reason: POS_STOCK_SHORT, items: [{ sku, need 5, have 4 }] }', $st === 409 && ($d['code'] ?? '') === 'OUT_OF_STOCK' && ($d['error']['details']['reason'] ?? '') === 'POS_STOCK_SHORT'
+    && ($d['error']['details']['items'][0]['sku'] ?? '') === 'G5T-SP2' && (float) $d['error']['details']['items'][0]['need'] === 5.0 && (float) $d['error']['details']['items'][0]['have'] === 4.0, "$st " . wp_json_encode($d));
+[$st, $d] = $post($draft(['lines' => [['lineId' => 'n1', 'sku' => 'G5T-NOTAX', 'unitName' => 'Cái', 'unitQty' => 1, 'clientUnitPrice' => 10000]], 'clientTotal' => 10000]));
+check('luật: mã hàng của dòng lỗi nằm ở details.items (TAX_NOT_DECLARED → G5T-NOTAX, dòng n1)', $st === 422 && ($d['error']['details']['items'] ?? null) === [['sku' => 'G5T-NOTAX', 'lineId' => 'n1']], "$st " . wp_json_encode($d));
 $d2 = $draft(['lines' => [['lineId' => 'l1', 'sku' => 'G5T-SP1', 'unitName' => 'thùng', 'unitQty' => 1, 'clientUnitPrice' => 1200000]], 'clientTotal' => 1200000, 'payment' => ['mode' => 'cash', 'cashGiven' => 1200000], 'reservedCode' => $codes[1], 'customer' => ['retail' => true]]);
 [$st, $d] = $post($d2);
 check('ĐVT thùng (tỉ lệ 12, viết thường vẫn nhận) → 201, tồn SP1 28 → 16', $st === 201 && $stock('G5T-SP1') === 16.0 && ($d['data']['order']['customer']['name'] ?? '') === 'Khách lẻ', "$st " . substr(wp_json_encode($d), 0, 400));

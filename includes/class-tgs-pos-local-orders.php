@@ -257,8 +257,13 @@ final class TGS_POS_Local_Orders
         ];
         $res = TGS_POS_Order_Rules::check(self::rule_draft($draft), $ctx);
         if (!$res['ok']) {
+            // Khuôn lỗi của module pos kế toán: details { reason: POS_<mã>, items } — máy bán đổi về mã <mã>, details = items (client.ts toApiErrorBody).
             $first = $res['issues'][0];
-            return TGS_POS_Local_Api::fail((string) $first['code'], self::rule_message((string) $first['code'], $first['sku'] ?? ''), 422, ['reason' => 'POS_ORDER_RULES', 'issues' => $res['issues']]);
+            $items = [];
+            foreach ($res['issues'] as $i) {
+                if ($i['code'] === $first['code'] && isset($i['sku'])) $items[] = ['sku' => (string) $i['sku'], 'lineId' => (string) ($i['lineId'] ?? '')];
+            }
+            return TGS_POS_Local_Api::fail((string) $first['code'], self::rule_message((string) $first['code'], $first['sku'] ?? ''), 422, ['reason' => 'POS_' . $first['code'], 'items' => $items, 'issues' => $res['issues']]);
         }
 
         // Kênh bán (NT-BH-031): mã lạ / đã ngừng → 400 như kế toán; không gửi = kênh đầu danh sách (Gần shop).
@@ -286,10 +291,11 @@ final class TGS_POS_Local_Orders
             $short = [];
             foreach (TGS_POS_Doc_Lap_Rest::stock_rows(array_keys($need), (int) get_current_blog_id()) as $s) {
                 $q = $need[(string) $s['sku']] ?? 0;
-                if ($q > (float) $s['available'] + 0.0000001) $short[] = ['sku' => (string) $s['sku'], 'need' => $q, 'available' => $s['available']];
+                if ($q > (float) $s['available'] + 0.0000001) $short[] = ['sku' => (string) $s['sku'], 'need' => $q, 'have' => $s['available']];
             }
             if ($short) {
-                return TGS_POS_Local_Api::fail('OUT_OF_STOCK', 'Không đủ tồn: ' . implode(', ', array_column($short, 'sku')) . '.', 409, ['skus' => $short]);
+                // Như kế toán NT-BH-021 (POS_STOCK_SHORT, items { sku, need, have }): máy bán ghép tên hàng, số cần / tồn.
+                return TGS_POS_Local_Api::fail('OUT_OF_STOCK', 'Không đủ tồn: ' . implode(', ', array_column($short, 'sku')) . '.', 409, ['reason' => 'POS_STOCK_SHORT', 'items' => $short]);
             }
             return self::write($draft, $id, $date, $device, $key, $res, $products, $shift_id, $branch, $cash, $source_name);
         } finally {
