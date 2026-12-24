@@ -24,7 +24,7 @@ final class TGS_POS_Local_Api
 {
     const NS = 'tgs-pos/v1';
     /** Tăng khi đổi lược đồ bảng G5 (dbDelta chạy lại một lần). */
-    const SCHEMA_VERSION = '2026-12-24.1';
+    const SCHEMA_VERSION = '2026-12-24.2';
     const SCHEMA_OPTION = 'tgs_pos_local_schema';
     const ERR_SOURCE = 'POS_SOURCE_KETOAN';
 
@@ -120,6 +120,14 @@ final class TGS_POS_Local_Api
         return $wpdb->prefix . 'tgs_pos_' . $name;
     }
 
+    /** Bảng G5 đã có ở blog đang đứng (đọc, không tạo — đường đọc của shop ketoan không dựng bảng). */
+    public static function has_table($name)
+    {
+        global $wpdb;
+        $t = self::table($name);
+        return $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($t))) === $t;
+    }
+
     /** Dựng / nâng bảng G5 của blog đang đứng (ngoài giao dịch). */
     public static function ensure_schema()
     {
@@ -164,6 +172,65 @@ final class TGS_POS_Local_Api
                 used_at datetime NOT NULL,
                 PRIMARY KEY  (code),
                 KEY order_id (order_id)
+            ) {$c};",
+            // Đơn ghi gốc ở WP (TGS_POS_Local_Orders): một id đơn một dòng — gửi trùng trả lại đúng phản hồi đã lưu (khoá idempotency).
+            "CREATE TABLE {$t('local_orders')} (
+                order_id varchar(64) NOT NULL,
+                idem_key varchar(100) NOT NULL DEFAULT '',
+                request_hash char(64) NOT NULL DEFAULT '',
+                code varchar(32) NOT NULL,
+                device_id varchar(64) NOT NULL DEFAULT '',
+                user_id bigint unsigned NOT NULL DEFAULT 0,
+                shift_id varchar(64) NOT NULL DEFAULT '',
+                business_date date NOT NULL,
+                total bigint NOT NULL DEFAULT 0,
+                cash_in bigint NOT NULL DEFAULT 0,
+                ledger_sale_id bigint unsigned NOT NULL DEFAULT 0,
+                response longtext NOT NULL,
+                created_at datetime NOT NULL,
+                PRIMARY KEY  (order_id),
+                UNIQUE KEY code (code),
+                KEY shift_id (shift_id),
+                KEY business_date (business_date)
+            ) {$c};",
+            // Hộp thư đi (G6): chứng từ gốc chờ gửi kế toán; ghi CÙNG giao dịch với sổ. Một chứng từ một dòng / chủ đề.
+            "CREATE TABLE {$t('outbox')} (
+                outbox_id bigint unsigned NOT NULL AUTO_INCREMENT,
+                topic varchar(32) NOT NULL,
+                ref_id varchar(64) NOT NULL,
+                ref_code varchar(32) NOT NULL DEFAULT '',
+                payload longtext NOT NULL,
+                status varchar(16) NOT NULL DEFAULT 'pending',
+                attempts int unsigned NOT NULL DEFAULT 0,
+                next_at datetime NOT NULL,
+                last_error text NULL,
+                receipt longtext NULL,
+                created_at datetime NOT NULL,
+                sent_at datetime NULL,
+                PRIMARY KEY  (outbox_id),
+                UNIQUE KEY topic_ref (topic, ref_id),
+                KEY status_next (status, next_at)
+            ) {$c};",
+            // Ca bán của shop nguồn `local` (chốt 24/12 ý 5: chốt ca ở WP). open_slot = 1 khi mở, NULL khi đã chốt: khoá duy nhất → một ca mở / shop.
+            "CREATE TABLE {$t('shifts')} (
+                shift_id varchar(64) NOT NULL,
+                status varchar(8) NOT NULL DEFAULT 'open',
+                open_slot tinyint unsigned NULL DEFAULT 1,
+                user_id bigint unsigned NOT NULL DEFAULT 0,
+                cashier varchar(191) NOT NULL DEFAULT '',
+                business_date date NOT NULL,
+                opened_at datetime NOT NULL,
+                opening_cash bigint NOT NULL DEFAULT 0,
+                closed_at datetime NULL,
+                closed_by bigint unsigned NOT NULL DEFAULT 0,
+                counted_cash bigint NULL,
+                expected_cash bigint NULL,
+                forced tinyint unsigned NOT NULL DEFAULT 0,
+                note text NULL,
+                report longtext NULL,
+                PRIMARY KEY  (shift_id),
+                UNIQUE KEY open_slot (open_slot),
+                KEY opened_at (opened_at)
             ) {$c};",
         ];
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';

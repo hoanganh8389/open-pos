@@ -3,7 +3,7 @@
  * KHOÁ ĐƯỜNG KẾ TOÁN GHI NGƯỢC VÀO SỔ POS (G2 — KE-HOACH-DOC-LAP-KE-TOAN §5, rủi ro "kế toán bị chiếm quyền").
  *
  * Bảng trạng thái bản sao {prefix}tgs_pos_mirror (pg_id, role → ledger_id, entity, version) cho biết AI lập chứng từ:
- *   - nhóm `pos`    : order, return, payment, cash_entry, stock_doc, fallback_order (máy bán lập);
+ *   - nhóm `pos`    : order, return, payment, cash_entry, stock_doc, fallback_order, local_order (máy bán lập);
  *   - nhóm `ketoan` : manual_sale, manual_return (phiếu BH10 / BH11 kế toán lập, cầu nối ghi).
  *
  * Luật chống chéo nguồn chạy ở MỌI shop — quyết định của anh Hoàng 23/12/2026.
@@ -30,7 +30,8 @@ if (!defined('ABSPATH')) {
 
 final class TGS_POS_Ketoan_Guard
 {
-    const POS_ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order'];
+    // [2026-12-24 Võ Hoàng] G5 — local_order: đơn ghi gốc ở WP của shop nguồn local (đóng góp)
+    const POS_ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order', 'local_order'];
     const KETOAN_ENTITIES = ['manual_sale', 'manual_return'];
 
     const R_CROSS = 'cross-source';

@@ -80,6 +80,15 @@ final class TGS_POS_Source_Mode
             return new WP_Error('tgs_pos_source_mode_forbidden', 'Chỉ quản trị mạng được đổi nguồn chứng từ', ['status' => 403]);
         }
         $prev = self::get($blog_id);
+        // [2026-12-24 Võ Hoàng] G5 — chốt anh Hoàng 24/12 ý 5: chỉ đổi nguồn khi shop KHÔNG có ca đang mở (ca WP của shop local; ca kế toán
+        // do cầu nối báo qua bộ lọc tgs_pos_source_mode_shift_open — không có cầu nối thì chỉ xét ca WP) (đóng góp)
+        if ($prev !== $mode) {
+            $open = class_exists('TGS_POS_Local_Shift') && TGS_POS_Local_Shift::has_open($blog_id);
+            $open = (bool) apply_filters('tgs_pos_source_mode_shift_open', $open, $blog_id, $prev, $mode);
+            if ($open) {
+                return new WP_Error('tgs_pos_source_mode_shift_open', 'Cửa hàng đang có ca mở — chốt ca rồi mới đổi nguồn chứng từ.', ['status' => 409]);
+            }
+        }
         if (class_exists('TGS_POS_Site')) {
             TGS_POS_Site::set($blog_id, self::OPTION, $mode);
         } else {

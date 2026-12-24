@@ -42,7 +42,8 @@ final class TGS_POS_Ledger_Mirror
     /** Số lần chạy một chứng từ khi đụng deadlock / chờ khoá quá hạn. */
     const MAX_TRIES = 3;
     /** fallback_order: đơn ghi ở chế độ dự phòng (D4, class-tgs-pos-fallback.php) — bản sao chính thức `order` ghi đè. */
-    const ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order'];
+    // [2026-12-24 Võ Hoàng] G5 — local_order: đơn ghi GỐC ở WP của shop nguồn `local` (TGS_POS_Local_Orders); bản của kế toán không ghi đè (đóng góp)
+    const ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order', 'local_order'];
 
     /** Đang ghi bản sao: hàng rào ghi cho qua, bridge kế toán không hứng (docs 08 §6, §7). */
     private static $mirroring = false;
@@ -107,6 +108,8 @@ final class TGS_POS_Ledger_Mirror
         foreach ($docs as $doc) {
             // [2026-12-23 Nguyễn Văn Thủy] G2 — shop ghi gốc ở POS (tgs_pos_source_mode = local): kế toán không ghi / xoá qua cửa này;
             // chứng từ POS đã có → biên nhận 'mirror_refused', chưa có → không ghi; luôn cảnh báo. Đường dự phòng (fallback) gọi apply() thẳng, không qua đây (đóng góp)
+            // [2026-12-24 Võ Hoàng] G5 — on_write chỉ dành cho người gọi PHP trong tiến trình (Closure); thân JSON không mang được (đóng góp)
+            if (is_array($doc)) unset($doc['on_write']);
             $r = is_array($doc) ? self::refuse_local($doc) : null;
             if ($r === null) $r = self::apply(is_array($doc) ? $doc : []);
             if (is_wp_error($r)) {
@@ -183,6 +186,11 @@ final class TGS_POS_Ledger_Mirror
                 try {
                     self::must($wpdb->query('START TRANSACTION'), 'Mở giao dịch');
                     $result = self::write($pg_id, $entity, $version, !empty($doc['deleted']), $ledgers, (array) ($doc['rows']['items'] ?? []), $doc['rows']['person'] ?? null);
+                    // [2026-12-24 Võ Hoàng] G5 — việc ghi kèm CÙNG giao dịch (đơn gốc WP: dòng idempotency + hộp thư đi G6); lỗi → huỷ cả chứng từ (đóng góp)
+                    if (!is_wp_error($result) && isset($doc['on_write']) && $doc['on_write'] instanceof Closure) {
+                        $extra = ($doc['on_write'])($result);
+                        if (is_wp_error($extra)) $result = $extra;
+                    }
                     if (is_wp_error($result)) {
                         $wpdb->query('ROLLBACK');
                     } else {
@@ -219,14 +227,24 @@ final class TGS_POS_Ledger_Mirror
         $known = [];
         $stored_version = 0;
         $stored_fallback = false;
+        $stored_local = false;
         foreach ((array) self::must($wpdb->get_results($wpdb->prepare("SELECT role, ledger_id, version, entity FROM {$state} WHERE pg_id = %s FOR UPDATE", $pg_id)), 'Đọc bảng trạng thái') as $r) {
             $known[$r->role] = (int) $r->ledger_id;
             $stored_version = max($stored_version, (int) $r->version);
             if ((string) $r->entity === 'fallback_order') $stored_fallback = true;
+            if ((string) $r->entity === 'local_order') $stored_local = true;
             // [2026-12-23 Nguyễn Văn Thủy] G2 — khoá pg:<id> của phiếu kế toán lập (manual_*) không bị chứng từ máy bán ghi đè (đóng góp)
             if (in_array((string) $r->entity, ['manual_sale', 'manual_return'], true)) {
                 return new WP_Error('tgs_mirror_cross_source', 'Khoá pg:<id> thuộc phiếu kế toán lập — không ghi chứng từ máy bán lên', ['status' => 409]);
             }
+        }
+        // [2026-12-24 Võ Hoàng] G5 — đơn gốc WP (local_order): chỉ chính nó ghi lại; chứng từ khác cùng khoá (bản sao kế toán sau khi nhận
+        // đơn qua hộp thư đi, đơn dự phòng…) bỏ qua, giữ nguyên dòng — POS là nơi gốc của chứng từ bán (ADR G0) (đóng góp)
+        if ($stored_local && $entity !== 'local_order') {
+            return ['id' => $pg_id, 'version' => $stored_version, 'skipped' => true, 'refused' => 'local_origin', 'ledger_ids' => $known, 'person_id' => null];
+        }
+        if ($entity === 'local_order' && $known && !$stored_local) {
+            return new WP_Error('tgs_mirror_cross_source', 'Khoá pg:<id> đã có chứng từ khác — không ghi đơn gốc WP lên', ['status' => 409]);
         }
         // Bản dự phòng (D4) luôn nhường bản chính thức, bất kể số bản; dự phòng gửi lại thì ghi đè chính nó.
         if ($stored_fallback && $entity !== 'fallback_order') $stored_version = 0;

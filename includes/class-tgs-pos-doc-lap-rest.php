@@ -190,6 +190,14 @@ final class TGS_POS_Doc_Lap_Rest
             'features' => $set['features'],
             'receipt' => $set['receipt'],
         ];
+        // [2026-12-24 Võ Hoàng] G5 — shop nguồn `local`: ca + số phiếu do WP giữ (TGS_POS_Local_Shift / TGS_POS_Local_Sequence) (đóng góp)
+        if (class_exists('TGS_POS_Local_Api') && TGS_POS_Local_Api::is_local()) {
+            $shift = class_exists('TGS_POS_Local_Shift') ? TGS_POS_Local_Shift::ref() : null;
+            $data['openShift'] = $shift ?: ($set['requireOpenShift'] ? null : $data['openShift']);
+            $device = TGS_POS_Local_Api::device_id($r);
+            $data['reservedCodes'] = ['sale' => class_exists('TGS_POS_Local_Sequence') ? TGS_POS_Local_Sequence::unused_for_device($device) : []];
+            self::$sources['source'] = 'wp-local';
+        }
         self::$sources['catalog'] = self::show_legacy() ? 'bridge+legacy' : 'bridge';
         $data['sources'] = self::$sources; // riêng WP (kế toán không có): nguồn từng phần — payment / channel / setting / catalog
         return self::ok($data);
@@ -356,7 +364,8 @@ final class TGS_POS_Doc_Lap_Rest
      *
      * @return array|WP_Error
      */
-    public static function catalog_items($q)
+    // [2026-12-24 Võ Hoàng] G5 — $skus: chỉ các mã của một đơn (ghi đơn gốc ở WP kiểm giá / thuế / ĐVT theo đúng danh mục này) (đóng góp)
+    public static function catalog_items($q, array $skus = null)
     {
         global $wpdb;
         self::$sources['catalog'] = self::show_legacy() ? 'bridge+legacy' : 'bridge';
@@ -379,16 +388,23 @@ final class TGS_POS_Doc_Lap_Rest
         $where = self::sellable_where($t);
         $params = [];
         $limit = '';
+        if ($skus !== null) {
+            $skus = array_values(array_unique(array_filter(array_map('strval', $skus), 'strlen')));
+            if (!$skus) return [];
+            $where .= ' AND p.global_product_sku IN (' . implode(',', array_fill(0, count($skus), '%s')) . ')';
+            $params = $skus;
+        }
         if ($q !== null) {
             $like = '%' . $wpdb->esc_like($q) . '%';
             $names = [];
+            $words = [];
             foreach (array_filter(preg_split('/\s+/u', $q) ?: []) as $word) {
                 $names[] = 'p.global_product_name LIKE %s';
-                $params[] = '%' . $wpdb->esc_like($word) . '%';
+                $words[] = '%' . $wpdb->esc_like($word) . '%';
             }
             $barcode = self::has_column($t, 'global_product_barcode_main') ? ' OR p.global_product_barcode_main LIKE %s' : '';
             $where .= ' AND (p.global_product_sku LIKE %s' . $barcode . ($names ? ' OR (' . implode(' AND ', $names) . ')' : '') . ')';
-            array_unshift($params, ...($barcode ? [$like, $like] : [$like]));
+            $params = array_merge($params, $barcode ? [$like, $like] : [$like], $words);
             $limit = ' LIMIT ' . (self::SEARCH_LIMIT * 4);
         }
         $sql = "SELECT {$select} FROM `{$t}` p" . ($join_cat ? " LEFT JOIN `{$cat}` c ON c.global_product_cat_id = p.global_product_cat_id" : '')

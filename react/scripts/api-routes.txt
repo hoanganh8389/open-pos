@@ -48,6 +48,7 @@ GET /tgs-pos/v1/internal-transfers/report
 GET /tgs-pos/v1/internal-transfers/{id}
 GET /tgs-pos/v1/ketoan-orders
 GET /tgs-pos/v1/payments/transactions
+GET /tgs-pos/v1/pos/shifts/current
 GET /tgs-pos/v1/qr-config
 GET /tgs-pos/v1/settings
 GET /tgs-pos/v1/shelf-layout
@@ -104,7 +105,10 @@ POST /tgs-pos/v1/einvoice/{saleLedgerId}/recover-no
 POST /tgs-pos/v1/einvoice/{saleLedgerId}/replacement
 POST /tgs-pos/v1/einvoice/{saleLedgerId}/resend
 POST /tgs-pos/v1/internal-transfers/{id}/{op}
+POST /tgs-pos/v1/pos/orders
 POST /tgs-pos/v1/pos/sequences/reserve
+POST /tgs-pos/v1/pos/shifts/close
+POST /tgs-pos/v1/pos/shifts/open
 POST /tgs-pos/v1/qr-config
 POST /tgs-pos/v1/settings
 POST /tgs-pos/v1/shelf-layout
