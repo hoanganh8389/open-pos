@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { NumberCell, parseQty } from './NumberCell'
+import { NumberCell } from './NumberCell'
+import { parseQty } from './parseQty'
 
 function setup(value: number | undefined, format?: 'qty' | 'money') {
   const onCommit = vi.fn()
