@@ -22,6 +22,9 @@ function register_rest_route($namespace, $route, $options) {
 foreach (array_merge(glob(__DIR__ . '/../includes/class-tgs-pos-*-rest.php'), [
     __DIR__ . '/../includes/class-tgs-pos-payment-transactions-gateway.php',
     __DIR__ . '/../includes/class-tgs-pos-qr-config-gateway.php',
+    // [2026-12-24 Võ Hoàng] G5 — route ghi gốc của shop nguồn `local` (đóng góp)
+    __DIR__ . '/../includes/class-tgs-pos-local-api.php',
+    __DIR__ . '/../includes/class-tgs-pos-local-sequence.php',
 ]) as $file) {
     require_once $file;
 }

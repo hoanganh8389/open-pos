@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') exit;
 // [2026-12-24 Võ Hoàng] G5 — kiểm WP cấp số phiếu bán cho shop nguồn `local` (dải 200 số / máy, hết hạn 7 ngày) (đóng góp)
 /**
  * Kiểm TGS_POS_Local_Sequence + cổng quyền TGS_POS_Local_Api::can_sell trên WordPress multisite TẠM (site 2 = shop thử, site 3 = shop khác).
