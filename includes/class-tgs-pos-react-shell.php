@@ -1148,6 +1148,8 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
         <?php endforeach; ?>
         </tbody>
     </table>
+    <?php if (isset($_GET['tgs_manual_error']) && class_exists('TGS_POS_Local_Manual')) : ?><div class="notice notice-error"><p><?php echo esc_html(TGS_POS_Local_Manual::error_text(sanitize_key(wp_unslash($_GET['tgs_manual_error'])))); ?></p></div><?php endif; ?>
+    <?php if (class_exists('TGS_POS_Local_Manual')) TGS_POS_Local_Manual::render_network_section(); ?>
 </div>
         <?php
     }

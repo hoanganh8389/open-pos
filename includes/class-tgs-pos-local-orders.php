@@ -11,8 +11,9 @@
  *  1. Khoá theo id đơn (GET_LOCK) + bảng tgs_pos_local_orders: gửi trùng / gửi song song không ghi hai đơn.
  *  2. Ca: bắt buộc mở ca (cài đặt BH17 requireOpenShift) mà chưa có ca WP → 409 SHIFT_NOT_OPEN.
  *  3. Luật: TGS_POS_Order_Rules::check (bản PHP của pos-core orderRules.ts, giỏ mẫu TS == PHP) trên danh mục / giá / thuế / ĐVT của shop
- *     (TGS_POS_Doc_Lap_Rest::catalog_items). Trước G8: CHỈ tiền mặt (chốt 24/12 ý 3); voucher / đổi điểm chặn (ý 8); giảm tay / quà tay chặn
- *     tới khi có quyền ở WP (bộ lọc tgs_pos_local_allow_manual, mặc định tắt). Lỗi → 422 mã luật đầu tiên + details.issues.
+ *     (TGS_POS_Doc_Lap_Rest::catalog_items). Trước G8: CHỈ tiền mặt (chốt 24/12 ý 3); voucher / đổi điểm chặn (ý 8); giảm tay / quà tay
+ *     chỉ vai trò được cấp ở Mạng → POS React (TGS_POS_Local_Manual, chốt 04/12: không trần, lý do gõ tự do ≤ 200 ký tự, hạ quà bắt lý do).
+ *     Lỗi → 422 mã luật đầu tiên + details.issues.
  *  4. Tồn: khoá từng mã (GET_LOCK theo thứ tự mã) rồi so tồn sổ (TGS_POS_Doc_Lap_Rest::stock_rows) — thiếu → 409 OUT_OF_STOCK
  *     (POS React chặn bán quá tồn, chốt 25/11).
  *  5. Số phiếu: số máy gửi (claim: đúng máy, còn hạn, chưa dùng) hoặc cấp ngay một số (issue_one) — không chặn bán vì số.
@@ -69,7 +70,7 @@ final class TGS_POS_Local_Orders
             'payment' => is_array($d['payment'] ?? null) ? $d['payment'] : ['mode' => ''],
             'clientTotal' => $d['clientTotal'] ?? null,
         ];
-        foreach (['reservedCode', 'shipCollect', 'loyalty'] as $k) {
+        foreach (['reservedCode', 'shipCollect', 'loyalty', 'giftEntitlements'] as $k) {
             if (isset($d[$k])) $out[$k] = $d[$k];
         }
         return $out;
@@ -143,6 +144,8 @@ final class TGS_POS_Local_Orders
             foreach (['isGift', 'giftKey', 'promotionId', 'policyRef', 'manualDiscount', 'manualReason', 'note', 'warehouseCode'] as $k) {
                 if (isset($d[$k])) $line[$k] = $d[$k];
             }
+            $note = self::line_note($d);
+            if ($note !== null) $line['note'] = $note;
             $lines[] = $line;
         }
         $order = [
@@ -230,6 +233,7 @@ final class TGS_POS_Local_Orders
 
         // Ca.
         $require = false;
+        $set = [];
         if (class_exists('TGS_POS_Doc_Lap_Rest')) {
             $set = TGS_POS_Doc_Lap_Rest::sale_setting_bootstrap($branch);
             $require = !empty($set['requireOpenShift']);
@@ -251,7 +255,10 @@ final class TGS_POS_Local_Orders
         $cash = TGS_POS_Local_Shift::cash_method();
         $ctx = [
             'catalog' => $catalog,
-            'allowManual' => (bool) apply_filters('tgs_pos_local_allow_manual', false, get_current_user_id()),
+            // Chốt 24/12 ý 3: quyền giảm tay / quà tay theo vai trò WP (TGS_POS_Local_Manual, cùng nghĩa quyền manualPromo của kế toán).
+            'allowManual' => class_exists('TGS_POS_Local_Manual')
+                ? TGS_POS_Local_Manual::allowed(get_current_user_id(), !empty($set['manualPromo']))
+                : (bool) apply_filters('tgs_pos_local_allow_manual', false, get_current_user_id()),
             'cashMethods' => [$cash['code']],
             'minTotal' => 0,
         ];
@@ -383,34 +390,21 @@ final class TGS_POS_Local_Orders
         return TGS_POS_Local_Api::ok($response, 201);
     }
 
-    /** Câu báo thu ngân theo mã luật. */
+    /** Ghi chú dòng như kế toán lineNote (manual-promo.ts): máy gửi ghi chú riêng thì giữ; không thì "Quà ngoài CTKM: <lý do>" / "Giảm tay: <lý do>". */
+    public static function line_note(array $l)
+    {
+        if (isset($l['note']) && is_scalar($l['note']) && (string) $l['note'] !== '') return (string) $l['note'];
+        $r = TGS_POS_Order_Rules::reason_of($l['manualReason'] ?? null);
+        if ($r === '') return null;
+        if (TGS_POS_Order_Rules::is_manual_gift($l)) return 'Quà ngoài CTKM: ' . $r;
+        if (TGS_POS_Order_Rules::is_manual_discount($l)) return 'Giảm tay: ' . $r;
+        return null;
+    }
+
+    /** Câu báo thu ngân theo mã luật — một bảng với pos-core RULE_MESSAGES (TGS_POS_Order_Rules::MESSAGES). */
     public static function rule_message($code, $sku = '')
     {
-        $m = [
-            'EMPTY_ORDER' => 'Đơn chưa có hàng.',
-            'QTY_INVALID' => 'Số lượng không hợp lệ',
-            'NOT_SELLABLE' => 'Mã không bán được ở cửa hàng',
-            'TAX_NOT_DECLARED' => 'Mã chưa khai thuế suất',
-            'UNIT_UNKNOWN' => 'Đơn vị tính không có trong danh mục',
-            'NO_PRICE' => 'Mã chưa có giá bán',
-            'PRICE_CHANGED' => 'Giá đã đổi — tải lại danh mục',
-            'GIFT_WITHOUT_POLICY' => 'Quà không thuộc chương trình',
-            'MANUAL_DISCOUNT' => 'Chưa có quyền giảm tay / quà tay ở chế độ bán độc lập',
-            'MANUAL_REASON_REQUIRED' => 'Giảm tay / quà tay cần lý do',
-            'DISCOUNT_INVALID' => 'Tiền giảm không hợp lệ',
-            'PROMO_QTY_INVALID' => 'Số lượng khuyến mãi không hợp lệ',
-            'TOTAL_MISMATCH' => 'Tổng tiền máy tính khác tổng cửa hàng tính lại — tải lại danh mục.',
-            'BELOW_MIN_TOTAL' => 'Đơn dưới giá trị tối thiểu.',
-            'PAYMENT_METHOD_NOT_ALLOWED' => 'Chế độ bán độc lập hiện chỉ nhận tiền mặt.',
-            'CASH_INSUFFICIENT' => 'Tiền khách đưa chưa đủ.',
-            'PAYMENT_MISMATCH' => 'Các phần thanh toán không khớp tổng đơn.',
-            'DEBT_NOT_ALLOWED' => 'Không bán nợ.',
-            'VOUCHER_NOT_AVAILABLE' => 'Voucher / đổi điểm tạm chưa dùng được ở chế độ bán độc lập.',
-            'SHIP_COLLECT_NOT_ALLOWED' => 'Chưa thu hộ tiền ship ở chế độ bán độc lập.',
-            'CODE_FROM_KETOAN' => 'Số phiếu của phần mềm kế toán không dùng ở đây.',
-        ];
-        $text = $m[$code] ?? 'Đơn không hợp lệ.';
-        return $sku !== '' && substr($text, -1) !== '.' ? $text . ': ' . $sku . '.' : (substr($text, -1) === '.' ? $text : $text . '.');
+        return TGS_POS_Order_Rules::message($code, $sku);
     }
 }
 

@@ -277,7 +277,11 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
 
 **Số phiếu (chốt Q2).**
 
-- Bộ đếm theo shop ở WP (`{prefix}tgs_pos_counters`, khoá `kind + business_date/năm`).
+- Bộ đếm theo shop ở WP (`{prefix}tgs_pos_counters`, khoá `kind + period`).
+  - **Dạng `{shop}BT{5 số}`: một bộ đếm chạy mãi (kỳ `all`), không bao giờ đặt lại theo năm** — chốt anh Hoàng 24/12/2026 ý 1. Mã không có năm nên đặt lại sẽ cấp trùng mã đã bán; hết dải `BT` thì sang `BU`… như module pos kế toán.
+  - Dạng `HD{yyMM}{6 số}` (mã chi nhánh không hợp dạng shop) có năm trong mã nên vẫn đếm theo năm.
+- **Đổi shop `ketoan` → `local` (chốt anh Hoàng 24/12/2026 ý 2):** bộ đếm WP bắt đầu từ **số cuối `bt` của shop ở website** (số website đã cấp / kế toán đã báo về theo NT-BH-027) + 1. Mỗi lần WP cấp dải, số `bt` của website được nâng lên hết dải.
+  - Chiều ngược (việc của kế toán / cầu nối, không làm ở repo này): **kế toán nhận đơn WP qua hộp thư đi (mang `reservedCode`) thì nâng sàn bộ đếm của nó lên ≥ số đó**, để khi shop quay về `ketoan` kế toán không cấp lại số WP đã dùng.
 - WP cấp **dải cho từng máy** (giống `code_reservations`: máy, hết hạn, đã dùng). Ví dụ máy Q1 của CN01 giữ số thứ 201–250 của dãy POS. Máy mất mạng dùng dải đã giữ; hết dải mới dùng mã tạm `DP…` (giữ cơ chế NT-BH-077).
 - Số WP cấp là số chính thức. Kế toán **nhận số của POS**, không cấp lại.
 - **Hai dãy không giao nhau.** POS dùng dãy số đơn POS (theo `codeFormat` hiện có). Kế toán khi bán lúc WP sập dùng **số BH10 sẵn có**: `BH` + yyMM + 6 số, theo cửa hàng × loại × tháng, bộ đếm `code_counters` của module phieu-ban (open-ketoan `modules/phieu-ban/README.md:14`); phiếu trả BH11 là `TL` + yyMM + 6 số. Không cần dãy mới, không cần chủ repo open-ketoan đổi bộ đếm. WP từ chối ghi đơn POS mang số dạng `BH…`/`TL…` ở đường POS.
@@ -307,6 +311,7 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
   - phiếu có dòng bỏ *Xuất VAT* được tách thành phiếu số + `Z` (NT-BH-124, `docs/huong-dan/phieu-ban-nhap-tay.md:75`): hai phiếu, hai id, kéo riêng từng phiếu
   - bản sao BH10 trên màn Đơn hàng của máy bán chỉ để xem, không vào ca, két, báo cáo POS (`tgs_pos/includes/class-tgs-pos-ketoan-orders-rest.php:17-18`) — giữ như vậy
 - Đối soát hằng đêm (G6) so cả hai chiều: đơn POS phải có ở kế toán; phiếu BH10 đã duyệt của chi nhánh phải có bản sao ở `local_ledger`. Thiếu hoặc lệch tiền/dòng thì báo.
+  - **[24/12/2026, chốt anh Hoàng ý 4] Đơn bán dự phòng ở shop `local`:** đơn máy bán ghi về WP qua `/fallback-orders` (lúc đường ghi WP `/pos/orders` lỗi) cũng là chứng từ gốc ở WP nên phải sang kế toán. Từ nay `receive()` ghi luôn một dòng hộp thư đi `pos.order` (cùng giao dịch với bản sao, khoá `(topic, ref_id)` = id đơn — gửi lại không thêm dòng; dòng đã `sent` giữ nguyên). Đối soát hằng đêm quét thêm đơn dự phòng (bảng trạng thái bản sao, entity `fallback_order`, phiếu chưa xoá) mà chưa có dòng hộp thư: không dựng lại được nội dung đơn từ sổ nên **gắn cờ** — ghi một dòng `dead` mã `FALLBACK_NO_PAYLOAD`, `needsReview`, hiện ở màn hộp thư để người xem; máy gửi lại đơn đó thì dòng cờ thành `pending` có nội dung và gửi bình thường. Chạy lại đối soát không thêm dòng (idempotent). Shop nguồn `ketoan` không đổi gì (máy tự phát lại đơn dự phòng lên kế toán như cũ).
 
 **Trả hàng chéo và thu tiền BH10 — đã chốt 23/12/2026 (anh Hoàng).**
 
@@ -339,6 +344,14 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
   - Ví dụ việc kiểm: máy gửi đơn 3 hộp SUA400 tổng 1.000đ (bị sửa) thì WP tính lại theo bảng giá ra 648.000đ và từ chối.
   - Luật kiểm đơn (giá theo bảng giá, thuế, tổng, quyền giảm tay, quà phải có chương trình) để thành hàm thuần trong `pos-core`.
   - **Bộ ~1.000 giỏ mẫu** (golden set, JSON) chạy trên cả TS và PHP. Lệch **1 đồng** ở bất kỳ giỏ nào là cổng đỏ, không được gộp.
+  - **[24/12/2026, chốt anh Hoàng ý 3] Giảm tay / quà tay ở shop `local`:**
+    - Theo luật chốt 04/12: quyền theo vai trò, không trần, lý do gõ tự do (≤ 200 ký tự), hạ quà chương trình bắt lý do (không cần quyền), hạch toán như KM mã lý do riêng, kho KKM.
+    - Cùng nghĩa với quyền `manualPromo` của kế toán (`modules/pos/api/domain/manual-promo.ts`): quà tay = quà `giftKey` `tay:…` không chương trình; giảm tay = dòng bán có `manualDiscount` > 0.
+    - WP giữ danh sách **vai trò** được quyền: tuỳ chọn mạng `tgs_pos_local_manual_roles`, mặc định rỗng; chỉ quản trị mạng đổi ở màn mạng "POS React"; có nhật ký.
+    - "Mọi người được giảm tay" của kế toán (`manualPromoAll`) vẫn tính.
+    - Bootstrap shop `local` trả `manualPromo` theo quyền này; `POST /pos/orders` của WP kiểm lại bằng cùng luật. Dòng chứng từ ghi chú "Quà ngoài CTKM: …" / "Giảm tay: …" như kế toán.
+    - Máy bán chạy `orderRules` của `pos-core` trên danh mục máy trước khi gửi, cùng bảng câu báo `RULE_MESSAGES` (`tests/golden-carts/cau-bao.json`), nên thu ngân thấy lỗi trước khi bấm gửi.
+    - Bộ giỏ mẫu thêm 200 giỏ giảm tay / quà tay (1.200 giỏ, TS == PHP).
   - App máy tính sau này chạy thẳng bản TS.
 
 ### 4.5 App cài máy tính (sau, giai đoạn G11)

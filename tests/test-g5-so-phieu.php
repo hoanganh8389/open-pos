@@ -16,7 +16,9 @@ if (PHP_SAPI !== 'cli') exit;
  *    còn < 20 → thêm dải, tối đa 3 dải còn hạn → 409 POS_SEQUENCE_LIMIT, dải hết hạn → cấp dải mới;
  *  - dùng số: đúng máy / máy khác / số đã dùng / dải hết hạn / số lạ / số chưa cấp; cấp một số khi đơn không dùng được số máy gửi;
  *  - không trùng website: sàn = số cuối 'bt' của website, sau khi cấp website được nâng lên hết dải;
- *  - năm mới: dạng shop nối tiếp (không đặt lại về 10000 — trùng mã), dạng HD đặt lại vì có năm trong mã;
+ *  - năm mới: dạng shop một bộ đếm kỳ 'all' chạy mãi, không đặt lại theo năm (chốt 24/12 ý 1; dòng kỳ năm cũ chỉ làm sàn), dạng HD
+ *    đặt lại vì có năm trong mã;
+ *  - đổi ketoan → local (chốt 24/12 ý 2): số đầu tiên WP cấp = số cuối 'bt' của shop ở website + 1;
  *  - đối soát: missing() báo số đã cấp chưa dùng (range_expired / reserved_unused).
  */
 require __DIR__ . '/g5-test-lib.php';
@@ -116,7 +118,7 @@ check('các lần bị từ chối không cấp dải nào', $n_ranges() === 0);
 [$st, $d, $h] = g5_reserve('MAY-A', [], ['X-Branch' => 'cntes']);
 $codesA = $d['data']['codes'] ?? [];
 check('máy A: 200 số', $st === 200 && count($codesA) === 200, "$st " . substr(wp_json_encode($d), 0, 300));
-check('máy A: bắt đầu sau số cuối website (CNTESBT10501 … CNTESBT10700)', ($codesA[0] ?? '') === 'CNTESBT10501' && ($codesA[199] ?? '') === 'CNTESBT10700', ($codesA[0] ?? '') . ' … ' . ($codesA[199] ?? ''));
+check('đổi ketoan → local: máy A bắt đầu sau số cuối bt của website (CNTESBT10501 … CNTESBT10700)', ($codesA[0] ?? '') === 'CNTESBT10501' && ($codesA[199] ?? '') === 'CNTESBT10700', ($codesA[0] ?? '') . ' … ' . ($codesA[199] ?? ''));
 $exp = strtotime($d['data']['expiresAt'] ?? '');
 check('máy A: hạn 7 ngày (UTC …Z)', $exp && abs($exp - (time() + 7 * 86400)) < 300 && substr($d['data']['expiresAt'], -1) === 'Z', $d['data']['expiresAt'] ?? '');
 check('khuôn { ok:true, data:{ kind, codes, expiresAt } } + X-TGS-POS-Source: wp-local', ($d['ok'] ?? null) === true && ($d['data']['kind'] ?? '') === 'sale' && ($h['X-TGS-POS-Source'] ?? '') === 'wp-local');
@@ -185,12 +187,24 @@ check('issue_one: website nâng theo', g5_bt_raw() === $counter + 1, g5_bt_raw()
 $dup = (int) $wpdb->get_var('SELECT COUNT(*) FROM (SELECT code FROM ' . $A::table('code_uses') . ' GROUP BY code HAVING COUNT(*) > 1) x');
 check('không mã nào dùng hai lần', $dup === 0);
 
-// Năm mới: dạng shop nối tiếp.
+// [2026-12-24 Võ Hoàng] Chốt anh Hoàng 24/12 ý 1: bộ đếm {shop}BT{5} chạy mãi, không đặt lại theo năm — một dòng kỳ 'all' (đóng góp)
 $last = (int) $wpdb->get_var('SELECT MAX(last_no) FROM ' . $A::table('counters'));
 $next_year = ((int) substr($A::today(), 0, 4) + 1) . '-01-02';
 [$st, $d] = g5_reserve('MAY-D', ['businessDate' => $next_year]);
 check('năm mới (mã shop không có năm): nối tiếp số cuối, không về 10000', $st === 200 && $d['data']['codes'][0] === $S::shop_sale_code('CNTES', $last + 1), ($d['data']['codes'][0] ?? '') . " $st");
-check('năm mới: bộ đếm có dòng kỳ năm mới', (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $A::table('counters') . ' WHERE period = %s', substr($next_year, 0, 4))) === 1);
+$periods = (array) $wpdb->get_col('SELECT period FROM ' . $A::table('counters') . " WHERE kind = 'sale'");
+check('dạng shop: chỉ MỘT dòng bộ đếm kỳ all, không có dòng theo năm (không đặt lại theo năm)', $periods === ['all'], wp_json_encode($periods));
+check('dạng shop: kỳ của bộ đếm không phụ thuộc ngày bán', $S::period_of('2026-12-31', $S::scheme('CNTES')) === 'all' && $S::period_of('2031-01-01', $S::scheme('CNTES')) === 'all' && $S::period_of('2027-01-03') === '2027');
+$ranges_period = (array) $wpdb->get_col('SELECT DISTINCT period FROM ' . $A::table('code_ranges'));
+check('dạng shop: dải cấp năm sau cũng ghi kỳ all', $ranges_period === ['all'], wp_json_encode($ranges_period));
+[$st, $d] = g5_reserve('MAY-D2', ['businessDate' => ((int) substr($A::today(), 0, 4) + 2) . '-06-01']);
+check('hai năm sau vẫn nối tiếp (không về 10000)', $st === 200 && $d['data']['codes'][0] === $S::shop_sale_code('CNTES', $last + 201), ($d['data']['codes'][0] ?? '') . " $st");
+// Bảng từ bản G5 đầu có dòng kỳ năm ('2026') mà chưa có dòng 'all': dòng 'all' dựng từ số cao nhất đó, không về 10000, không trùng.
+$top = (int) $wpdb->get_var('SELECT MAX(last_no) FROM ' . $A::table('counters'));
+$wpdb->query('UPDATE ' . $A::table('counters') . " SET period = '2026' WHERE kind = 'sale' AND period = 'all'");
+[$st, $d] = g5_reserve('MAY-D3');
+check('nâng cấp từ dòng kỳ năm cũ → dòng all nối tiếp số cao nhất', $st === 200 && $d['data']['codes'][0] === $S::shop_sale_code('CNTES', $top + 1)
+    && (int) $wpdb->get_var('SELECT last_no FROM ' . $A::table('counters') . " WHERE kind = 'sale' AND period = 'all'") === $top + 200, ($d['data']['codes'][0] ?? '') . " $st");
 
 // Website đã bán xa hơn bộ đếm WP (ví dụ shop quay về ketoan một thời gian) → WP nhảy lên trên số website.
 g5_set_bt(20000);
