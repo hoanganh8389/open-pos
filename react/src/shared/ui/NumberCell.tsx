@@ -2,9 +2,12 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { formatVnd, parseVnd } from '@tgs/pos-core'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { parseQty } from './parseQty'
 
 // Ô số sửa tại chỗ trong bảng: focus thì bôi đen để gõ đè, Enter / rời ô thì lưu, Esc thì trả lại số cũ.
 // Số lẻ không cho phép (POS bán theo đơn vị nguyên); tiền hiển thị kiểu 1.234.567.
+// [2026-12-23 11:00 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 8: ô số lượng đọc "0,3" / "0.3" là số lẻ — trước đây bỏ dấu thành 3.
+// `decimals` = số chữ số lẻ cho phép (mặc định 0): gõ số lẻ ở ô không cho lẻ thì giữ số cũ, không đổi thành số nguyên khác (đóng góp)
 
 type Props = {
   value: number | undefined
@@ -17,12 +20,14 @@ type Props = {
   /** Ô nhập trơn (không kiểu shadcn) — màn bán giống POS cũ dùng lớp CSS của màn cũ. */
   plain?: boolean
   'aria-label': string
+  /** Ô số lượng: số chữ số lẻ cho phép (0 = chỉ số nguyên). Tiền / % không dùng. */
+  decimals?: number
 }
 
 const show = (v: number | undefined, format: Props['format']) =>
-  v === undefined ? '' : format === 'money' ? formatVnd(v) : String(v)
+  v === undefined ? '' : format === 'money' ? formatVnd(v) : String(v).replace('.', ',')
 
-export function NumberCell({ value, onCommit, format = 'qty', placeholder, disabled, className, plain, ...rest }: Props) {
+export function NumberCell({ value, onCommit, format = 'qty', placeholder, disabled, className, plain, decimals = 0, ...rest }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const skipCommit = useRef(false)
   const text = draft ?? show(value, format)
@@ -35,7 +40,7 @@ export function NumberCell({ value, onCommit, format = 'qty', placeholder, disab
     }
     if (draft === null) return
     const trimmed = draft.trim()
-    const parsed = trimmed === '' ? undefined : parseVnd(trimmed)
+    const parsed = trimmed === '' ? undefined : format === 'qty' ? parseQty(trimmed, decimals) : parseVnd(trimmed)
     setDraft(null)
     if (parsed !== null && parsed !== value) onCommit(parsed)
   }
@@ -53,7 +58,7 @@ export function NumberCell({ value, onCommit, format = 'qty', placeholder, disab
     return (
       <input
         type="text"
-        inputMode="numeric"
+        inputMode={decimals > 0 ? 'decimal' : 'numeric'}
         className={className}
         value={text}
         placeholder={placeholder}
@@ -67,7 +72,7 @@ export function NumberCell({ value, onCommit, format = 'qty', placeholder, disab
     )
   return (
     <Input
-      inputMode="numeric"
+      inputMode={decimals > 0 ? 'decimal' : 'numeric'}
       className={cn('h-8 text-right', className)}
       value={text}
       placeholder={placeholder}

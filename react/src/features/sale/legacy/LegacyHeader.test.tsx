@@ -58,7 +58,13 @@ describe('công tắc BH17 Đơn online', () => {
     features.onlineOrders = false
     render(<LegacyPageTabs />)
     expect(screen.queryByRole('tab', { name: /Đơn online/ })).toBeNull()
-    expect(pageTabs.get().tabs.map((t) => t.route)).toEqual(['internal-transfers'])
+    expect(pageTabs.get().tabs.map((t) => t.route)).toEqual(['internal-transfers', 'selling-policies'])
+  })
+  // [2026-12-24 Võ Hoàng] Góp ý 24/12: tab ghim Chính sách bán hàng, đứng sau Phiếu chuyển kho / Đơn online, không đóng được (đóng góp)
+  it('tab Chính sách bán hàng luôn ghim', () => {
+    render(<LegacyPageTabs />)
+    expect(pageTabs.get().tabs.map((t) => t.route)).toEqual(['internal-transfers', 'online-orders', 'selling-policies'])
+    expect(screen.getByRole('tab', { name: /Chính sách bán hàng/ }).className).toContain('pos-page-tab--pinned')
   })
   it('đang ghim rồi tắt → bỏ tab, đang xem tab đó thì về Bán hàng', () => {
     const r = render(<LegacyPageTabs />)

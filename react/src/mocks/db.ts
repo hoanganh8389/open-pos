@@ -1,6 +1,6 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
-import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, ReturnApprovalRequest, ReturnOrder, SessionUser, ShiftReport } from '@/api/types'
+import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, ReturnApprovalRequest, ReturnOrder, SessionUser, ShiftReport, ShiftWarning } from '@/api/types'
 import { fakeCustomers } from './fakeCustomers'
 import { seedLedgers, seedVouchers } from './fakeLoyalty'
 import { FAKE_PROMOTIONS } from './fakePromotions'
@@ -161,6 +161,8 @@ function createDb() {
     /** Ca đang mở của chi nhánh (fake mở sẵn một ca); null = đã chốt, chưa mở ca mới. */
     shift: { id: uuidv7(), openedAt: new Date().toISOString(), openingCash: 0 } as { id: string; openedAt: string; openingCash: number } | null,
     closedShifts: [] as ShiftReport[],
+    /** [2026-12-23 10:58 PM Võ Hoàng] Chốt 23/12 mục 6: việc chuyển ca sau kế toán trả trong ca (phiếu chuyển kho chờ nhận, đơn online…). */
+    shiftWarnings: [] as ShiftWarning[],
     /** Lượt đã dùng mã CTKM (bản thật: meta.total_used / customer_uses của chương trình, ghi lúc lưu đơn). */
     promoUsage: new Map<number, { total: number; customers: Record<string, number> }>(),
     /** Số bản đang hiệu lực của từng chương trình (Policy Registry giả, PHASE-031); không có = bản 1. */

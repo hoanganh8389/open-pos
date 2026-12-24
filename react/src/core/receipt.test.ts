@@ -2,7 +2,6 @@ import { formatVnd } from '@tgs/pos-core'
 import { describe, expect, it } from 'vitest'
 import type { Order } from '@/api/types'
 import { buildReceipt, buildZReceipt, maskPhone, renderReceiptHtml } from './receipt'
-import { einvoiceLookupCode, einvoiceLookupLink } from './receiptQr'
 
 const order: Order = {
   id: 'o1',
@@ -91,49 +90,14 @@ describe('bill Z', () => {
   })
 })
 
-// [2026-12-01 Võ Hoàng] NT-BH-078 — QR xem / tải hoá đơn điện tử trên bill
-describe('QR xem hoá đơn (NT-BH-078)', () => {
-  const id = '01a22f84-64e9-7eae-8a14-c8c1795daf18'
-  const page = 'https://shop2.example.vn/hoa-don/'
-  const ctx = { store: { name: 'Shop 1' }, cashier: 'Thu ngân A', einvoiceLookupUrl: page }
-  const real = { ...order, id }
-
-  it('mã tra = mã đơn bỏ gạch (32 ký tự); mã không phải UUID → không có link', () => {
-    expect(einvoiceLookupCode(id)).toBe('01a22f8464e97eae8a14c8c1795daf18')
-    expect(einvoiceLookupLink(page, id)).toBe(`${page}?d=01a22f8464e97eae8a14c8c1795daf18`)
-    expect(einvoiceLookupLink(`${page}?lang=vi`, id)).toBe(`${page}?lang=vi&d=01a22f8464e97eae8a14c8c1795daf18`)
-    expect(einvoiceLookupLink(page, 'o1')).toBeNull()
-    expect(einvoiceLookupLink(undefined, id)).toBeNull()
-  })
-
-  it('bill chính có dòng gửi thuế: in QR (SVG) + câu hướng dẫn, link đúng mã đơn', () => {
-    const m = buildReceipt(real, ctx)
-    expect(m.einvoiceQr?.url).toBe(`${page}?d=01a22f8464e97eae8a14c8c1795daf18`)
-    expect(m.einvoiceQr?.svg).toMatch(/^<svg [^>]*viewBox="0 0 \d+ \d+"/)
-    const html = renderReceiptHtml(m)
-    expect(html).toContain('class="r-qr"')
-    expect(html).toContain('Quét mã để xem / tải hoá đơn điện tử')
-  })
-
-  it('không in QR: shop không có trang hoá đơn, bill thử, mọi dòng không lên thuế, đơn chưa hoàn tất', () => {
-    expect(buildReceipt(real, { ...ctx, einvoiceLookupUrl: undefined }).einvoiceQr).toBeUndefined()
-    expect(buildReceipt(real, { ...ctx, test: true }).einvoiceQr).toBeUndefined()
-    const noTax = { ...real, lines: real.lines.map((l) => ({ ...l, sendTax: false })) }
-    expect(buildReceipt(noTax, ctx).einvoiceQr).toBeUndefined()
-    expect(buildReceipt({ ...real, status: 'awaiting_payment' }, ctx).einvoiceQr).toBeUndefined()
-    expect(renderReceiptHtml(buildReceipt(noTax, ctx))).not.toContain('r-qr')
-    // Có ít nhất một dòng lên thuế (dòng kia không gửi thuế mà thu tiền, ở lại bill chính) → vẫn in.
-    const mixed = { ...real, lines: [real.lines[0]!, { ...real.lines[1]!, sendTax: false }] }
-    expect(buildReceipt(mixed, ctx).einvoiceQr).toBeDefined()
-  })
-
-  it('bill Z (quà mã Z, không lên thuế) không bao giờ in QR, bill chính đi kèm vẫn in', () => {
+// [2026-12-23 10:55 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 5: bill không còn QR tra hoá đơn (NT-BH-078) ở mọi shop (đóng góp)
+describe('bill không in QR tra hoá đơn (chốt 23/12)', () => {
+  it('bill chính và bill Z đều không có khối QR', () => {
     const gift = { ...order.lines[1]!, lineId: 'z1', sku: '100045001Z', unitPrice: 0, amount: 0, taxAmount: 0, sendTax: false }
-    const withZ = { ...real, zBill: { code: '26001BT10000Z', lines: [gift] } }
-    expect(buildReceipt(withZ, ctx).einvoiceQr).toBeDefined()
-    const z = buildZReceipt(withZ, ctx)!
-    expect(z.einvoiceQr).toBeUndefined()
-    expect(renderReceiptHtml(z)).not.toContain('r-qr')
+    const withZ = { ...order, zBill: { code: '26001BT10000Z', lines: [gift] } }
+    const ctx = { store: { name: 'Shop 1' }, cashier: 'Thu ngân A' }
+    expect(renderReceiptHtml(buildReceipt(withZ, ctx))).not.toContain('r-qr')
+    expect(renderReceiptHtml(buildZReceipt(withZ, ctx)!)).not.toContain('r-qr')
   })
 })
 
@@ -165,16 +129,11 @@ describe('bill: tiền ship thu hộ + hoá đơn chờ kế toán', () => {
     expect(r.payment.map((x) => x.value)).toEqual(['692.000', '700.000', '8.000'])
   })
 
-  it('đơn chờ kế toán phát hành: cuối bill ghi "Hoá đơn: kế toán phát hành sau"; đơn thường không có', () => {
+  it('đơn chờ kế toán phát hành: bill không còn dòng "Hoá đơn: kế toán phát hành sau" (chốt 23/12 mục 5)', () => {
     const r = buildReceipt({ ...order, einvoiceHold: { status: 'waiting' } }, { store: { name: 'Shop 1' }, cashier: 'A' })
-    expect(r.footer.flat()).toContain('Hoá đơn: kế toán phát hành sau')
-    expect(m0().footer.flat()).not.toContain('Hoá đơn: kế toán phát hành sau')
+    expect(r.footer.flat().join(' ')).not.toContain('phát hành sau')
   })
 })
-
-function m0() {
-  return buildReceipt(order, { store: { name: 'Shop 1' }, cashier: 'A' })
-}
 
 // [2026-12-14 10:50 AM Võ Hoàng] Tester 08/12: ghi chú hoá đơn thu ngân gõ phải in trên bill (đóng góp)
 describe('ghi chú hoá đơn trên bill', () => {
