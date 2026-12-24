@@ -214,10 +214,6 @@
       "untested:react/src/api/thietLap.ts:thietLap.nwDeleteItem:DELETE": {
         "finding": "RULE-10-F1",
         "note": "Financial mutation call sites without a unit or e2e test reference."
-      },
-      "untested:react/src/features/promotions/corePromotions.ts:useCoreEvaluate:POST": {
-        "finding": "RULE-10-F1",
-        "note": "Financial mutation call sites without a unit or e2e test reference."
       }
     },
     "GATE-1": {

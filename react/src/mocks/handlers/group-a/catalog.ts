@@ -9,6 +9,8 @@ import { isActive } from '../../scenarios'
 // 🧪 FAKE nhóm A (docs 06 §2.2). Bên cung cấp thật: D13.
 
 const SEARCH_LIMIT = 20
+/** Phiên bản danh mục khi bật kịch bản corrupt_catalog (bootstrap báo cùng số để máy tải lại danh mục). */
+export const CORRUPT_CATALOG_VERSION = 'fake-2-corrupt'
 
 async function guardA(request: Request) {
   return (await guard(request)) ?? (isActive('source_a_down') ? fail('SOURCE_A_UNAVAILABLE') : undefined)
@@ -18,6 +20,11 @@ export const catalogHandlers = [
   http.get(url('/pos/catalog/snapshot'), async ({ request }) => {
     const blocked = await guardA(request)
     if (blocked) return blocked
+    if (isActive('corrupt_catalog')) {
+      // G1: bản "hỏng" — thuế 37 % ở mọi mã, một mã giá âm (bootstrap báo phiên bản fake-2 để máy tải lại).
+      const items = db.products.map((p, i) => ({ ...p, taxRate: 37, ...(i === 0 ? { price: -1 } : {}) }))
+      return ok<CatalogSnapshot>({ items, version: CORRUPT_CATALOG_VERSION, cursor: CORRUPT_CATALOG_VERSION })
+    }
     return ok<CatalogSnapshot>({ items: db.products, version: 'fake-1', cursor: 'fake-1' })
   }),
 

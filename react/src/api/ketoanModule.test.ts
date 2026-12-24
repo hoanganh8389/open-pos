@@ -10,6 +10,7 @@ import { exchangeCodes, exchangePayment } from '@/features/checkout/useCheckout'
 import { submitOrder } from './orders'
 import { useSession } from './session'
 import type { Bootstrap, OrderDraft } from './types'
+import { validBootstrap } from '@/test/inboundFixtures'
 
 // Nối máy bán với module `pos` của kế toán (S-MP-8, D-MP-8): mã lỗi ở details.reason, chi nhánh ở thân / query,
 // phiên Core đổi từ vé WP, chạy hỗn hợp chỉ 4 đường module thật.
@@ -89,7 +90,7 @@ describe('chi nhánh gửi kèm (module chưa đọc header X-Branch)', () => {
     let branch: string | null = null
     server.use(http.get(apiUrl('/pos/bootstrap'), ({ request }) => {
       branch = new URL(request.url).searchParams.get('branch')
-      return HttpResponse.json({ ok: true, data: {} as Bootstrap })
+      return HttpResponse.json({ ok: true, data: validBootstrap(useSession.getState().branchCode ?? 'CN01') })
     }))
     await api.get<Bootstrap>('/pos/bootstrap', { branch: useSession.getState().branchCode ?? undefined })
     expect(branch).toBe(useSession.getState().branchCode)

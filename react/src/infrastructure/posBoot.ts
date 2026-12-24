@@ -48,6 +48,11 @@ export type PosBoot = {
    * kế toán chỉ nâng bộ đếm lên ≥ số này → số đầu trên React nối tiếp website. Không có / lỗi đọc: null.
    */
   codeSeq?: WebsiteCodeSeq | null
+  /**
+   * [2026-12-23] G1: false = lớp kiểm phản hồi kế toán (api/inbound) chỉ ghi nhật ký, không chặn (wp-config TGS_POS_STRICT_INBOUND = false,
+   * đường quay về). Không có / true = chặn (mặc định).
+   */
+  strictInbound?: boolean
 }
 
 /** Số cuối bộ đếm 'bt' của shop ở website (trang vỏ WP đưa). */
