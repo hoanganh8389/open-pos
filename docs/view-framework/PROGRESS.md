@@ -13,7 +13,7 @@
 - E2E React: 767/768
 - E2E WP giả lập: 3/3
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot2 (đã dựng vào thư mục tgs_pos của site local), rồi PR vào dev theo thứ tự: sửa nhỏ đợt 2, Theo dõi sản phẩm, PR đường bán vá quyền (riêng, I-0); bắt trace POS-TEST-05; test BRANCH_CHANGED (GATE-1).
+- Tiếp theo: Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot2 (đã dựng vào thư mục tgs_pos của site local), rồi PR vào dev theo thứ tự: sửa nhỏ đợt 2, Theo dõi sản phẩm, PR đường bán vá quyền (riêng, I-0); gộp nhánh feat/pos-test-branch-changed-trang-trang (test BRANCH_CHANGED, sửa POS-TEST-05 (1)(2), ngoại lệ 3 action AJAX); tìm nguyên nhân kết nối bị từ chối của POS-TEST-05 (3).
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
@@ -72,12 +72,14 @@ Hiện tại (b830d719): nhóm A còn thiếu mục 1 (độ ổn định Playwr
 
 Hiện tại (tích hợp đợt 2, mã 9a3d5689, đo 22/12) — từng mục nhóm A:
 
-1. CHƯA ĐẠT (chỉ còn độ ổn định Playwright và số lượt check): npm run check 2/2 lượt xanh (1523/1523, không timeout; tiêu chí cần 3); gates 18/18, gates:test 25/25; check-wp-rest-contract 89 khớp 93; php -l 190/190; e2e:wp 3/3; build:hybrid hai lần trùng byte; Test-PosRelease 7/7 + rollback 556 tệp đạt. Playwright 4 lượt đầy đủ 192, 191, 192, 192 = 767/768: POS-TEST-05 gặp lại 1 lần (trang trắng, excel-export stock-ledger), nên chưa có 3 lượt liền sạch.
+1. 23/12 (nhánh feat/pos-test-branch-changed-trang-trang, chưa gộp): npm run check 3/3 lượt xanh (169 tệp, 1535/1535); gates 18/18, gates:test 25/25; php -l 190/190; build:hybrid hai lần trùng byte; Playwright sau khi sửa POS-TEST-05 (1) và (2): 5 lượt đầy đủ liền --workers=3 193 × 5 = 965/965. Phần Playwright và check của mục 1 ĐẠT trên nhánh này; còn lưu ý POS-TEST-05 (3) trang trắng mới có cơ chế, chưa có nguyên nhân kết nối bị từ chối (1 lần / 11 lượt trước sửa). Chưa chạy lại e2e:wp, Test-PosRelease, check-wp-rest-contract trên nhánh này.
+   Trước đó (9a3d5689) CHƯA ĐẠT (chỉ còn độ ổn định Playwright và số lượt check): npm run check 2/2 lượt xanh (1523/1523, không timeout; tiêu chí cần 3); gates 18/18, gates:test 25/25; check-wp-rest-contract 89 khớp 93; php -l 190/190; e2e:wp 3/3; build:hybrid hai lần trùng byte; Test-PosRelease 7/7 + rollback 556 tệp đạt. Playwright 4 lượt đầy đủ 192, 191, 192, 192 = 767/768: POS-TEST-05 gặp lại 1 lần (trang trắng, excel-export stock-ledger), nên chưa có 3 lượt liền sạch.
 2. ĐẠT trên ZIP tích hợp: 9 bộ REST 268/268; ma trận bảo mật 2602/0; vòng đời 7/7 (cài đè ZIP 52973b95) + 17/17 (tắt / bật toàn mạng).
-3. GẦN ĐẠT: KNOWN SEC-01/02/03 = 0; SEC-07 (vé, /pos/) đóng; hook log và nopriv log đăng xuất (SEC-04/05 gốc) đã gỡ. Ma trận vẫn in KNOWN SEC-04 1 và SEC-05 2 cho các action mở có chủ đích không ghi dữ liệu (check_session không nonce; nopriv check_session → 401, vtb_list_transactions → 403). GATE-4 đạt, baseline còn 2 mục ajax-no-capability (check_session, log_logout_reason). Còn: PR đường bán chưa gộp vào dev; chủ duyệt bằng văn bản 2 action mở.
+3. GẦN ĐẠT: KNOWN SEC-01/02/03 = 0; SEC-07 (vé, /pos/) đóng; hook log và nopriv log đăng xuất (SEC-04/05 gốc) đã gỡ. Ma trận vẫn in KNOWN SEC-04 1 và SEC-05 2 cho các action mở có chủ đích không ghi dữ liệu (check_session không nonce; nopriv check_session → 401, vtb_list_transactions → 403). GATE-4 đạt, baseline còn 2 mục ajax-no-capability (check_session, log_logout_reason). Còn: PR đường bán chưa gộp vào dev. 23/12: chủ repo đã duyệt bằng văn bản các action mở (tgs_pos_check_session đã đăng nhập → 200; check_session nopriv → 401; vtb_list_transactions → 403 ở nonce) là ngoại lệ có lý do: không ghi dữ liệu, không lộ thông tin (REGRESSIONS.md POS-SEC-04/05; KNOWN SEC-04 = 1, SEC-05 = 2 là ngoại lệ đã duyệt).
 4. ĐẠT: ZIP 487 mục, 0 docs/, GATE-5 --zip PASS (454 mục quét).
 5. ĐẠT (trong tiến trình): trang mạng "POS Site Permissions" 200 cho quản trị mạng, 403 cho quản trị site 3; chưa mở qua HTTP vì WP tạm thiếu wp-admin/network. Chủ xem lại trên site local.
 6. CHƯA ĐẠT: GATE-1 xanh nhờ baseline; BRANCH_CHANGED vẫn chưa có test tái hiện; POS-SEC-08 là ngoại lệ chủ đã duyệt (test ở open-ketoan).
+   23/12 (nhánh feat/pos-test-branch-changed-trang-trang, chưa gộp): ĐẠT phía repo này khi gộp — BRANCH_CHANGED có test tái hiện (Vitest src/api/branchChanged.test.ts 9 ca, src/features/checkout/branchChanged.checkout.test.tsx 2 ca, Playwright e2e/branch-changed.spec.ts), gỡ mục baseline GATE-1-F1; gỡ thử từng chốt chặn (client.ts, orders.ts, useCheckout.send) thì test đỏ; không phát hiện lỗi thật. GATE-1: 10 dòng P0, 9 có test, baseline chỉ còn POS-SEC-08 (ngoại lệ chủ đã duyệt).
 7. CHƯA LÀM: chủ chưa thử local. Bản tích hợp đợt 2 đã dựng vào thư mục tgs_pos của site local.
 
 Kết luận: chưa đủ điều kiện lên main. Còn mục 1 (Playwright 3 lượt liền sạch, check 3 lượt), 3 (gộp PR đường bán + chủ duyệt 2 action mở), 6 (test BRANCH_CHANGED), 7 (chủ thử local).

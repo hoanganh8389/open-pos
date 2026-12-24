@@ -85,11 +85,11 @@
             this.isRefreshing = true;
 
             return $.ajax({
-                url: ajaxurl || '/wp-admin/admin-ajax.php',
+                url: (window.tgs_pos_inventory_config && window.tgs_pos_inventory_config.ajaxurl) || window.ajaxurl || '/wp-admin/admin-ajax.php',
                 type: 'POST',
                 data: {
                     action: 'tgs_pos_get_realtime_inventory',
-                    nonce: tgs_pos_nonce || '',
+                    nonce: (window.tgs_pos_inventory_config && window.tgs_pos_inventory_config.nonce) || '', // [2026-12-23] biến toàn cục tgs_pos_nonce không có → ReferenceError trên mọi trang quản trị tgs-pos
                 },
                 dataType: 'json',
             }).done((response) => {
