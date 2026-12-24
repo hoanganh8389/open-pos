@@ -74,6 +74,7 @@ G1–G4 trong kế hoạch không đổi nơi ghi gốc nên làm được trư�
 | Thu | theo `codeFormat` hiện có của POS | Không có số phiếu thu riêng: thu ngay trên phiếu BH10 | Lúc WP sập BH10 được để *Chưa thu tiền*, nợ ở kế toán TK 131 (chốt 23/12/2026); bản sao về WP không tạo nợ ở ca / két POS |
 
 - WP có bộ đếm theo shop, cấp dải cho từng máy (có hạn). Hết dải khi mất mạng thì dùng mã tạm `DP…` như NT-BH-077.
+- Bộ đếm `{shop}BT{5 số}` chạy mãi, **không đặt lại theo năm** (chốt 24/12/2026 ý 1). Đổi shop `ketoan` → `local`: WP bắt đầu từ số cuối `bt` của shop ở website; kế toán nhận đơn WP thì nâng sàn bộ đếm của nó lên ≥ số đơn đó (chốt 24/12/2026 ý 2).
 - WP từ chối ghi đơn POS mang số dạng `BH…`/`TL…` ở đường POS. Kế toán không cấp số POS.
 - Kế toán nhận số của POS, không cấp lại.
 - Đối soát hằng đêm báo số bỏ trống, số trùng, đơn thiếu ở một phía.
