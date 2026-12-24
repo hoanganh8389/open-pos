@@ -90,6 +90,28 @@ test('mở đường cũ /pos/sale trong vỏ WP: chuyển về màn bán /pos, 
   expect(errors).toEqual([])
 })
 
+test('shift close and orders open as React routes without loading legacy batch scripts', async ({ page }) => {
+  // Legacy batch 22/12: pos-shift-close.js and pos-order-recon.js are retired; the other twelve still serve only the
+  // PHP Pos Expiring page. None of the fourteen may be requested by the React shell.
+  const batch = ['pos-auto-reload', 'pos-column-resizer', 'pos-font-scale', 'pos-mobile-subpage', 'pos-order-detail-modal',
+    'pos-order-recon', 'pos-pagination', 'pos-return-modal', 'pos-return-tax-preview', 'pos-shift-close', 'pos-smart-grid',
+    'pos-tab-sync', 'pos-table-excel-tools', 'pos-ui-system'].map((name) => name + '.js')
+  const requested: string[] = []
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('request', (request) => requested.push(new URL(request.url()).pathname.split('/').at(-1) ?? ''))
+
+  await page.goto(ORIGIN + '/pos/shift')
+  await expect(page.getByText('Két phải có').locator('..')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('textbox', { name: 'Tiền mặt đếm được' })).toBeEditable()
+
+  await page.goto(ORIGIN + '/pos/orders')
+  await expect(page.getByLabel('Lọc mã đơn')).toBeVisible({ timeout: 30_000 })
+
+  expect(requested.filter((file) => batch.includes(file))).toEqual([])
+  expect(errors).toEqual([])
+})
+
 test('narrow WordPress shell selects a gift without requesting unresolved POS scripts', async ({ page }) => {
   const plugin = '/wp-content/plugins/tgs_pos/'
   const entries: { request: { url: string }; response: { status: number } }[] = []

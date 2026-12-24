@@ -151,6 +151,9 @@ final class TGS_POS_Thiet_Lap_Rest
         if (!is_user_logged_in()) {
             return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
         }
+        if (class_exists('TGS_POS_Rest_Guard') && ($denied = TGS_POS_Rest_Guard::site_denied())) {
+            return $denied;
+        }
         if (class_exists('TGS_POS_Permission') && !TGS_POS_Permission::current_user_can_use_pos()) {
             return new WP_Error('rest_forbidden', 'Tài khoản không được dùng máy bán ở cửa hàng này.', ['status' => 403]);
         }

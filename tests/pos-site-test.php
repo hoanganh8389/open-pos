@@ -7,6 +7,10 @@
  */
 // [2026-11-23 05:50 PM Johnny Chu - Chu Hoàng Anh] OKT-TOPO-4 — test lớp bao kiểu cài.
 
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+
 if ($argc < 2) {
     $fail = 0;
     foreach (['single', 'multi'] as $m) {

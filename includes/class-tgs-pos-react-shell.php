@@ -573,40 +573,40 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     private static function default_perms()
     {
         $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
-        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS, self::XDC_QUY_PERMS, self::DE_NGHI_PERMS, self::TRANSFER_RECEIVE_PERMS) : [];
+        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS, self::XDC_QUY_PERMS, self::DE_NGHI_PERMS, self::TRANSFER_RECEIVE_PERMS, self::LEGACY_PERMS) : [];
     }
 
     /**
      * Quyền MH17 "Phiếu đăng ký tồn max" (phân hệ Mua hàng của kế toán, man-hinh-mua-hang.ts): xem, lập, sửa, huỷ. Core chỉ giữ quyền có
      * trong sổ quyền (isKnownPermission) — phân hệ Mua hàng tắt thì các quyền này tự bị bỏ, màn Đăng ký max báo không có quyền.
      */
-    const MAX_REQUEST_PERMS = ['mua-hang:dang-ky-max-xem', 'mua-hang:dang-ky-max-lap', 'mua-hang:dang-ky-max-sua', 'mua-hang:dang-ky-max-huy'];
+    const MAX_REQUEST_PERMS = ['mua-hang:max-stock-request-read', 'mua-hang:max-stock-request-create', 'mua-hang:max-stock-request-update', 'mua-hang:max-stock-request-cancel'];
 
     /**
      * [2026-11-25 Võ Hoàng] Quyền KHO01 "Phiếu chuyển kho" (phân hệ Kho của kế toán, man-hinh-kho.ts): xem, lập — để máy bán chuyển hàng từ
      * kho bán sang kho quà (KKM) khi quà báo "HẾT TỒN". Cùng chi nhánh nên lập là nhận luôn. Phân hệ Kho tắt thì Core tự bỏ hai quyền này.
      */
-    const GIFT_TRANSFER_PERMS = ['kho:chuyen-kho-xem', 'kho:chuyen-kho-lap'];
+    const GIFT_TRANSFER_PERMS = ['kho:transfer-read', 'kho:transfer-create'];
 
     /**
      * [2026-11-28 Võ Hoàng] Quyền KHO01 nhận / từ chối phiếu chuyển kho — màn "Phiếu chuyển kho" của máy bán đọc phiếu KHO01 (đề nghị KHO04
      * được kế toán duyệt thành phiếu đã xuất) và cho shop nhận bấm Duyệt nhận hàng (số thực nhận) hoặc Từ chối. Không có quyền sửa phiếu,
      * không đọc giá vốn (KHO01 không có đơn giá). Phân hệ Kho tắt thì Core tự bỏ hai quyền này (đóng góp)
      */
-    const TRANSFER_RECEIVE_PERMS = ['kho:chuyen-kho-nhan', 'kho:chuyen-kho-huy'];
+    const TRANSFER_RECEIVE_PERMS = ['kho:transfer-receive', 'kho:transfer-cancel'];
 
     /**
      * [2026-11-28 Võ Hoàng] Quyền XEM báo cáo MH24 "Sổ kho theo mặt hàng" (phân hệ Mua hàng của kế toán) — màn Sổ kho theo mặt hàng của
      * máy bán đọc thẳng sổ kho kế toán (chỉ số lượng, không giá vốn). Phân hệ Mua hàng tắt thì Core tự bỏ quyền này (đóng góp)
      */
-    const STOCK_LEDGER_PERMS = ['mua-hang:so-kho-xem'];
+    const STOCK_LEDGER_PERMS = ['mua-hang:stock-ledger-read'];
 
     /**
      * [2026-11-28 Võ Hoàng] NT-BH-054: phiếu xuất điều chỉnh (module BH06 `xuat-dieu-chinh`: xem + lập / ghi sổ — module bỏ giá vốn cho người
      * không có documents:write) và phiếu chuyển tiền (chứng từ cash_transfer: xem + lập; kế toán xác nhận nhận tiền). Quỹ két đọc
      * /api/v1/cash-fund bằng pos:sell. Không có quyền đọc giá vốn (đóng góp)
      */
-    const XDC_QUY_PERMS = ['xuat-dieu-chinh:phieu-xem', 'xuat-dieu-chinh:phieu-lap', 'quy:chuyen-tien-xem', 'quy:chuyen-tien-lap'];
+    const XDC_QUY_PERMS = ['xuat-dieu-chinh:voucher-read', 'xuat-dieu-chinh:voucher-create', 'quy:fund-transfer-read', 'quy:fund-transfer-create'];
 
     /**
      * [2026-11-28 Võ Hoàng] NT-BH-056: đề nghị điều chuyển lập / xem ở KHO04 của kế toán (module `de-nghi-dieu-chuyen`) — không có quyền
@@ -615,7 +615,20 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      * về mình ngay trên máy bán (kế toán gác theo chi nhánh nhận; lập KHO01 dùng kho:chuyen-kho-lap đã có). Kế toán chưa có quyền này thì
      * Core tự bỏ, máy bán ẩn nút (đóng góp)
      */
-    const DE_NGHI_PERMS = ['de-nghi-dieu-chuyen:xem', 'de-nghi-dieu-chuyen:lap', 'de-nghi-dieu-chuyen:duyet-nhan'];
+    const DE_NGHI_PERMS = ['de-nghi-dieu-chuyen:request-read', 'de-nghi-dieu-chuyen:request-create', 'de-nghi-dieu-chuyen:request-receiver-approve'];
+
+    /**
+     * [2026-12-23 02:40 PM Võ Hoàng] Kế toán (dev, migration 0264 — BL-25) đổi mã quyền module sang tiếng Anh (bảng modules/phan-quyen/permissions/_renames.json);
+     * các hằng ở trên đã là mã mới. Kế toán chỉ giữ mã có trong sổ quyền (isKnownPermission) nên vé mang mã cũ bị bỏ hết → máy bán báo
+     * "không có quyền" ở chuyển kho, xuất điều chỉnh, chuyển tiền, đăng ký max, sổ kho, đề nghị điều chuyển. Vé mang thêm mã CŨ để kế toán bản
+     * chưa đổi mã (main trước 0264) vẫn nhận; bản nào cũng tự bỏ mã nó không biết. Gỡ khi mọi nơi đã lên bản có 0264 (đóng góp)
+     */
+    const LEGACY_PERMS = [
+        'mua-hang:dang-ky-max-xem', 'mua-hang:dang-ky-max-lap', 'mua-hang:dang-ky-max-sua', 'mua-hang:dang-ky-max-huy',
+        'kho:chuyen-kho-xem', 'kho:chuyen-kho-lap', 'kho:chuyen-kho-nhan', 'kho:chuyen-kho-huy', 'mua-hang:so-kho-xem',
+        'xuat-dieu-chinh:phieu-xem', 'xuat-dieu-chinh:phieu-lap', 'quy:chuyen-tien-xem', 'quy:chuyen-tien-lap',
+        'de-nghi-dieu-chuyen:xem', 'de-nghi-dieu-chuyen:lap', 'de-nghi-dieu-chuyen:duyet-nhan',
+    ];
 
     /**
      * Mã tenant kế toán của blog cho vé SSO.

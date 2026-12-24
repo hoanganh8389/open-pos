@@ -35,7 +35,9 @@ Push-Location -LiteralPath (Join-Path $source 'react')
 try {
     Invoke-Gate { npm.cmd ci --no-audit --no-fund --prefer-offline }
     Invoke-Gate { npm.cmd run check }
-    Invoke-Gate { node --test scripts/check-api-contract.test.mjs ../tools/reconcile-pos.test.mjs ../tools/reconcile-fallback.test.mjs ../tools/trace-legacy-scripts.test.mjs }
+    $env:PHP_BIN = $phpCommand
+    Invoke-Gate { node --test scripts/check-api-contract.test.mjs ../tools/reconcile-pos.test.mjs ../tools/reconcile-fallback.test.mjs ../tools/trace-legacy-scripts.test.mjs scripts/gates/gates.test.mjs }
+    Invoke-Gate { npm.cmd run gates }
     Invoke-Gate { node scripts/check-wp-rest-contract.mjs $phpCommand }
     Invoke-Gate { & $phpCommand -n ../tests/test-price-rules.php }
     Invoke-Gate { & $phpCommand -n ../tests/test-legacy-route-parity.php }
@@ -50,4 +52,5 @@ try {
 & "$source/build-release.ps1"
 $release = Join-Path $output 'tgs_pos-release.zip'
 & "$source/tools/Test-PosRelease.ps1" -Archive $release -PreviousArchive $previous
+Invoke-Gate { node "$source/react/scripts/gates/run-gates.mjs" --only GATE-5 --zip $release }
 Get-FileHash -LiteralPath $release -Algorithm SHA256
