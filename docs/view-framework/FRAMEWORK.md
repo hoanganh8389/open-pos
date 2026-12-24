@@ -107,7 +107,11 @@ Esc của Radix nghe ở document pha capture nên ô nhập không chặn đư�
 
 Không có kiểm phiên bản lạc quan: API ghi không nhận If-Match hay số phiên bản. 409 hiện có là xung đột nghiệp vụ (đổi chi nhánh, trùng số điện thoại, ca đã mở). Màn hiện thông báo máy chủ và giữ nháp. Không tự dựng xung đột phiên bản ở giao diện.
 
-Bằng chứng: VIEWS.md (33/35 route đạt) và VALIDATION.md (mục "Bằng chứng nhánh · Vòng đời giao diện").
+Trình soạn nằm trong tab của trang (không phải hộp), như Đăng ký max: giữ trình soạn luôn gắn và chỉ ẩn khi sang tab khác (`hidden`), để chuyển tab không xoá nháp; Đóng / mở phiếu khác đi qua useDirtyGuard với beforeUnload (MaxRequestScreen.tsx).
+
+Màn chỉ dành cho nhà phát triển (dev/api) chỉ đăng ký route khi chạy dữ liệu giả; bản hybrid và real không có route lẫn chunk.
+
+Bằng chứng: VIEWS.md (36/36 route đạt ở tích hợp đợt 2; 35/35 ở nhánh sửa nhỏ) và VALIDATION.md (mục "Bằng chứng nhánh · Vòng đời giao diện", "Sửa nhỏ đợt 2").
 
 ## Theo dõi sản phẩm sang React · 22/12/2026
 

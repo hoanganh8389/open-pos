@@ -12,7 +12,9 @@ $excludeDirs = @(
     '.git',
     '.github',
     'node_modules',
-    (Join-Path $pluginRoot 'docs\view-framework'),
+    # [2026-12-22] Bỏ cả docs/ khỏi gói phát hành: tài liệu dev (có docs/tailieuviettel.text chứa JWT mẫu Viettel đã ký).
+    # Mã chạy không đọc tệp nào trong docs/ (đã rà PHP / JS / React). Đường dẫn đầy đủ: chỉ docs/ ở gốc plugin.
+    (Join-Path $pluginRoot 'docs'),
     '.agents'
 )
 
