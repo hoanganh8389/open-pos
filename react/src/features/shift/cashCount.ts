@@ -1,4 +1,5 @@
 import type { CashCountLine } from '@/api/types'
+import { ApiError } from '@/api/client'
 
 // [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6 (6c-A): mệnh giá đếm két lúc chốt ca + tính tổng / dòng gửi máy chủ (đóng góp)
 
@@ -12,4 +13,15 @@ export function cashCountOf(qty: Partial<Record<number, number>>, other: number 
   const total = cashCount.reduce((sum, l) => sum + l.denom * l.qty, 0) + cashOther
   const filled = other !== undefined || DENOMS.some((d) => qty[d] !== undefined)
   return { cashCount, cashOther, total, filled }
+}
+
+// [2026-12-24 Võ Hoàng] Chốt ca: kế toán trả 400 VALIDATION_ERROR, details.reason = POS_CASH_COUNT_MISMATCH (client đổi thành
+// CASH_COUNT_MISMATCH) khi Σ mệnh giá × số tờ + tiền lẻ ≠ tiền đếm được → hiện câu máy chủ (nêu hai số), không có thì câu "đếm lại". (đóng góp)
+/** Câu báo lỗi chốt ca cho thu ngân. */
+export function shiftCloseError(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.code === 'CASH_COUNT_MISMATCH') return e.serverMessage.trim() || 'Tiền đếm theo mệnh giá không khớp tiền đếm được — đếm lại két.'
+    return e.message
+  }
+  return 'Không chốt được ca, thử lại.'
 }

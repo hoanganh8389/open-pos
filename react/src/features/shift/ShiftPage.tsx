@@ -19,7 +19,7 @@ import { shortTime } from '@/shared/ui/time'
 import { printReceipt } from '@/features/receipt/printReceipt'
 import { useCart } from '@/features/cart/store'
 import { fallbackCloseNote, pendingFallback, useFallback } from '@/features/fallback/store'
-import { DENOMS, cashCountOf, denomLabel } from './cashCount'
+import { DENOMS, cashCountOf, denomLabel, shiftCloseError } from './cashCount'
 import { buildShiftReceipt, type ShiftCounted } from './shiftReceipt'
 import { exportShiftStock } from './stockExport'
 
@@ -234,7 +234,7 @@ function CloseForm({ s, onClosed }: { s: ShiftSummary; onClosed: (r: ShiftReport
       await refresh()
       onClosed(data, { cashCount: count.cashCount, cashOther: count.cashOther, warnings })
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Không chốt được ca, thử lại.')
+      toast.error(shiftCloseError(e))
     } finally {
       setBusy(false)
     }
