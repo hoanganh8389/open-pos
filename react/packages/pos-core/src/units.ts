@@ -8,10 +8,25 @@ import type { Vnd } from './money'
 // chọn ĐVT và khâu kiểm giỏ (§10.12); ở đây danh sách luôn chỉ gồm ĐVT thật, số lượng gốc tính bằng qty × ratio.
 
 /** Một ĐVT bán được của mặt hàng. `price`: giá trọn 1 ĐVT này (gồm thuế); null = chưa khai giá. */
-export type SaleUnit = { unit: string; ratio: number; price: Vnd | null; isDefault: boolean }
+// [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: allowDecimal = cờ "Cho bán số lẻ" của ĐVT ở DM15 (kế toán gửi); chỉ dùng khi bootstrap features.decimalQty bật (đóng góp)
+export type SaleUnit = { unit: string; ratio: number; price: Vnd | null; isDefault: boolean; allowDecimal?: boolean }
+
+/** Số chữ số lẻ tối đa khi bán số lẻ (một luật chung, NT-DM-033). */
+export const QTY_DECIMALS = 3
+
+/** Số chữ số lẻ được gõ cho ĐVT: công tắc bán số lẻ bật và ĐVT có tích → 3; còn lại 0 (chỉ số nguyên). */
+export function qtyDecimalsOf(unit: Pick<SaleUnit, 'allowDecimal'> | null | undefined, decimalQty: boolean): number {
+  return decimalQty && unit?.allowDecimal === true ? QTY_DECIMALS : 0
+}
+
+/** Làm tròn XUỐNG số lượng tới `decimals` chữ số lẻ (bỏ sai số dấu phẩy động: 0,3 giữ 0,3). */
+export function floorQty(qty: number, decimals = 0): number {
+  const f = 10 ** decimals
+  return Math.floor(Math.round(qty * f * 1e6) / 1e6) / f
+}
 
 /** Một dòng cấu trúc ĐVT. `price`: giá đi kèm ngay trên dòng (bảng giá dạng mỗi dòng một ĐVT); null = chưa khai. */
-export type UnitRow = { unit: string; ratio: number; isDefault?: boolean; price?: Vnd | null }
+export type UnitRow = { unit: string; ratio: number; isDefault?: boolean; price?: Vnd | null; allowDecimal?: boolean }
 
 /** Giá theo tên ĐVT. Thiếu khoá hoặc null = chưa khai. */
 export type UnitPrices = Readonly<Record<string, Vnd | null | undefined>>
@@ -52,7 +67,7 @@ export function buildSaleUnits(rows: readonly UnitRow[], branchPrices?: UnitPric
     if (seen.has(key)) continue
     seen.add(key)
     const own = row.price !== undefined && row.price !== null && Number.isFinite(row.price) ? row.price : null
-    out.push({ unit, ratio, price: own ?? priceOf(branchPrices, unit) ?? priceOf(companyPrices, unit), isDefault: row.isDefault === true })
+    out.push({ unit, ratio, price: own ?? priceOf(branchPrices, unit) ?? priceOf(companyPrices, unit), isDefault: row.isDefault === true, ...(row.allowDecimal ? { allowDecimal: true } : {}) })
   }
   return out.sort((a, b) => a.ratio - b.ratio)
 }
@@ -92,7 +107,7 @@ export function toBaseQty(qty: number, ratio: number): number {
   return qty * ratio
 }
 
-/** Bán được tối đa bao nhiêu ĐVT này với tồn (đơn vị nhỏ nhất) cho trước. */
-export function maxSaleQty(availableBase: number, ratio: number): number {
-  return ratio > 0 ? Math.max(0, Math.floor(availableBase / ratio)) : 0
+/** Bán được tối đa bao nhiêu ĐVT này với tồn (đơn vị nhỏ nhất) cho trước. `decimals` > 0 (ĐVT bán số lẻ, NT-DM-033): làm tròn xuống tới số chữ số lẻ đó. */
+export function maxSaleQty(availableBase: number, ratio: number, decimals = 0): number {
+  return ratio > 0 ? Math.max(0, floorQty(availableBase / ratio, decimals)) : 0
 }

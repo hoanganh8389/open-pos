@@ -459,12 +459,21 @@ function unitFields(unit: SaleUnit): Pick<CartLine, 'unit' | 'ratio' | 'unitPric
   return { unit: unit.unit, ratio: unit.ratio, unitPrice: unit.price ?? 0 }
 }
 
-/** Đổi ĐVT của dòng: giá theo đúng ĐVT mới (giá đi theo ĐVT), giữ nguyên số lượng thu ngân đã gõ. */
+/**
+ * Đổi ĐVT của dòng: giá theo đúng ĐVT mới (giá đi theo ĐVT), giữ nguyên số lượng thu ngân đã gõ.
+ * [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: số lượng đang lẻ mà ĐVT mới không cho bán số lẻ → làm tròn xuống (tối thiểu 1) (đóng góp)
+ */
 export function setUnit(state: CartState, lineId: string, unitName: string, now: number): CartState {
   const line = activeTab(state).lines.find((l) => l.lineId === lineId)
   const unit = line && findSaleUnit(line.product.units, unitName)
   if (!line || !unit || unit.unit === line.unit) return state
-  return updateLines(state, now, (lines) => lines.map((l) => (l === line ? { ...l, ...unitFields(unit) } : l)))
+  const qty = qtyForUnit(line.qty, unit)
+  return updateLines(state, now, (lines) => lines.map((l) => (l === line ? { ...l, ...unitFields(unit), qty } : l)))
+}
+
+/** NT-DM-033: số lượng khi đổi sang ĐVT `unit` — ĐVT không cho bán số lẻ thì bỏ phần lẻ (tối thiểu 1). */
+export function qtyForUnit(qty: number, unit: Pick<SaleUnit, 'allowDecimal'>): number {
+  return Number.isInteger(qty) || unit.allowDecimal === true ? qty : Math.max(1, Math.floor(qty))
 }
 
 /** Số lượng phải > 0; muốn bỏ dòng thì dùng removeLine. */

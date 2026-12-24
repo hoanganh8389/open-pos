@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { formatVnd, lineAmounts } from '@tgs/pos-core'
+import { findSaleUnit, formatQty, formatVnd, lineAmounts, qtyDecimalsOf } from '@tgs/pos-core'
 import { useFeatures, useManualPromo, useStock } from '@/api/hooks'
 import { StockHint } from '@/features/stock/StockHint'
 import type { ManualDiscount } from '@/api/types'
 import { NumberCell } from '@/shared/ui/NumberCell'
 import { PosIconButton, PosSelect, PosTable, PosTableEmptyCell, PosTableWrap } from '@/shared/ui/pos'
 import { isManualGiftKey, type PricedTab } from '@/features/promotions/pricing'
-import { heldQtyBySku, isLocked, type CartLine } from '@/features/cart/cartLogic'
+import { heldQtyBySku, isLocked, qtyForUnit, type CartLine } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
 import { ReasonDialog } from './ReasonDialog'
 
@@ -32,7 +32,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const { setQty, setUnit, removeLine, setGiftQty, setDiscount, setManualGiftQty, removeManualGift } = useCart()
   const manualPromo = useManualPromo()
   // NT-BH-106: BH17 bật "Xem tồn cửa hàng cùng chi nhánh / vùng" → tooltip ⓘ có thêm tồn các cửa hàng cùng vùng.
-  const { stockOthers } = useFeatures()
+  const { stockOthers, decimalQty } = useFeatures()
   const [pendingDiscount, setPendingDiscount] = useState<PendingDiscount | null>(null)
   const [pendingGift, setPendingGift] = useState<PendingGift | null>(null)
   const tabs = useCart((s) => s.tabs)
@@ -108,19 +108,21 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             >
               −
             </PosIconButton>
+            {/* [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: ĐVT cho bán số lẻ (BH17 ⑦ bật + tích ở DM15) gõ tới 3 chữ số lẻ; còn lại số nguyên như cũ (đóng góp) */}
             <NumberCell
               plain
               className="pos-compact-qty-display"
               disabled={locked}
               aria-label={`Số lượng ${l.product.sku}`}
               value={l.qty}
+              decimals={qtyDecimalsOf(findSaleUnit(l.product.units, l.unit, l.ratio), decimalQty)}
               onCommit={(v) => v !== undefined && setQty(l.lineId, v)}
             />
             <PosIconButton
               variant="qty-step"
               aria-label={`Thêm 1 · ${l.product.sku}`}
               disabled={locked}
-              onClick={() => setQty(l.lineId, l.qty + 1)}
+              onClick={() => setQty(l.lineId, Math.round((l.qty + 1) * 1000) / 1000)}
             >
               +
             </PosIconButton>
@@ -133,7 +135,13 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
               aria-label={`ĐVT ${l.product.sku}`}
               disabled={locked || l.product.units.length <= 1}
               value={l.unit}
-              onChange={(e) => setUnit(l.lineId, e.target.value)}
+              onChange={(e) => {
+                // NT-DM-033: đổi sang ĐVT không bán số lẻ mà số lượng đang lẻ → báo số lượng mới
+                const next = findSaleUnit(l.product.units, e.target.value)
+                const q = next ? qtyForUnit(l.qty, next) : l.qty
+                if (next && q !== l.qty) toast.info(`Đổi sang ${next.unit}: số lượng ${formatQty(l.qty)} → ${formatQty(q)}`)
+                setUnit(l.lineId, e.target.value)
+              }}
             >
               {(l.product.units.length ? l.product.units : [{ unit: l.unit, ratio: 1 }]).map((u) => (
                 <option key={u.unit} value={u.unit}>

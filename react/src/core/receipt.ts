@@ -1,4 +1,4 @@
-import { formatVnd } from '@tgs/pos-core'
+import { formatQty, formatVnd } from '@tgs/pos-core'
 import type { Order } from '@/api/types'
 import { issuedVoucherLines, type IssuedVoucher, type VoucherUse } from '@/features/voucher/shopVoucher'
 
@@ -53,14 +53,15 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
   const website = ctx.store.website?.trim() ?? ''
   let gross = 0
   const items = order.lines.map((l) => {
-    const lineGross = l.unitPrice * l.unitQty
+    // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: số lượng lẻ in đúng (0,3 không còn thành "0"), tiền dòng làm tròn đồng — mọi shop (đóng góp)
+    const lineGross = Math.round(l.unitPrice * l.unitQty)
     const lineTotal = l.amount + l.taxAmount
     gross += lineGross
     return {
       name: l.name,
       sku: l.sku,
       unit: l.unitName,
-      qty: formatVnd(l.unitQty),
+      qty: formatQty(l.unitQty),
       price: formatVnd(l.unitPrice),
       discount: formatVnd(lineGross - lineTotal),
       total: formatVnd(lineTotal),
@@ -163,7 +164,7 @@ export function buildZReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel | nul
     loyalty: [],
     title: 'PHIẾU HÀNG TẶNG (BILL Z)',
     meta: [...main.meta.slice(0, 1), { label: 'Kèm phiếu bán', value: order.code }, ...main.meta.slice(1)],
-    summary: [{ label: 'Số lượng mặt hàng', value: formatVnd(z.lines.reduce((t, l) => t + l.unitQty, 0)) }],
+    summary: [{ label: 'Số lượng mặt hàng', value: formatQty(z.lines.reduce((t, l) => t + l.unitQty, 0)) }],
     payment: [{ label: 'Hàng tặng kèm', value: 'Không thu tiền' }],
   }
 }

@@ -78,6 +78,8 @@ type IdempotencyRecord =
  * để Thùng_48 chưa khai giá, thử nhánh "bán giá 0". Các mã khác chỉ bán theo ĐVT gốc.
  */
 export function withFakeUnits(p: Product): Product {
+  // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: ĐVT đo lường (Kg, Gam, Lít, Mét) cho bán số lẻ như DM15 tích sẵn (đóng góp)
+  if (/^(kg|gam|gram|g|lít|lit|mét|met)$/i.test(p.unitName.trim())) return { ...p, units: [{ unit: p.unitName, ratio: 1, price: p.price, isDefault: true, allowDecimal: true }] }
   if (p.unitName !== 'Hộp' || !/\b(110|180|200) ?ml\b/i.test(p.name) || p.price <= 0) return p
   const caseUnpriced = Number(p.sku) % 5 === 0
   return {
@@ -151,6 +153,8 @@ function createDb() {
     giftTaxMode: 'warn' as 'warn' | 'block',
     /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: người đăng nhập (giả) có trong danh sách được tặng quà / giảm ngoài CTKM — test tắt để thử thu ngân thường (đóng góp). */
     manualPromo: true,
+    /** [2026-12-24 Võ Hoàng] NT-DM-033: BH17 ⑦ Bán số lượng lẻ của máy giả — bật để thử ô số lượng ĐVT Kg / Gam (đóng góp). */
+    decimalQty: true,
     /** [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: hạn mức SL quà / hàng được giảm còn lại theo chương trình (đơn vị gốc) — mặc định không có, test tự khai (đóng góp). */
     promoLimits: [] as PromoLimit[],
     /** Phiếu hoàn theo id. */

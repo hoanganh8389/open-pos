@@ -4948,6 +4948,8 @@ export interface components {
                 invoiceHold?: boolean;
                 /** @description NT-BH-111: tiền ship thu hộ — ô Tiền ship (Khách trả / Shop trả) ở máy bán; OrderDraft.shipCollect */
                 shipCollect?: boolean;
+                /** @description NT-DM-033: BH17 ⑦ Bán số lượng lẻ — ĐVT có SaleUnit.allowDecimal gõ được tới 3 chữ số lẻ; tắt / không có = chỉ số nguyên */
+                decimalQty?: boolean;
             };
             /** @description NT-BH-113: in trên bill, chung cả công ty (khai ở BH17). Trống = không in. Tên shop + SĐT: màn Cài đặt của máy bán (mỗi shop) */
             receipt?: {
@@ -5004,6 +5006,8 @@ export interface components {
             price: components["schemas"]["Vnd"] | null;
             /** @description ĐVT bán chính (quản trị chốt); POS chọn sẵn khi thêm vào giỏ */
             isDefault: boolean;
+            /** @description NT-DM-033: cờ "Cho bán số lẻ" của ĐVT ở DM15; chỉ dùng khi bootstrap features.decimalQty bật. Không có = false */
+            allowDecimal?: boolean;
         };
         CatalogSnapshot: {
             items: components["schemas"]["Product"][];
