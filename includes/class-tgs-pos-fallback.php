@@ -12,6 +12,9 @@
  * Cookie đăng nhập + nonce REST (máy bán không giữ bí mật HMAC). Gửi lại cùng đơn → ghi đè đúng dòng đó (không trùng).
  * Khi kế toán sống lại: máy phát lại hàng đợi lên POST /pos/orders (offlineCreatedAt); bản sao chính thức (entity
  * order) ghi đè dòng pg:<uuid>, giữ local_ledger_id → hoá đơn đã phát hành vẫn gắn đúng phiếu (docs 16 §5).
+ * [2026-12-24 Võ Hoàng] G6 (chốt 24/12 ý 4): shop nguồn `local` — WP là nơi gốc, máy bán không gửi kế toán; đơn dự phòng nhận ở đây được
+ * ghi thêm dòng hộp thư đi (pos.order) CÙNG giao dịch với sổ (TGS_POS_Local_Outbox::enqueue_fallback). Đơn dự phòng đã nằm ở sổ mà chưa
+ * có dòng hộp thư (ghi trước khi shop sang local / trước bản này) thì đối soát đêm bắt và đánh dấu (TGS_POS_Local_Reconcile).
  */
 
 if (!defined('ABSPATH')) {
@@ -67,8 +70,17 @@ final class TGS_POS_Fallback
             'version' => 1,
         ]);
         if (is_wp_error($doc)) return $doc;
+        // [2026-12-24 Võ Hoàng] G6 — shop nguồn `local`: WP là nơi gốc, máy bán không tự gửi kế toán đơn này nữa → ghi dòng hộp thư đi
+        // (topic pos.order, nháp dựng lại từ đơn) CÙNG giao dịch với sổ. Shop `ketoan`: như cũ, không đụng hộp thư (đóng góp)
+        if (class_exists('TGS_POS_Local_Api') && class_exists('TGS_POS_Local_Outbox') && TGS_POS_Local_Api::is_local()) {
+            TGS_POS_Local_Api::ensure_schema(); // CREATE TABLE ngầm commit: dựng trước khi mở giao dịch của bản sao.
+            $doc['on_write'] = static function ($result) use ($order) {
+                return empty($result['skipped']) ? TGS_POS_Local_Outbox::enqueue_fallback($order, (array) ($result['ledger_ids'] ?? [])) : true;
+            };
+        }
         $res = TGS_POS_Ledger_Mirror::apply($doc);
         if (is_wp_error($res)) return $res;
+        if (isset($doc['on_write']) && empty($res['skipped'])) TGS_POS_Local_Outbox::soon();
         do_action('tgs_pos_fallback_order_received', (string) $order['id'], $res['ledger_ids']);
         return rest_ensure_response(['orderId' => (string) $order['id'], 'ledgerIds' => $res['ledger_ids'], 'skipped' => $res['skipped']]);
     }

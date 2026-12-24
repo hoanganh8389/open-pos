@@ -136,6 +136,105 @@ final class TGS_POS_Local_Outbox
         return $dead ? 'dead' : 'retry';
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Đơn dự phòng của shop `local` (G6, chốt 24/12 ý 4)                   */
+    /* ------------------------------------------------------------------ */
+
+    // [2026-12-24 Võ Hoàng] G6 — đơn dự phòng (POST /fallback-orders) ở shop nguồn `local` cũng phải tới kế toán qua hộp thư đi (đóng góp)
+    /** Lý do của dòng đánh dấu (đơn dự phòng không còn thân đơn để gửi): người quản trị xem / đối chiếu tay. */
+    const FALLBACK_NO_PAYLOAD = 'FALLBACK_NO_PAYLOAD';
+
+    /**
+     * Nháp đơn (khuôn OrderDraft gửi POST /m/pos/orders) dựng lại từ đơn hoàn tất (khuôn Order) của đơn dự phòng — hàm thuần.
+     * Dòng bill Z gộp lại kèm cờ zBill; giá máy = đơn giá đã bán; số = số trên bill; offlineCreatedAt = giờ lập đơn trên máy.
+     */
+    public static function draft_from_order(array $order)
+    {
+        $lines = [];
+        $z = isset($order['zBill']['lines']) && is_array($order['zBill']['lines']) ? $order['zBill']['lines'] : [];
+        foreach ([[(array) ($order['lines'] ?? []), false], [$z, true]] as [$list, $in_z]) {
+            foreach ($list as $l) {
+                if (!is_array($l)) continue;
+                $line = [
+                    'lineId' => (string) ($l['lineId'] ?? ''),
+                    'productId' => (string) ($l['productId'] ?? ($l['sku'] ?? '')),
+                    'sku' => (string) ($l['sku'] ?? ''),
+                    'unitName' => (string) ($l['unitName'] ?? ''),
+                    'unitQty' => isset($l['unitQty']) && is_numeric($l['unitQty']) ? $l['unitQty'] + 0 : 0,
+                    'clientUnitPrice' => (int) ($l['clientUnitPrice'] ?? ($l['unitPrice'] ?? 0)),
+                ];
+                foreach (['isGift', 'giftKey', 'promotionId', 'policyRef', 'manualDiscount', 'manualReason', 'note', 'warehouseCode'] as $k) {
+                    if (isset($l[$k])) $line[$k] = $l[$k];
+                }
+                if (!isset($l['manualDiscount']) && isset($l['promoDiscount']) && (int) $l['promoDiscount'] > 0) $line['promoDiscount'] = (int) $l['promoDiscount'];
+                if ($in_z) $line['zBill'] = true;
+                $lines[] = $line;
+            }
+        }
+        $c = is_array($order['customer'] ?? null) ? $order['customer'] : [];
+        if ((string) ($c['phone'] ?? '') !== '') $customer = ['phone' => (string) $c['phone'], 'name' => (string) ($c['name'] ?? '')];
+        elseif ((string) ($c['id'] ?? '') !== '') $customer = ['partnerId' => (string) $c['id']];
+        else $customer = ['retail' => true];
+        $p = is_array($order['payment'] ?? null) ? $order['payment'] : ['mode' => 'cash', 'cashGiven' => (int) ($order['total'] ?? 0)];
+        if (($p['mode'] ?? '') === 'cash') {
+            $payment = ['mode' => 'cash', 'cashGiven' => (int) ($p['cashGiven'] ?? 0)];
+            if (!empty($p['debt'])) $payment['debt'] = (int) $p['debt'];
+        } else {
+            $payment = $p;
+            unset($payment['change']);
+        }
+        $branch = is_array($order['branch'] ?? null) ? (string) ($order['branch']['code'] ?? '') : (string) ($order['branchCode'] ?? '');
+        $draft = [
+            'id' => (string) ($order['id'] ?? ''),
+            'businessDate' => (string) ($order['businessDate'] ?? ''),
+            'shiftId' => (string) ($order['shiftId'] ?? ''),
+            'exportReasonCode' => 'XBA',
+            'customer' => $customer,
+            'lines' => $lines,
+            'promotionSelections' => [],
+            'payment' => $payment,
+            'clientTotal' => (int) ($order['total'] ?? 0),
+            'coreVersion' => '',
+            'promotionsVersion' => '',
+            'reservedCode' => (string) ($order['code'] ?? ''),
+            'offlineCreatedAt' => (string) ($order['createdAt'] ?? ''),
+        ];
+        if ($branch === '' && class_exists('TGS_POS_Local_Api')) $branch = TGS_POS_Local_Api::branch_code();
+        if ($branch !== '') $draft['branchCode'] = $branch;
+        if (!empty($order['saleSource'])) $draft['saleSource'] = (string) $order['saleSource'];
+        if (!empty($order['policyRefs']) && is_array($order['policyRefs'])) $draft['policyRefs'] = array_values($order['policyRefs']);
+        if (isset($order['note']) && is_scalar($order['note']) && $order['note'] !== '') $draft['note'] = (string) $order['note'];
+        return $draft;
+    }
+
+    /**
+     * Ghi / cập nhật dòng hộp thư của một đơn dự phòng (GỌI TRONG GIAO DỊCH GHI SỔ). Khoá (topic, ref_id) = (pos.order, id đơn) nên gửi lại
+     * không thêm dòng; dòng đã gửi (sent) giữ nguyên; dòng đánh dấu FALLBACK_NO_PAYLOAD (đối soát đêm) được thay thân đơn và trả về chờ gửi.
+     * @return true|WP_Error
+     */
+    public static function enqueue_fallback(array $order, array $ledger_ids)
+    {
+        global $wpdb;
+        $t = TGS_POS_Local_Api::table('outbox');
+        $now = gmdate('Y-m-d H:i:s');
+        $payload = (string) wp_json_encode(['draft' => self::draft_from_order($order), 'order' => $order, 'ledgerIds' => $ledger_ids, 'origin' => 'fallback']);
+        $topic = TGS_POS_Local_Orders::TOPIC;
+        $id = (string) $order['id'];
+        $code = (string) ($order['code'] ?? '');
+        $row = $wpdb->get_row($wpdb->prepare("SELECT outbox_id, status, last_error FROM {$t} WHERE topic = %s AND ref_id = %s FOR UPDATE", $topic, $id), ARRAY_A);
+        if (!$row) {
+            $ok = $wpdb->insert($t, ['topic' => $topic, 'ref_id' => $id, 'ref_code' => $code, 'payload' => $payload, 'status' => 'pending', 'attempts' => 0, 'next_at' => $now, 'created_at' => $now]);
+        } elseif ($row['status'] === 'sent') {
+            $ok = true; // kế toán đã nhận: không gửi lại, không đổi thân.
+        } elseif ($row['status'] === 'dead' && strpos((string) $row['last_error'], self::FALLBACK_NO_PAYLOAD) === 0) {
+            $ok = $wpdb->update($t, ['payload' => $payload, 'ref_code' => $code, 'status' => 'pending', 'attempts' => 0, 'next_at' => $now, 'last_error' => null], ['outbox_id' => (int) $row['outbox_id']]);
+        } else {
+            $ok = $wpdb->update($t, ['payload' => $payload, 'ref_code' => $code], ['outbox_id' => (int) $row['outbox_id']]);
+        }
+        if ($ok === false) return new WP_Error('POS_OUTBOX_DB', 'Không ghi được hộp thư đi: ' . $wpdb->last_error, ['status' => 500]);
+        return true;
+    }
+
     /** Gửi lại một dòng (dead / pending) ngay. @return bool */
     public static function replay($id)
     {
