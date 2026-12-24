@@ -29,6 +29,8 @@ function composed(ctx) {
       node('node_modules/vitest/vitest.mjs', 'run'),
       node('--test', 'scripts/check-api-contract.test.mjs', '../tools/reconcile-pos.test.mjs', '../tools/reconcile-fallback.test.mjs', '../tools/trace-legacy-scripts.test.mjs', 'scripts/gates/gates.test.mjs'),
       [ctx.php, ['-n', '../tests/test-price-rules.php']],
+      // G5 — cổng TG: luật kiểm đơn PHP == TS trên ~1.000 giỏ mẫu (tests/golden-carts/gio-mau.json).
+      [ctx.php, ['-n', '../tests/test-gio-mau.php']],
       [ctx.php, ['-n', '../tests/test-legacy-route-parity.php']],
     ],
     cwd: react,
