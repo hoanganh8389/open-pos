@@ -934,29 +934,46 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
         'de-nghi-dieu-chuyen:xem', 'de-nghi-dieu-chuyen:lap', 'de-nghi-dieu-chuyen:duyet-nhan',
     ];
 
+    /** Tenant cầu nối thấy ở lần kiểm kết nối gần nhất của blog (không gọi mạng); '' = chưa biết. */
+    public static function known_tenant($blog_id)
+    {
+        $opt = class_exists('TGS_Acc_Selfcheck') && defined('TGS_Acc_Selfcheck::MAP_OPTION') ? TGS_Acc_Selfcheck::MAP_OPTION : 'tgs_acc_tenant_map';
+        $map = get_site_option($opt, []);
+        $t = is_array($map) && isset($map[(int) $blog_id]) && is_scalar($map[(int) $blog_id]) ? trim((string) $map[(int) $blog_id]) : '';
+        return $t;
+    }
+
     /**
      * Mã tenant kế toán của blog cho vé SSO.
      * [2026-11-26 Võ Hoàng] Cổng kế toán mới (open-ketoan-bridge) nối MỖI blog một tenant (khoá riêng / khoá cài đặt + X-OKT-Blog):
      * tenant = điều kế toán báo cho blog (tgs_tenant_of_blog của tsm, hoặc tgs_okt_connection của cầu nối — đọc đệm trước, chưa có đệm
      * thì hỏi một lần, tối đa 3 giây, đệm 60 giây). Không có hai hàm đó / kế toán không báo → tenant chung của mạng (sso_tenant) như cũ.
+     * [2026-12-24 Võ Hoàng] Mở /pos/ không hỏi kế toán khi đã biết tenant (đóng góp): đệm 60 giây hết hạn thì đọc bản đồ blog → tenant
+     * cầu nối ghi ở lần kiểm kết nối gần nhất (site option tgs_acc_tenant_map, TGS_Acc_Selfcheck::MAP_OPTION) — không gọi mạng. Chỉ blog
+     * chưa từng kiểm được tenant mới hỏi kế toán (như cũ). Trước đây đệm hết hạn là mỗi lần mở màn bán hỏi /api/v1/tenant một lượt —
+     * lúc kế toán sập, trang vỏ chờ tới 3 giây (thấy ở bài kiểm cổng khi WP có nạp đủ cầu nối).
      */
     public static function sso_tenant($blog_id = null)
     {
         $blog_id = $blog_id ? (int) $blog_id : (int) get_current_blog_id();
         $tenant = '';
         try {
+            $ask = null;
             if (function_exists('tgs_tenant_of_blog')) {
-                $tenant = (string) tgs_tenant_of_blog($blog_id, true);
-                if ($tenant === '') {
-                    $tenant = (string) tgs_tenant_of_blog($blog_id);
-                }
+                $ask = static function ($cached_only) use ($blog_id) { return (string) tgs_tenant_of_blog($blog_id, $cached_only); };
             } elseif (function_exists('tgs_okt_connection')) {
-                foreach ([true, false] as $cached_only) {
+                $ask = static function ($cached_only) use ($blog_id) {
                     $c = tgs_okt_connection($blog_id, $cached_only);
-                    $tenant = is_array($c) ? (string) ($c['tenant'] ?? '') : '';
-                    if ($tenant !== '') {
-                        break;
-                    }
+                    return is_array($c) ? (string) ($c['tenant'] ?? '') : '';
+                };
+            }
+            if ($ask) {
+                $tenant = $ask(true);
+                if ($tenant === '') {
+                    $tenant = self::known_tenant($blog_id);
+                }
+                if ($tenant === '') {
+                    $tenant = $ask(false);
                 }
             }
         } catch (\Throwable $e) {
