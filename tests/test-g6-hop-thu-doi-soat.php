@@ -72,7 +72,21 @@ add_filter('tgs_pos_local_outbox_transport', static function () use (&$calls, &$
     return static function ($topic, array $payload, array $row) use (&$calls, &$mode) {
         $calls[] = [$topic, $payload, $row];
         $m = $mode[$row['ref_id']] ?? 'ok';
-        if ($m === 'temp') return new WP_Error('HTTP_503', 'kế toán bận');
+        // Lỗi tạm do kế toán TRẢ LỜI (đã tới được kế toán) — tính lần thử. Chưa tới được kế toán → các mode down-* (không tính lần thử).
+        if ($m === 'temp') return ['ok' => false, 'status' => 409, 'error' => 'POS_ORDER_IN_PROGRESS: đơn đang xử lý'];
+        if ($m === 'down-net') return new WP_Error('http_request_failed', 'cURL error 7: Failed to connect');
+        if ($m === 'down-503') return ['ok' => false, 'status' => 503, 'error' => 'HTTP_503: kế toán bận'];
+        if ($m === 'down-401') return ['ok' => false, 'status' => 401, 'error' => 'UNAUTHORIZED'];
+        if ($m === 'down-403') return ['ok' => false, 'status' => 403, 'error' => 'FORBIDDEN'];
+        if ($m === 'down-timeout') return ['ok' => false, 'error' => 'cURL error 28: Operation timed out'];
+        if ($m === 'down-nc') return ['ok' => false, 'unreachable' => true, 'error' => 'NOT_CONNECTED: shop chưa nối kế toán'];
+        // Đúng khuôn cầu nối open-ketoan-bridge (TGS_Acc_Pos_Local::send / classify): không có `status`, mã HTTP nằm trong error.
+        if ($m === 'bridge-502') return ['ok' => false, 'error' => 'ketoan_error HTTP 502'];
+        if ($m === 'bridge-net') return ['ok' => false, 'error' => 'http_request_failed (không tới được kế toán)'];
+        if ($m === 'bridge-nc') return ['ok' => false, 'error' => 'KETOAN_NOT_CONFIGURED: blog chưa có URL / khoá kế toán / khoá đăng nhập WordPress'];
+        if ($m === 'bridge-401') return ['ok' => false, 'error' => 'UNAUTHORIZED HTTP 401'];
+        if ($m === 'mismatch') return ['ok' => true, 'receipt' => ['status' => 'accepted', 'codeMatch' => false, 'code' => 'BH2612000777']];
+        if ($m === 'othercode') return ['ok' => true, 'receipt' => ['status' => 'accepted', 'order' => ['code' => 'KHAC00001']]];
         if ($m === 'perm') return ['ok' => false, 'permanent' => true, 'error' => 'VALIDATION_ERROR: mã hàng lạ'];
         if ($m === 'throw') throw new RuntimeException('mất mạng giữa chừng');
         return ['ok' => true, 'receipt' => ['receiptId' => 'rc-' . substr($row['ref_id'], 0, 8), 'status' => 'accepted']];
@@ -84,13 +98,14 @@ $mode = [$orders[1]['id'] => 'temp', $orders[2]['id'] => 'ok', $orders[3]['id'] 
 $due();
 $r = $O::run();
 check('một lượt: 1 gửi được, 1 lỗi tạm (thử lại), 1 lỗi hẳn (dead)', $r['sent'] === 1 && $r['retry'] === 1 && $r['dead'] === 1, wp_json_encode($r));
+check('nháp gửi kế toán mang codeSource "wp" (kế toán giữ số WP, NT-BH-140)', ($calls[1][1]['draft']['codeSource'] ?? '') === 'wp');
 [$topic, $payload] = $calls[1];
 check('thân gửi: topic pos.order, nháp mang số WP + offlineCreatedAt + chi nhánh, kèm đơn + id sổ', $topic === 'pos.order' && $payload['draft']['reservedCode'] === $orders[2]['code']
     && $payload['draft']['offlineCreatedAt'] === $orders[2]['createdAt'] && $payload['draft']['branchCode'] === $A::branch_code() && !empty($payload['ledgerIds']['sale']), wp_json_encode($payload['draft']));
 $r2 = $row(2);
 check('gửi được → sent + biên nhận + sent_at + móc tgs_pos_local_outbox_sent', $r2['status'] === 'sent' && json_decode($r2['receipt'], true)['status'] === 'accepted' && $r2['sent_at'] && in_array((int) $r2['outbox_id'], $sent, true));
 $r1 = $row(1);
-check('lỗi tạm → pending, lần thử 1, hẹn sau ~10 giây, ghi lỗi', $r1['status'] === 'pending' && (int) $r1['attempts'] === 1 && abs(strtotime($r1['next_at'] . ' UTC') - time() - 10) <= 3 && strpos($r1['last_error'], 'HTTP_503') === 0, wp_json_encode($r1));
+check('lỗi tạm (kế toán trả lời 409) → pending, lần thử 1, hẹn sau ~10 giây, ghi lỗi', $r1['status'] === 'pending' && (int) $r1['attempts'] === 1 && abs(strtotime($r1['next_at'] . ' UTC') - time() - 10) <= 3 && strpos($r1['last_error'], 'POS_ORDER_IN_PROGRESS') === 0, wp_json_encode($r1));
 $r3 = $row(3);
 check('lỗi hẳn → dead, giữ lỗi kế toán', $r3['status'] === 'dead' && strpos($r3['last_error'], 'VALIDATION_ERROR') === 0);
 $r = $O::run();
@@ -99,7 +114,8 @@ check('chưa đến hạn → lượt sau không gửi lại', $r['sent'] + $r['
 $mode[$orders[1]['id']] = 'throw';
 $due();
 $r = $O::run();
-check('đường gửi ném lỗi → thử lại (không vỡ lượt), lần thử 2, chờ 30 giây', $r['retry'] === 1 && (int) $row(1)['attempts'] === 2 && strpos($row(1)['last_error'], 'POS_OUTBOX_TRANSPORT') === 0);
+check('đường gửi ném lỗi (mất mạng giữa chừng) → chờ kế toán, không vỡ lượt, KHÔNG tính lần thử (vẫn 1), lượt chờ 1', $r['waiting'] === 1 && (int) $row(1)['attempts'] === 1 && (int) $row(1)['waits'] === 1
+    && $row(1)['status'] === 'pending' && strpos($row(1)['last_error'], 'UNREACHABLE: POS_OUTBOX_TRANSPORT') === 0, wp_json_encode($row(1)));
 $mode[$orders[1]['id']] = 'temp';
 $wpdb->update($T, ['attempts' => $O::MAX_ATTEMPTS - 1], ['outbox_id' => (int) $r1['outbox_id']]);
 $due();
@@ -123,6 +139,49 @@ $r = $O::run();
 check('dòng kẹt sending quá 10 phút → trả về hàng rồi gửi', $r['released'] === 1 && $r['sent'] === 1 && $row(1)['status'] === 'sent');
 $st = $O::stats();
 check('thống kê: 3 sent, 0 chờ', $st['sent'] === 3 && $st['pending'] === 0 && $st['dead'] === 0 && $st['oldestPending'] === null, wp_json_encode($st));
+
+/* ---------------- kế toán sập lâu (chốt 24/12 mục B) ---------------- */
+// [2026-12-24 Võ Hoàng] G6 — chưa tới được kế toán thì dòng chờ, không tính vào MAX_ATTEMPTS; chỉ từ chối nghiệp vụ hẳn mới dead (đóng góp)
+$U = static function ($res) use ($O) { return $O::unreachable($res); };
+check('phân loại "chưa tới được kế toán": lỗi mạng WP, 5xx, 401, 403, 408, quá giờ, chưa nối, NO_TRANSPORT',
+    $U(new WP_Error('http_request_failed', 'x')) && $U(['ok' => false, 'status' => 502]) && $U(['ok' => false, 'status' => 401]) && $U(['ok' => false, 'status' => 403])
+    && $U(['ok' => false, 'status' => 408]) && $U(['ok' => false, 'error' => 'cURL error 28: Operation timed out'])
+    && $U(['ok' => false, 'unreachable' => true]) && $U(['ok' => false, 'error' => 'NOT_CONNECTED']) && $U(['ok' => false, 'code' => 'NO_TRANSPORT']));
+check('phân loại: kế toán trả lời (409 / 422 / 429) hoặc từ chối hẳn (permanent, kể cả kèm 503) → không phải "chưa tới được"',
+    !$U(['ok' => false, 'status' => 409]) && !$U(['ok' => false, 'status' => 422, 'error' => 'VALIDATION']) && !$U(['ok' => false, 'status' => 429])
+    && !$U(['ok' => false, 'status' => 404]) && !$U(['ok' => false, 'permanent' => true, 'status' => 503]) && !$U(['ok' => true]) && !$U(new WP_Error('POS_X', 'y', ['status' => 422])) && !$U('lạ'));
+check('phân loại theo khuôn lỗi cầu nối ("HTTP nnn" / chưa nối / "không tới được kế toán" trong error): chờ (chưa nối thắng mọi mã HTTP); 409 / 422 / 404 hay PERIOD_LOCKED → tính lần thử',
+    $U(['ok' => false, 'error' => 'ketoan_error HTTP 503']) && $U(['ok' => false, 'error' => 'UNAUTHORIZED HTTP 401']) && $U(['ok' => false, 'error' => 'FORBIDDEN HTTP 403 BRANCH_OUT_OF_SCOPE'])
+    && $U(['ok' => false, 'error' => 'KETOAN_NOT_CONFIGURED: blog chưa có URL']) && $U(['ok' => false, 'error' => 'BLOG_NOT_LINKED HTTP 0'])
+    && $U(['ok' => false, 'error' => 'ketoan_error HTTP 409 BLOG_UNKNOWN'])
+    && $U(['ok' => false, 'error' => 'KETOAN_SESSION_BACKOFF (không tới được kế toán)']) && $U(['ok' => false, 'error' => 'http_request_failed (không tới được kế toán)'])
+    && !$U(['ok' => false, 'error' => 'POS_ORDER_IN_PROGRESS HTTP 409']) && !$U(['ok' => false, 'error' => 'VALIDATION_ERROR HTTP 422'])
+    && !$U(['ok' => false, 'error' => 'NOT_FOUND HTTP 404']) && !$U(['ok' => false, 'error' => 'PERIOD_LOCKED HTTP 409 PERIOD_LOCKED']));
+$wpdb->insert($T, ['topic' => 'pos.order', 'ref_id' => 'a5e-sap', 'ref_code' => 'G5TSAP', 'payload' => wp_json_encode(['draft' => ['reservedCode' => 'G5TSAP', 'codeSource' => 'wp']]),
+    'status' => 'pending', 'attempts' => 0, 'next_at' => gmdate('Y-m-d H:i:s', time() - 1), 'created_at' => gmdate('Y-m-d H:i:s')]);
+$sap = (int) $wpdb->insert_id;
+$downs = ['down-net', 'down-503', 'down-401', 'down-403', 'down-timeout', 'down-nc', 'bridge-502', 'bridge-net', 'bridge-nc', 'bridge-401'];
+$waited = 0; $rounds = 0; $maxGap = 0; $okRound = true;
+while ($waited < 28 * 3600 && $rounds < 400) {
+    $mode['a5e-sap'] = $downs[$rounds % count($downs)];
+    $wpdb->update($T, ['next_at' => gmdate('Y-m-d H:i:s', time() - 1)], ['outbox_id' => $sap]);
+    $r = $O::run();
+    $rounds++;
+    $x = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$T} WHERE outbox_id = %d", $sap), ARRAY_A);
+    $gap = strtotime($x['next_at'] . ' UTC') - time();
+    $maxGap = max($maxGap, $gap);
+    $waited += $gap;
+    if ($r['waiting'] !== 1 || $x['status'] !== 'pending' || (int) $x['attempts'] !== 0 || (int) $x['waits'] !== $rounds) { $okRound = false; break; }
+}
+check("kế toán sập > 27 giờ ({$rounds} lượt, cộng dồn " . round($waited / 3600, 1) . " giờ chờ, đủ 10 kiểu lỗi, có khuôn cầu nối): dòng vẫn pending, lần thử 0, không dead",
+    $okRound && $waited >= 27 * 3600 && $rounds > $O::MAX_ATTEMPTS, wp_json_encode($x));
+check('giãn cách khi chờ kế toán có trần 1 giờ', $maxGap <= 3600 + 2 && $maxGap >= 3600 - 2, (string) $maxGap);
+$mode['a5e-sap'] = 'ok';
+$wpdb->update($T, ['next_at' => gmdate('Y-m-d H:i:s', time() - 1)], ['outbox_id' => $sap]);
+$r = $O::run();
+$x = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$T} WHERE outbox_id = %d", $sap), ARRAY_A);
+check('kế toán sống lại → gửi được ngay lượt đầu (sent, lần thử 1)', $r['sent'] === 1 && $x['status'] === 'sent' && (int) $x['attempts'] === 1, wp_json_encode($x));
+$wpdb->delete($T, ['outbox_id' => $sap]);
 
 /* ---------------- đối soát ---------------- */
 $today = $A::today();
@@ -175,6 +234,23 @@ check('chạy lượt gửi tay → 200 kết quả lượt', $st === 200 && iss
 [$st2, $d2] = g5_rest('GET', '/local-reconcile');
 check('chạy đối soát tay + xem báo cáo gần nhất', $st === 200 && $d['data']['date'] === $today && $st2 === 200 && $d2['data']['last']['date'] === $today && count($d2['data']['history']) >= 2, "$st $st2");
 
+/* ---------------- số kế toán khác số WP (chốt 24/12 mục D) ---------------- */
+// [2026-12-24 Võ Hoàng] G6 — đối soát đọc biên nhận: codeMatch = false hoặc số kế toán ≠ số WP → code_mismatch (đóng góp)
+check('số trên biên nhận: code / orderCode / order.code / data.order.code', $R::receipt_code(['code' => 'A']) === 'A' && $R::receipt_code(['orderCode' => 'B']) === 'B'
+    && $R::receipt_code(['order' => ['code' => 'C']]) === 'C' && $R::receipt_code(['data' => ['order' => ['code' => 'D']]]) === 'D' && $R::receipt_code(['status' => 'x']) === '' && $R::receipt_code(null) === '');
+$now = gmdate('Y-m-d H:i:s');
+foreach (['a5e-cm1' => 'mismatch', 'a5e-cm2' => 'othercode', 'a5e-cm3' => 'ok'] as $rid => $m) {
+    $wpdb->insert($T, ['topic' => 'pos.order', 'ref_id' => $rid, 'ref_code' => strtoupper('G5T' . substr($rid, -3)), 'payload' => '{}', 'status' => 'pending', 'attempts' => 0, 'next_at' => gmdate('Y-m-d H:i:s', time() - 1), 'created_at' => $now]);
+    $mode[$rid] = $m;
+}
+$O::run();
+$rep = $R::check($today);
+$cm = array_column($rep['issues']['code_mismatch'] ?? [], null, 'orderId');
+check('đối soát: biên nhận codeMatch = false → code_mismatch (kèm số kế toán)', isset($cm['a5e-cm1']) && $cm['a5e-cm1']['codeMatch'] === false && $cm['a5e-cm1']['ketoanCode'] === 'BH2612000777' && $cm['a5e-cm1']['code'] === 'G5TCM1', wp_json_encode($cm));
+check('đối soát: số trên biên nhận khác số WP → code_mismatch; biên nhận không nói số → không báo', isset($cm['a5e-cm2']) && $cm['a5e-cm2']['ketoanCode'] === 'KHAC00001' && !isset($cm['a5e-cm3']) && $rep['ok'] === false);
+$wpdb->query("DELETE FROM {$T} WHERE ref_id IN ('a5e-cm1', 'a5e-cm2', 'a5e-cm3')");
+check('hết dòng lệch số → không còn code_mismatch', empty($R::check($today)['issues']['code_mismatch']));
+
 /* ---------------- đơn dự phòng ở shop local (chốt 24/12 ý 4) ---------------- */
 // [2026-12-24 Võ Hoàng] G6 — đơn /fallback-orders ở shop nguồn local phải vào hộp thư đi; đối soát đêm bắt đơn dự phòng còn sót (đóng góp)
 $fb = static function ($n, array $over = []) use ($orders) {
@@ -193,7 +269,7 @@ $post_fb = static function (array $o) { return g5_rest('POST', '/fallback-orders
 $o = $fb(90, ['zBill' => ['code' => 'G5TDPZ', 'lines' => [['lineId' => 'z1', 'sku' => 'G5T-SP2', 'unitName' => 'Gói', 'unitQty' => 1, 'unitPrice' => 0, 'clientUnitPrice' => 0, 'isGift' => true, 'policyRef' => ['key' => 'CT1', 'version' => 1, 'line' => 'gift']]]],
     'customer' => ['id' => '', 'name' => 'Khách lẻ', 'phone' => ''], 'payment' => ['mode' => 'cash', 'cashGiven' => 300000, 'change' => 62000]]);
 $dr = $O::draft_from_order($o);
-check('nháp từ đơn: số, ngày, offlineCreatedAt, tổng, chi nhánh', $dr['id'] === $o['id'] && $dr['reservedCode'] === $o['code'] && $dr['offlineCreatedAt'] === $o['createdAt'] && $dr['clientTotal'] === (int) $o['total'] && $dr['businessDate'] === $o['businessDate'] && $dr['branchCode'] === $A::branch_code(), wp_json_encode($dr));
+check('nháp từ đơn: số, ngày, offlineCreatedAt, tổng, chi nhánh, codeSource "wp"', ($dr['codeSource'] ?? '') === 'wp' && $dr['id'] === $o['id'] && $dr['reservedCode'] === $o['code'] && $dr['offlineCreatedAt'] === $o['createdAt'] && $dr['clientTotal'] === (int) $o['total'] && $dr['businessDate'] === $o['businessDate'] && $dr['branchCode'] === $A::branch_code(), wp_json_encode($dr));
 check('nháp từ đơn: dòng bill Z gộp lại kèm zBill, quà giữ policyRef', count($dr['lines']) === count($o['lines']) + 1 && end($dr['lines'])['zBill'] === true && end($dr['lines'])['policyRef']['key'] === 'CT1' && !isset($dr['lines'][0]['zBill']), wp_json_encode($dr['lines']));
 check('nháp từ đơn: khách lẻ → retail; tiền mặt bỏ tiền thối', $dr['customer'] === ['retail' => true] && $dr['payment'] === ['mode' => 'cash', 'cashGiven' => 300000], wp_json_encode([$dr['customer'], $dr['payment']]));
 check('nháp từ đơn: khách có SĐT → phone + name', $O::draft_from_order($fb(91, ['customer' => ['id' => '0912000999', 'name' => 'A', 'phone' => '0912000999']]))['customer'] === ['phone' => '0912000999', 'name' => 'A']);
