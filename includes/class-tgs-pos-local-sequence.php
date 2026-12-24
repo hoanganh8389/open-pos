@@ -303,6 +303,10 @@ final class TGS_POS_Local_Sequence
         $range = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$r} WHERE kind = 'sale' AND no_from <= %d AND no_to >= %d{$where} ORDER BY range_id DESC LIMIT 1", $p['no'], $p['no']), ARRAY_A);
         if (!$range || self::format_code($scheme, $p['no'], $range['business_date']) !== $code) return ['ok' => false, 'reason' => 'not_issued'];
         if ((string) $range['device_id'] !== (string) $device) return ['ok' => false, 'reason' => 'other_device'];
+        // Cùng đơn gửi lại (lần trước ghi số rồi mới lỗi): số vẫn của đơn đó.
+        $u = TGS_POS_Local_Api::table('code_uses');
+        $owner = $wpdb->get_var($wpdb->prepare("SELECT order_id FROM {$u} WHERE code = %s", $code));
+        if ($owner !== null) return (string) $owner === (string) $order_id ? ['ok' => true, 'rangeId' => (int) $range['range_id'], 'again' => true] : ['ok' => false, 'reason' => 'used'];
         if (strcmp((string) $range['expires_at'], gmdate('Y-m-d H:i:s')) <= 0) return ['ok' => false, 'reason' => 'expired'];
         if (!self::mark_used($code, $order_id, $device, (int) $range['range_id'])) return ['ok' => false, 'reason' => 'used'];
         return ['ok' => true, 'rangeId' => (int) $range['range_id']];
@@ -322,6 +326,24 @@ final class TGS_POS_Local_Sequence
             return new WP_Error('POS_CODE_TAKEN', 'Số phiếu ' . $code . ' vừa được dùng — gửi lại đơn.', ['status' => 409]);
         }
         return $code;
+    }
+
+    /** Số đã ghi cho đơn (lần gửi trước) hoặc null. */
+    public static function code_of_order($order_id)
+    {
+        global $wpdb;
+        $c = $wpdb->get_var($wpdb->prepare('SELECT code FROM ' . TGS_POS_Local_Api::table('code_uses') . ' WHERE order_id = %s LIMIT 1', (string) $order_id));
+        return $c === null ? null : (string) $c;
+    }
+
+    /** Số chưa dùng trong các dải còn hạn của máy (bootstrap.reservedCodes, nextReservedCodes) — không cấp dải mới. */
+    public static function unused_for_device($device)
+    {
+        if ($device === '' || !TGS_POS_Local_Api::has_table('code_ranges')) return [];
+        $scheme = self::scheme(TGS_POS_Local_Api::branch_code());
+        $codes = [];
+        foreach (self::live_ranges($device, gmdate('Y-m-d H:i:s')) as $r) $codes = array_merge($codes, self::unused_codes($r, $scheme));
+        return array_values(array_unique($codes));
     }
 
     /** Sau khi giao dịch ghi đơn chốt: nâng số website theo số vừa dùng. */

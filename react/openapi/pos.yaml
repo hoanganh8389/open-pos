@@ -911,7 +911,8 @@ paths:
       tags: [WP — bán độc lập (G3, chỉ đọc)]
       summary: Khởi động màn bán từ bảng WP (chi nhánh, người dùng, hình thức TT bảng G4b / Tiền mặt, kênh bán, phiên bản danh mục)
       description: >-
-        Như GET /pos/bootstrap của kế toán. Khác: reservedCodes.sale rỗng (WP chưa cấp số — G5), openShift là ca theo ngày, returnPolicy
+        Như GET /pos/bootstrap của kế toán. Shop nguồn `local` (G5): openShift = ca WP đang mở, reservedCodes.sale = số còn hạn của máy
+        (X-Device-Id), sources.source = wp-local. Shop ketoan: reservedCodes.sale rỗng, openShift là ca theo ngày, returnPolicy
         mặc định 3 ngày / same_shop, features tắt (cài đặt BH17 chưa kéo về WP). lastSale / lastReturn nhận rồi bỏ qua.
       security: [{ wpCookie: [] }]
       parameters:
@@ -1044,6 +1045,116 @@ paths:
         '409': { $ref: '#/components/responses/WpError' }
         '422': { $ref: '#/components/responses/WpError' }
         '503': { $ref: '#/components/responses/WpError' }
+  # [2026-12-24 Võ Hoàng] G5 — WP ghi gốc đơn bán + ca bán cho shop nguồn `local` (TGS_POS_Local_Orders, TGS_POS_Local_Shift) (đóng góp)
+  /tgs-pos/v1/pos/orders:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — bán độc lập (G5, ghi gốc)]
+      summary: Ghi gốc đơn bán ở WP — luật kiểm đơn (bản PHP của pos-core orderRules), tồn, số phiếu, sổ + hộp thư đi G6 một giao dịch
+      description: >-
+        Chỉ khi shop ở nguồn `local` (mặc định ketoan → 409 POS_SOURCE_KETOAN). Trước G8 chỉ tiền mặt; voucher / đổi điểm, giảm tay / quà
+        tay, ship thu hộ bị chặn (422, error.details.reason = POS_ORDER_RULES, details.issues = danh sách mã luật). Thiếu tồn → 409
+        OUT_OF_STOCK (details.skus). Bắt buộc mở ca (BH17) mà chưa có ca WP → 409 SHIFT_NOT_OPEN. reservedCode không dùng được (máy khác,
+        dải hết hạn, đã dùng) thì WP cấp số mới — không chặn bán vì số. Gửi lại cùng id đơn → 200 + Idempotent-Replayed: true, đúng phản hồi
+        lần đầu. Kênh lạ → 400 reason POS_SALE_SOURCE.
+      security: [{ wpCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderDraft' }
+      responses:
+        '200':
+          description: Trùng id đơn đã ghi → trả đơn cũ
+          content: { application/json: { schema: { $ref: '#/components/schemas/CreateOrderEnvelope' } } }
+        '201':
+          description: Đã ghi
+          content: { application/json: { schema: { $ref: '#/components/schemas/CreateOrderEnvelope' } } }
+        '400': { $ref: '#/components/responses/WpError' }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '409': { $ref: '#/components/responses/WpError' }
+        '422': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/pos/shifts/current:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — bán độc lập (G5, ghi gốc)]
+      summary: Ca WP đang mở của shop local + số liệu tới lúc này (đơn gốc WP, chỉ tiền mặt). Không có ca → 404 SHIFT_NOT_FOUND
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Ca đang mở
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/ShiftSummary' }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '404': { $ref: '#/components/responses/WpError' }
+        '409': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/pos/shifts/open:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — bán độc lập (G5, ghi gốc)]
+      summary: Mở ca WP (một ca mở / shop; đã có → 409 SHIFT_ALREADY_OPEN kèm details.shift)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [openingCash]
+              properties:
+                openingCash: { $ref: '#/components/schemas/Vnd' }
+      responses:
+        '201':
+          description: Đã mở ca
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/ShiftRef' }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '409': { $ref: '#/components/responses/WpError' }
+        '422': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/pos/shifts/close:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — bán độc lập (G5, ghi gốc)]
+      summary: Chốt ca WP (chốt 24/12 ý 5 — shop local chốt ca ở WP); shiftId khác ca đang mở → 409 SHIFT_MISMATCH
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShiftCloseDraft' }
+      responses:
+        '200':
+          description: Báo cáo chốt ca
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/ShiftReport' }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '404': { $ref: '#/components/responses/WpError' }
+        '409': { $ref: '#/components/responses/WpError' }
+        '422': { $ref: '#/components/responses/WpError' }
   # Các đường dưới đây là REST của website (tgs_pos TGS_POS_Backoffice_Rest): cookie đăng nhập + nonce wp_rest, quyền dùng POS ở
   # site đang mở. Phản hồi theo khuôn REST của WP (không bọc ok / data); lỗi là WpError.
   /tgs-pos/v1/cskh:
