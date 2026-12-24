@@ -10,7 +10,9 @@ if (PHP_SAPI !== 'cli') exit;
  * Kiểm: giãn cách thử lại; chưa có đường gửi → chờ, không tính lần thử, không mất dòng; lỗi tạm → thử lại sau 10 giây; gửi được → sent +
  * biên nhận; lỗi hẳn → dead, gửi lại tay → sent; quá số lần → dead; đường gửi ném lỗi → thử lại; dòng kẹt 'sending' quá 10 phút trả về
  * hàng; dòng đang có tiến trình khác gửi không bị gửi trùng; thân gửi mang số WP + offlineCreatedAt; hẹn giờ sau đơn mới; đối soát ngày
- * sạch / có lệch (thiếu sổ, sổ mồ côi, trùng số, thiếu hộp thư, chờ quá 24 giờ, hỏng, số chưa dùng); lưu báo cáo + móc G6b; quyền REST.
+ * sạch / có lệch (thiếu sổ, sổ mồ côi, trùng số, thiếu hộp thư, chờ quá 24 giờ, hỏng, số chưa dùng); lưu báo cáo + móc G6b; quyền REST;
+ * đơn dự phòng (/fallback-orders): shop ketoan như cũ (không hộp thư), shop local ghi hộp thư cùng giao dịch, đối soát đêm đánh dấu đơn
+ * dự phòng còn sót (idempotent), máy gửi lại thì dòng về chờ gửi, đã gửi thì giữ nguyên (chốt 24/12 ý 4).
  */
 require __DIR__ . '/g5-test-lib.php';
 
@@ -172,6 +174,118 @@ check('chạy lượt gửi tay → 200 kết quả lượt', $st === 200 && iss
 [$st, $d] = g5_rest('POST', '/local-reconcile/run', ['date' => $today]);
 [$st2, $d2] = g5_rest('GET', '/local-reconcile');
 check('chạy đối soát tay + xem báo cáo gần nhất', $st === 200 && $d['data']['date'] === $today && $st2 === 200 && $d2['data']['last']['date'] === $today && count($d2['data']['history']) >= 2, "$st $st2");
+
+/* ---------------- đơn dự phòng ở shop local (chốt 24/12 ý 4) ---------------- */
+// [2026-12-24 Võ Hoàng] G6 — đơn /fallback-orders ở shop nguồn local phải vào hộp thư đi; đối soát đêm bắt đơn dự phòng còn sót (đóng góp)
+$fb = static function ($n, array $over = []) use ($orders) {
+    $o = $orders[2];
+    $o['id'] = sprintf('a5ef%04d-0000-4000-8000-000000000000', $n);
+    $o['code'] = sprintf('G5TDP%04d', $n);
+    $o['createdAt'] = gmdate('Y-m-d\TH:i:s\Z', time() - 3600);
+    $o['mirror'] = ['status' => 'pending'];
+    return array_replace($o, $over);
+};
+$fbrow = static function ($id) use ($wpdb, $T) { return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$T} WHERE topic = 'pos.order' AND ref_id = %s", $id), ARRAY_A); };
+$fbcount = static function ($id) use ($wpdb, $T) { return (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$T} WHERE ref_id = %s", $id)); };
+$post_fb = static function (array $o) { return g5_rest('POST', '/fallback-orders', ['order' => $o, 'context' => ['saleSourceName' => '', 'paymentNames' => ['cash' => 'Tiền mặt']]]); };
+
+// Hàm thuần: nháp dựng lại từ đơn (bill Z gộp lại kèm cờ, khách, tiền mặt bỏ tiền thối).
+$o = $fb(90, ['zBill' => ['code' => 'G5TDPZ', 'lines' => [['lineId' => 'z1', 'sku' => 'G5T-SP2', 'unitName' => 'Gói', 'unitQty' => 1, 'unitPrice' => 0, 'clientUnitPrice' => 0, 'isGift' => true, 'policyRef' => ['key' => 'CT1', 'version' => 1, 'line' => 'gift']]]],
+    'customer' => ['id' => '', 'name' => 'Khách lẻ', 'phone' => ''], 'payment' => ['mode' => 'cash', 'cashGiven' => 300000, 'change' => 62000]]);
+$dr = $O::draft_from_order($o);
+check('nháp từ đơn: số, ngày, offlineCreatedAt, tổng, chi nhánh', $dr['id'] === $o['id'] && $dr['reservedCode'] === $o['code'] && $dr['offlineCreatedAt'] === $o['createdAt'] && $dr['clientTotal'] === (int) $o['total'] && $dr['businessDate'] === $o['businessDate'] && $dr['branchCode'] === $A::branch_code(), wp_json_encode($dr));
+check('nháp từ đơn: dòng bill Z gộp lại kèm zBill, quà giữ policyRef', count($dr['lines']) === count($o['lines']) + 1 && end($dr['lines'])['zBill'] === true && end($dr['lines'])['policyRef']['key'] === 'CT1' && !isset($dr['lines'][0]['zBill']), wp_json_encode($dr['lines']));
+check('nháp từ đơn: khách lẻ → retail; tiền mặt bỏ tiền thối', $dr['customer'] === ['retail' => true] && $dr['payment'] === ['mode' => 'cash', 'cashGiven' => 300000], wp_json_encode([$dr['customer'], $dr['payment']]));
+check('nháp từ đơn: khách có SĐT → phone + name', $O::draft_from_order($fb(91, ['customer' => ['id' => '0912000999', 'name' => 'A', 'phone' => '0912000999']]))['customer'] === ['phone' => '0912000999', 'name' => 'A']);
+
+// Nhật ký đổi nguồn: để trống cho chắc (không có dòng của shop → quét mọi đơn dự phòng); trả lại ở cuối mục.
+$orig_srclog = get_site_option(TGS_POS_Source_Mode::LOG, null);
+update_site_option(TGS_POS_Source_Mode::LOG, []);
+check('nhật ký không có lần sang local của shop → không giới hạn thời điểm', $R::local_since($SITE) === '');
+
+// Trước: shop ketoan — đơn dự phòng vào sổ, KHÔNG có dòng hộp thư (đường cũ không đổi), đối soát không báo.
+g5_mode($SITE, null);
+wp_set_current_user($staff);
+$f1 = $fb(1);
+[$st, $d] = $post_fb($f1);
+check('shop ketoan: /fallback-orders ghi sổ (như trước)', $st === 200 && empty($d['skipped']) && !empty($d['ledgerIds']['sale']), "$st " . wp_json_encode($d));
+check('shop ketoan: không ghi dòng hộp thư đi (máy bán tự gửi kế toán, D4)', $fbcount($f1['id']) === 0);
+$rep = $R::check($today);
+check('shop ketoan: đối soát không báo đơn dự phòng', empty($rep['issues']['fallback_missing_outbox']));
+
+// Sau: shop sang local — đối soát đêm bắt đơn dự phòng còn sót, đánh dấu vào hộp thư (dead + FALLBACK_NO_PAYLOAD), chạy lại không thêm.
+g5_mode($SITE, 'local');
+$rep = $R::check($today);
+check('shop local: đối soát (chỉ đọc) báo đơn dự phòng thiếu hộp thư, ok = false, chưa ghi gì', in_array($f1['id'], array_column($rep['issues']['fallback_missing_outbox'] ?? [], 'orderId'), true) && $rep['ok'] === false && $fbcount($f1['id']) === 0, wp_json_encode($rep['issues']['fallback_missing_outbox'] ?? []));
+$rep = $R::run($today);
+$r = $fbrow($f1['id']);
+$pl = $r ? json_decode($r['payload'], true) : [];
+check('đối soát đêm: đánh dấu 1 dòng hộp thư dead, FALLBACK_NO_PAYLOAD, cần người xem', ($rep['repaired']['fallbackFlagged'] ?? null) === 1 && $r && $r['status'] === 'dead' && strpos((string) $r['last_error'], 'FALLBACK_NO_PAYLOAD') === 0
+    && $pl['needsReview'] === true && $pl['draft'] === null && $pl['code'] === $f1['code'] && (int) $pl['ledgerIds']['sale'] > 0, wp_json_encode([$rep['repaired'] ?? null, $r]));
+$rep = $R::run($today);
+check('chạy lại đối soát: không thêm dòng (idempotent), đơn không còn ở danh sách thiếu, vẫn hiện ở dòng hỏng', ($rep['repaired']['fallbackFlagged'] ?? null) === 0 && $fbcount($f1['id']) === 1
+    && !in_array($f1['id'], array_column($rep['issues']['fallback_missing_outbox'] ?? [], 'orderId'), true) && in_array($f1['id'], array_column($rep['issues']['outbox_dead'] ?? [], 'orderId'), true), wp_json_encode($rep['counts']));
+$n0 = count($calls);
+$O::run();
+check('dòng đánh dấu (dead) không tự gửi', count($calls) === $n0);
+// Máy bán gửi lại đúng đơn dự phòng đó → dòng được thay thân đơn, về chờ gửi.
+[$st, $d] = $post_fb($f1);
+$r = $fbrow($f1['id']);
+$pl = json_decode($r['payload'], true);
+check('gửi lại đơn dự phòng đã đánh dấu → dòng về pending, có nháp (số, offlineCreatedAt), vẫn 1 dòng', $st === 200 && $r['status'] === 'pending' && (int) $r['attempts'] === 0 && $r['last_error'] === null
+    && $pl['origin'] === 'fallback' && $pl['draft']['reservedCode'] === $f1['code'] && $pl['draft']['offlineCreatedAt'] === $f1['createdAt'] && $fbcount($f1['id']) === 1, wp_json_encode($r));
+
+// Shop local nhận đơn dự phòng mới → dòng hộp thư pending NGAY, cùng giao dịch với sổ; gửi lại không thêm dòng; đã gửi thì giữ nguyên.
+wp_clear_scheduled_hook($O::HOOK);
+$f2 = $fb(2);
+[$st, $d] = $post_fb($f2);
+$r = $fbrow($f2['id']);
+$pl = $r ? json_decode($r['payload'], true) : [];
+check('shop local: /fallback-orders → sổ + dòng hộp thư pos.order pending có nháp + id sổ', $st === 200 && $r && $r['status'] === 'pending' && $r['ref_code'] === $f2['code'] && $pl['draft']['id'] === $f2['id'] && (int) $pl['ledgerIds']['sale'] === (int) $d['ledgerIds']['sale'], wp_json_encode([$d, $r]));
+check('shop local: đã hẹn lượt gửi sau đơn dự phòng', (bool) wp_next_scheduled($O::HOOK));
+[$st] = $post_fb($f2);
+check('gửi lại đơn dự phòng → vẫn 1 dòng hộp thư', $st === 200 && $fbcount($f2['id']) === 1);
+$wpdb->query($wpdb->prepare("UPDATE {$T} SET next_at = %s WHERE ref_id IN (%s, %s)", gmdate('Y-m-d H:i:s', time() - 1), $f1['id'], $f2['id']));
+$n0 = count($calls);
+$r = $O::run();
+$got = array_slice($calls, $n0);
+check('đường gửi nhận đơn dự phòng như đơn gốc (topic pos.order, nháp có số)', $r['sent'] >= 2 && count(array_filter($got, static function ($c) use ($f2) { return $c[0] === 'pos.order' && ($c[1]['draft']['reservedCode'] ?? '') === $f2['code']; })) === 1 && $fbrow($f2['id'])['status'] === 'sent', wp_json_encode($r));
+$before = $fbrow($f2['id']);
+[$st] = $post_fb($f2);
+$after = $fbrow($f2['id']);
+check('đã gửi kế toán rồi gửi lại đơn dự phòng → dòng giữ sent, thân không đổi', $st === 200 && $after['status'] === 'sent' && $after['payload'] === $before['payload'] && $after['sent_at'] === $before['sent_at']);
+$rep = $R::check($today);
+check('đối soát: đơn dự phòng đã có dòng hộp thư → không báo', empty($rep['issues']['fallback_missing_outbox']), wp_json_encode($rep['issues']['fallback_missing_outbox'] ?? []));
+// Đơn dự phòng thời shop còn `ketoan` (máy đã tự phát lại lên kế toán) → không gắn cờ sau khi sang local; đơn dự phòng từ lúc sang local mà mất dòng hộp thư → gắn cờ.
+g5_mode($SITE, null);
+$f4 = $fb(4);
+[$st] = $post_fb($f4);
+check('shop ketoan: thêm đơn dự phòng (không dòng hộp thư)', $st === 200 && $fbcount($f4['id']) === 0);
+$at = date('Y-m-d H:i:s', strtotime(current_time('mysql')) + 1);
+update_site_option(TGS_POS_Source_Mode::LOG, [['blog' => $SITE, 'from' => 'ketoan', 'to' => 'local', 'user' => 1, 'at' => $at], ['blog' => $SITE, 'from' => 'local', 'to' => 'ketoan', 'user' => 1, 'at' => '2020-01-01 00:00:00']]);
+check('lúc sang local = dòng nhật ký mới nhất của shop có to = local', $R::local_since($SITE) === $at);
+g5_mode($SITE, 'local');
+$rep = $R::check($today);
+check('đơn dự phòng ghi TRƯỚC lúc shop sang local → không báo / không gắn cờ', !in_array($f4['id'], array_column($rep['issues']['fallback_missing_outbox'] ?? [], 'orderId'), true), wp_json_encode($rep['issues']['fallback_missing_outbox'] ?? []));
+// Đơn dự phòng bán SAU lúc sang local (giờ bán trên đơn) mà mất dòng hộp thư (vd. ghi trước khi bản này lên) → báo.
+$f5 = $fb(5, ['createdAt' => gmdate('Y-m-d\\TH:i:s\\Z', strtotime($at . ' UTC') + 120)]);
+[$st] = $post_fb($f5);
+$wpdb->query($wpdb->prepare("DELETE FROM {$T} WHERE ref_id = %s", $f5['id']));
+$rep = $R::check($today);
+$miss = array_column($rep['issues']['fallback_missing_outbox'] ?? [], 'orderId');
+check('đơn dự phòng bán SAU lúc sang local mà thiếu dòng hộp thư → báo (đơn trước lúc đó vẫn không báo)', $st === 200 && in_array($f5['id'], $miss, true) && !in_array($f4['id'], $miss, true), wp_json_encode([$st, $miss]));
+if ($orig_srclog === null) delete_site_option(TGS_POS_Source_Mode::LOG); else update_site_option(TGS_POS_Source_Mode::LOG, $orig_srclog);
+
+// Lỗi ghi hộp thư (bảng hỏng) → huỷ cả bản sao (không có sổ mà thiếu hộp thư).
+$f3 = $fb(3);
+$wpdb->query("RENAME TABLE {$T} TO {$T}_tam");
+$wpdb->suppress_errors(true);
+[$st] = $post_fb($f3);
+$wpdb->suppress_errors(false);
+$wpdb->query("RENAME TABLE {$T}_tam TO {$T}");
+$has = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger WHERE local_ledger_source_id = %s", 'pg:' . $f3['id']));
+check('ghi hộp thư lỗi → 500, sổ không ghi (một giao dịch)', $st >= 500 && $has === 0, "$st has=$has");
+wp_set_current_user($admin);
 
 /* ---------------- dọn ---------------- */
 wp_clear_scheduled_hook($O::HOOK);

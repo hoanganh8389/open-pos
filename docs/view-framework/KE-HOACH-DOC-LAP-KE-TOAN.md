@@ -311,6 +311,7 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
   - phiếu có dòng bỏ *Xuất VAT* được tách thành phiếu số + `Z` (NT-BH-124, `docs/huong-dan/phieu-ban-nhap-tay.md:75`): hai phiếu, hai id, kéo riêng từng phiếu
   - bản sao BH10 trên màn Đơn hàng của máy bán chỉ để xem, không vào ca, két, báo cáo POS (`tgs_pos/includes/class-tgs-pos-ketoan-orders-rest.php:17-18`) — giữ như vậy
 - Đối soát hằng đêm (G6) so cả hai chiều: đơn POS phải có ở kế toán; phiếu BH10 đã duyệt của chi nhánh phải có bản sao ở `local_ledger`. Thiếu hoặc lệch tiền/dòng thì báo.
+  - **[24/12/2026, chốt anh Hoàng ý 4] Đơn bán dự phòng ở shop `local`:** đơn máy bán ghi về WP qua `/fallback-orders` (lúc đường ghi WP `/pos/orders` lỗi) cũng là chứng từ gốc ở WP nên phải sang kế toán. Từ nay `receive()` ghi luôn một dòng hộp thư đi `pos.order` (cùng giao dịch với bản sao, khoá `(topic, ref_id)` = id đơn — gửi lại không thêm dòng; dòng đã `sent` giữ nguyên). Đối soát hằng đêm quét thêm đơn dự phòng (bảng trạng thái bản sao, entity `fallback_order`, phiếu chưa xoá) mà chưa có dòng hộp thư: không dựng lại được nội dung đơn từ sổ nên **gắn cờ** — ghi một dòng `dead` mã `FALLBACK_NO_PAYLOAD`, `needsReview`, hiện ở màn hộp thư để người xem; máy gửi lại đơn đó thì dòng cờ thành `pending` có nội dung và gửi bình thường. Chạy lại đối soát không thêm dòng (idempotent). Shop nguồn `ketoan` không đổi gì (máy tự phát lại đơn dự phòng lên kế toán như cũ).
 
 **Trả hàng chéo và thu tiền BH10 — đã chốt 23/12/2026 (anh Hoàng).**
 

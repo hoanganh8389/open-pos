@@ -10,7 +10,12 @@
  *  - ketoan_code    : phiếu bán gốc WP mang số dạng kế toán BH… / TL… (ADR G0 §5 — không được có);
  *  - missing_outbox : đơn gốc WP không có dòng hộp thư đi;
  *  - outbox_stale   : dòng hộp thư chờ quá 24 giờ; outbox_dead: dòng hỏng chờ người xem;
- *  - unused_codes   : số đã cấp cho máy mà chưa đơn nào dùng (dải hết hạn / còn hạn) — báo cáo "Số bill bị thiếu", không phải lỗi.
+ *  - unused_codes   : số đã cấp cho máy mà chưa đơn nào dùng (dải hết hạn / còn hạn) — báo cáo "Số bill bị thiếu", không phải lỗi;
+ *  - fallback_missing_outbox : (chốt 24/12 ý 4) đơn dự phòng (POST /fallback-orders, bảng trạng thái entity fallback_order) còn ở sổ của
+ *    shop mà không có dòng hộp thư đi — kế toán sẽ không bao giờ nhận. Quét MỌI ngày (đơn dự phòng có thể từ trước), không chỉ ngày đối soát.
+ *    run() sửa: ghi một dòng hộp thư (pos.order, id đơn) trạng thái dead + lỗi FALLBACK_NO_PAYLOAD (sổ không giữ thân đơn để dựng lại nháp
+ *    gửi kế toán) — người quản trị thấy ở màn hộp thư / báo cáo, đối chiếu tay; máy bán gửi lại đơn dự phòng đó (/fallback-orders) thì dòng
+ *    được thay thân đơn và tự về chờ gửi. Khoá (topic, ref_id) nên chạy lại nhiều lần vẫn một dòng.
  * run($date) chạy check, lưu báo cáo (tuỳ chọn tgs_pos_local_reconcile, giữ 30 lần), bắn `tgs_pos_local_reconcile_done` và
  * `tgs_pos_local_reconcile_bh10_sweep` (G6b: cầu nối gắn việc quét phiếu BH10 kế toán lập cho shop — việc của repo cầu nối).
  * Hẹn giờ: sự kiện WP-Cron đơn lúc 02:00 (giờ site) hằng ngày, chỉ ở shop đang `local` hoặc còn dữ liệu gốc WP.
@@ -126,6 +131,11 @@ final class TGS_POS_Local_Reconcile
                 $add($b['status'] === 'dead' ? 'outbox_dead' : 'outbox_stale', ['outboxId' => (int) $b['outbox_id'], 'orderId' => $b['ref_id'], 'code' => $b['ref_code'], 'attempts' => (int) $b['attempts'], 'error' => (string) $b['last_error']]);
             }
         }
+        // [2026-12-24 Võ Hoàng] G6 — đơn dự phòng còn ở sổ mà không có dòng hộp thư (chốt 24/12 ý 4) (đóng góp)
+        // Chỉ shop đang `local`: shop `ketoan` thì máy bán tự gửi đơn dự phòng lên kế toán (D4), không qua hộp thư.
+        if (TGS_POS_Local_Api::is_local()) {
+            foreach (self::fallback_without_outbox() as $f) $add('fallback_missing_outbox', $f);
+        }
         $unused = class_exists('TGS_POS_Local_Sequence') && TGS_POS_Local_Api::has_table('code_ranges') ? TGS_POS_Local_Sequence::missing(5000) : [];
         $by = ['range_expired' => 0, 'reserved_unused' => 0];
         foreach ($unused as $u) $by[$u['reason']] = ($by[$u['reason']] ?? 0) + 1;
@@ -143,9 +153,75 @@ final class TGS_POS_Local_Reconcile
         ];
     }
 
+    /**
+     * Đơn dự phòng (bảng trạng thái entity fallback_order, phiếu bán chưa xoá) không có dòng hộp thư đi pos.order. Chỉ đọc.
+     * @return array<int, array{orderId:string, code:string, ledgerId:int, total:float, createdAt:string}>
+     */
+    public static function fallback_without_outbox($limit = self::LIST_MAX)
+    {
+        global $wpdb;
+        $p = $wpdb->prefix;
+        $state = $p . 'tgs_pos_mirror';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $state)) !== $state) return [];
+        $join = TGS_POS_Local_Api::has_table('outbox')
+            ? 'LEFT JOIN ' . TGS_POS_Local_Api::table('outbox') . " b ON b.topic = 'pos.order' AND b.ref_id = s.pg_id" : '';
+        $miss = $join ? ' AND b.outbox_id IS NULL' : '';
+        // Chỉ đơn dự phòng ghi từ lúc shop sang `local` (nhật ký đổi nguồn): đơn dự phòng thời `ketoan` máy đã tự phát lại lên kế toán.
+        // Nhật ký không còn dòng của shop (đã quá LOG_KEEP) → quét hết (thà gắn cờ thừa để người xem còn hơn sót đơn).
+        $since = self::local_since((int) get_current_blog_id());
+        $from = $since !== '' ? $wpdb->prepare(' AND l.created_at >= %s', $since) : '';
+        $rows = (array) $wpdb->get_results($wpdb->prepare(
+            "SELECT s.pg_id, l.local_ledger_id, l.local_ledger_code, l.local_ledger_total_amount, l.created_at
+               FROM {$state} s JOIN {$p}local_ledger l ON l.local_ledger_id = s.ledger_id {$join}
+              WHERE s.entity = 'fallback_order' AND s.role = 'sale' AND (l.is_deleted = 0 OR l.is_deleted IS NULL){$miss}{$from}
+              ORDER BY l.local_ledger_id LIMIT %d", max(1, (int) $limit)
+        ), ARRAY_A);
+        return array_map(static function ($r) {
+            return ['orderId' => (string) $r['pg_id'], 'code' => (string) $r['local_ledger_code'], 'ledgerId' => (int) $r['local_ledger_id'],
+                'total' => (float) $r['local_ledger_total_amount'], 'createdAt' => (string) $r['created_at']];
+        }, $rows);
+    }
+
+    /** Lúc shop sang nguồn `local` lần gần nhất (giờ site, theo nhật ký TGS_POS_Source_Mode); '' = không thấy trong nhật ký. */
+    public static function local_since($blog_id)
+    {
+        if (!class_exists('TGS_POS_Source_Mode')) return '';
+        foreach (TGS_POS_Source_Mode::log() as $e) {
+            if ((int) ($e['blog'] ?? 0) === (int) $blog_id && ($e['to'] ?? '') === TGS_POS_Source_Mode::LOCAL) return (string) ($e['at'] ?? '');
+        }
+        return '';
+    }
+
+    /**
+     * Đánh dấu các đơn dự phòng chưa có dòng hộp thư (shop `local`): một dòng pos.order trạng thái dead + FALLBACK_NO_PAYLOAD mỗi đơn.
+     * INSERT IGNORE trên khoá (topic, ref_id): chạy lại không thêm dòng. @return int số dòng mới
+     */
+    public static function flag_fallbacks(array $list)
+    {
+        global $wpdb;
+        if (!$list) return 0;
+        TGS_POS_Local_Api::ensure_schema();
+        $t = TGS_POS_Local_Api::table('outbox');
+        $now = gmdate('Y-m-d H:i:s');
+        $n = 0;
+        foreach ($list as $f) {
+            $payload = (string) wp_json_encode(['draft' => null, 'origin' => 'fallback', 'needsReview' => true, 'orderId' => $f['orderId'], 'code' => $f['code'],
+                'ledgerIds' => ['sale' => $f['ledgerId']], 'total' => $f['total'], 'ledgerCreatedAt' => $f['createdAt']]);
+            $n += (int) $wpdb->query($wpdb->prepare(
+                "INSERT IGNORE INTO {$t} (topic, ref_id, ref_code, payload, status, attempts, next_at, created_at, last_error) VALUES (%s, %s, %s, %s, 'dead', 0, %s, %s, %s)",
+                'pos.order', $f['orderId'], $f['code'], $payload, $now, $now,
+                TGS_POS_Local_Outbox::FALLBACK_NO_PAYLOAD . ': đơn dự phòng ở sổ chưa có dòng hộp thư đi, sổ không giữ thân đơn — đối chiếu tay hoặc để máy bán gửi lại đơn dự phòng'
+            ));
+        }
+        return $n;
+    }
+
     public static function run($date)
     {
         $report = self::check($date);
+        // Sửa (chỉ shop `local` — shop `ketoan` thì máy bán tự gửi đơn dự phòng lên kế toán như cũ): đánh dấu vào hộp thư.
+        $fb = $report['issues']['fallback_missing_outbox'] ?? [];
+        $report['repaired'] = ['fallbackFlagged' => $fb && class_exists('TGS_POS_Local_Outbox') ? self::flag_fallbacks($fb) : 0];
         $log = get_option(self::OPTION, []);
         $log = is_array($log) ? $log : [];
         array_unshift($log, $report);
