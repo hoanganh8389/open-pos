@@ -104,6 +104,7 @@ POST /tgs-pos/v1/einvoice/{saleLedgerId}/recover-no
 POST /tgs-pos/v1/einvoice/{saleLedgerId}/replacement
 POST /tgs-pos/v1/einvoice/{saleLedgerId}/resend
 POST /tgs-pos/v1/internal-transfers/{id}/{op}
+POST /tgs-pos/v1/pos/sequences/reserve
 POST /tgs-pos/v1/qr-config
 POST /tgs-pos/v1/settings
 POST /tgs-pos/v1/shelf-layout

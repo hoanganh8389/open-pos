@@ -327,6 +327,9 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-fallback.php';
     // [2026-12-24 Võ Hoàng] G5 — luật kiểm đơn (hàm thuần, bản PHP của pos-core orderRules.ts; bộ giỏ mẫu tests/golden-carts) (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-order-rules.php';
+    // [2026-12-24 Võ Hoàng] G5 — nền ghi gốc cho shop nguồn `local` (cổng quyền, bảng) + WP cấp số phiếu bán theo dải 200 số / máy (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-api.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-sequence.php';
     // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — thêm khách trên máy bán không cần đơn: website gọi kế toán qua cầu nối (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-customer-gateway.php';
     // [2026-11-25 Võ Hoàng] REST cho màn React thay trang phụ: Sổ CSKH, Nhật ký hoạt động, Cài đặt, Giao diện bán hàng, Đào tạo (đóng góp)

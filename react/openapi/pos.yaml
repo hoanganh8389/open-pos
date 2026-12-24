@@ -1005,6 +1005,45 @@ paths:
                   data: { type: array, items: { $ref: '#/components/schemas/Customer' } }
         '401': { $ref: '#/components/responses/WpError' }
         '403': { $ref: '#/components/responses/WpError' }
+  # [2026-12-24 Võ Hoàng] G5 — WP cấp số phiếu bán cho shop nguồn `local` (TGS_POS_Local_Sequence; chốt anh Hoàng 24/12 ý 1) (đóng góp)
+  /tgs-pos/v1/pos/sequences/reserve:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — bán độc lập (G5, ghi gốc)]
+      summary: Giữ số phiếu bán cho máy — dải 200 số / máy, hạn 7 ngày, giữ nguyên dạng mã (shop {shop}BT{5} hoặc HD{yyMM}{6})
+      description: >-
+        Chỉ khi shop ở nguồn `local` (tgs_pos_source_mode; mặc định ketoan → 409 POS_SOURCE_KETOAN). Còn ≥ 20 số chưa dùng trong các dải
+        còn hạn của máy → trả lại chính các số đó (gửi lại không cấp thừa); không thì thêm một dải 200 số. Tối đa 3 dải còn hạn / máy →
+        409 POS_SEQUENCE_LIMIT. `count` của kế toán nhận rồi bỏ qua. Sàn bộ đếm = số cuối 'bt' của website; cấp xong website được nâng lên
+        hết dải (NT-BH-027). Header X-TGS-POS-Source: wp-local. X-Branch khác chi nhánh của site → 403 POS-AUTH-FORBIDDEN_BRANCH.
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind: { type: string, enum: [sale, return], default: sale, description: return → 422 (số phiếu hoàn ở G8) }
+                count: { type: integer, minimum: 1, maximum: 100, description: Nhận cho cùng khuôn kế toán, không dùng }
+                businessDate: { type: string, format: date, description: Ngày bán (Y-m-d); trống = hôm nay theo giờ site }
+                deviceId: { type: string, maxLength: 64, pattern: '^[A-Za-z0-9._:-]{1,64}$', description: Hoặc header X-Device-Id; bắt buộc }
+      responses:
+        '200':
+          description: Số đang giữ của máy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { $ref: '#/components/schemas/SequenceReservation' }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '409': { $ref: '#/components/responses/WpError' }
+        '422': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
   # Các đường dưới đây là REST của website (tgs_pos TGS_POS_Backoffice_Rest): cookie đăng nhập + nonce wp_rest, quyền dùng POS ở
   # site đang mở. Phản hồi theo khuôn REST của WP (không bọc ok / data); lỗi là WpError.
   /tgs-pos/v1/cskh:
