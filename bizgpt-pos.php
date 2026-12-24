@@ -312,6 +312,9 @@ if (file_exists($react_shell_file)) {
     // [2026-11-26 Võ Hoàng] Bỏ màn "POS → Máy bán" (đổi React ↔ POS cũ, S002-14): anh Hoàng chốt chỉ còn React, không đổi qua lại.
     // Shop đã bật React: bản sao chứng từ từ PG (ledger-mirror) + hàng rào chặn ghi chứng từ bán ngoài bản sao.
     // Xem docs/ke-hoach-react-api/08 §3, §6.
+    // [2026-12-23 Nguyễn Văn Thủy] G2 — công tắc nguồn chứng từ theo shop + khoá đường kế toán ghi ngược (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-source-mode.php';
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ketoan-guard.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-ledger-mirror.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-mirror-tax-adjust.php'; // phiếu hoàn React → điều chỉnh hoá đơn Viettel
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-write-fence.php';

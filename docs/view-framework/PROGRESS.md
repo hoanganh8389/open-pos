@@ -1,19 +1,19 @@
 # Theo dõi POS
 
-- Ngày: 2026-12-22
-- Mốc: 9a3d56895199fbe4698af1b9c73d94485685e888
+- Ngày: 2026-12-23
+- Mốc: 7c7996e2a172fc00929f62fc56f0692de47393e8
 - Pha: 9
-- Bản kiểm tra: hybrid · tích hợp đợt 2 (feat/pos-tich-hop-framework-dot2) · kiểm thử cục bộ
+- Bản kiểm tra: hybrid · tích hợp đợt 3 (feat/pos-tich-hop-framework-dot3) · kiểm thử cục bộ
 - View dùng chung: 36/36
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: 82/91
 - API đã xác minh: ?
-- Vitest: 1523/1523
+- Vitest: 1623/1623
 - REST multisite: 268/268
-- E2E React: 767/768
+- E2E React: 199/199
 - E2E WP giả lập: 3/3
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot2 (đã dựng vào thư mục tgs_pos của site local), rồi PR vào dev theo thứ tự: sửa nhỏ đợt 2, Theo dõi sản phẩm, PR đường bán vá quyền (riêng, I-0); gộp nhánh feat/pos-test-branch-changed-trang-trang (test BRANCH_CHANGED, sửa POS-TEST-05 (1)(2), ngoại lệ 3 action AJAX); tìm nguyên nhân kết nối bị từ chối của POS-TEST-05 (3).
+- Tiếp theo: Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot3 (đã dựng vào thư mục tgs_pos của site local; gồm đợt 2 + test BRANCH_CHANGED + G1 kiểm phản hồi kế toán + bỏ MSW / SEC-09 / công tắc bắt buộc nối kế toán / dấu đã từng nối + kế hoạch độc lập kế toán); chưa đẩy main / dev, chờ báo rồi PR theo thứ tự; còn mở POS-TEST-05 (3), G4 biên độ giá, đường bán độc lập G3+G5.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
