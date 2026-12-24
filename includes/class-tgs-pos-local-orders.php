@@ -353,6 +353,8 @@ final class TGS_POS_Local_Orders
         $outbound['branchCode'] = $branch;
         $outbound['shiftId'] = $shift_id;
         $outbound['offlineCreatedAt'] = $order['createdAt'];
+        // Số do WP cấp (ADR G0): kế toán giữ đúng số này khi nháp mang codeSource "wp" (open-ketoan NT-BH-140).
+        $outbound['codeSource'] = 'wp';
         $hash = hash('sha256', (string) wp_json_encode($draft));
         $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $outbound, $now) {
             $sale_id = (int) ($result['ledger_ids']['sale'] ?? 0);

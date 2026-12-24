@@ -24,7 +24,7 @@ final class TGS_POS_Local_Api
 {
     const NS = 'tgs-pos/v1';
     /** Tăng khi đổi lược đồ bảng G5 (dbDelta chạy lại một lần). */
-    const SCHEMA_VERSION = '2026-12-24.2';
+    const SCHEMA_VERSION = '2026-12-24.3'; // .3: outbox.waits (lượt chờ kế toán, không tính vào MAX_ATTEMPTS)
     const SCHEMA_OPTION = 'tgs_pos_local_schema';
     const ERR_SOURCE = 'POS_SOURCE_KETOAN';
 
@@ -203,6 +203,7 @@ final class TGS_POS_Local_Api
                 payload longtext NOT NULL,
                 status varchar(16) NOT NULL DEFAULT 'pending',
                 attempts int unsigned NOT NULL DEFAULT 0,
+                waits int unsigned NOT NULL DEFAULT 0,
                 next_at datetime NOT NULL,
                 last_error text NULL,
                 receipt longtext NULL,

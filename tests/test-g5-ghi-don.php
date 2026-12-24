@@ -173,7 +173,7 @@ $ent = $wpdb->get_var($wpdb->prepare("SELECT entity FROM {$p}tgs_pos_mirror WHER
 check('bảng trạng thái bản sao: entity local_order', $ent === 'local_order', (string) $ent);
 $ob = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $A::table('outbox') . ' WHERE ref_id = %s', $d1['id']), ARRAY_A);
 $pl = $ob ? json_decode($ob['payload'], true) : [];
-check('hộp thư đi: một dòng pos.order chờ gửi, mang số WP + offlineCreatedAt + chi nhánh', $ob && $ob['topic'] === 'pos.order' && $ob['status'] === 'pending' && $pl['draft']['reservedCode'] === $codes[0] && !empty($pl['draft']['offlineCreatedAt']) && $pl['draft']['branchCode'] === $A::branch_code(), wp_json_encode($ob));
+check('hộp thư đi: một dòng pos.order chờ gửi, mang số WP + offlineCreatedAt + chi nhánh + codeSource "wp"', $ob && $ob['topic'] === 'pos.order' && $ob['status'] === 'pending' && $pl['draft']['reservedCode'] === $codes[0] && !empty($pl['draft']['offlineCreatedAt']) && $pl['draft']['branchCode'] === $A::branch_code() && ($pl['draft']['codeSource'] ?? '') === 'wp', wp_json_encode($ob));
 check('dòng đơn gốc: số, ca, tiền mặt vào két = tổng', $count('local_orders', "order_id = '{$d1['id']}' AND shift_id = '{$shift}' AND cash_in = 238000") === 1);
 
 /* ---------------- gửi trùng ---------------- */

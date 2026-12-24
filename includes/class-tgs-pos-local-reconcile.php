@@ -11,6 +11,8 @@
  *  - missing_outbox : đơn gốc WP không có dòng hộp thư đi;
  *  - outbox_stale   : dòng hộp thư chờ quá 24 giờ; outbox_dead: dòng hỏng chờ người xem;
  *  - unused_codes   : số đã cấp cho máy mà chưa đơn nào dùng (dải hết hạn / còn hạn) — báo cáo "Số bill bị thiếu", không phải lỗi;
+ *  - code_mismatch  : (chốt 24/12 mục D) dòng đã gửi mà biên nhận kế toán báo codeMatch = false hoặc số kế toán ≠ số WP (nháp mang
+ *    codeSource "wp", open-ketoan NT-BH-140 giữ số WP) — báo, không tự sửa;
  *  - fallback_missing_outbox : (chốt 24/12 ý 4) đơn dự phòng (POST /fallback-orders, bảng trạng thái entity fallback_order) còn ở sổ của
  *    shop mà không có dòng hộp thư đi — kế toán sẽ không bao giờ nhận. Quét MỌI ngày (đơn dự phòng có thể từ trước), không chỉ ngày đối soát.
  *    run() sửa: ghi một dòng hộp thư (pos.order, id đơn) trạng thái dead + lỗi FALLBACK_NO_PAYLOAD (sổ không giữ thân đơn để dựng lại nháp
@@ -131,6 +133,8 @@ final class TGS_POS_Local_Reconcile
                 $add($b['status'] === 'dead' ? 'outbox_dead' : 'outbox_stale', ['outboxId' => (int) $b['outbox_id'], 'orderId' => $b['ref_id'], 'code' => $b['ref_code'], 'attempts' => (int) $b['attempts'], 'error' => (string) $b['last_error']]);
             }
         }
+        // [2026-12-24 Võ Hoàng] G6 — số kế toán ghi khác số WP (chốt 24/12 mục D) (đóng góp)
+        foreach (self::code_mismatches() as $m) $add('code_mismatch', $m);
         // [2026-12-24 Võ Hoàng] G6 — đơn dự phòng còn ở sổ mà không có dòng hộp thư (chốt 24/12 ý 4) (đóng góp)
         // Chỉ shop đang `local`: shop `ketoan` thì máy bán tự gửi đơn dự phòng lên kế toán (D4), không qua hộp thư.
         if (TGS_POS_Local_Api::is_local()) {
@@ -180,6 +184,46 @@ final class TGS_POS_Local_Reconcile
             return ['orderId' => (string) $r['pg_id'], 'code' => (string) $r['local_ledger_code'], 'ledgerId' => (int) $r['local_ledger_id'],
                 'total' => (float) $r['local_ledger_total_amount'], 'createdAt' => (string) $r['created_at']];
         }, $rows);
+    }
+
+    /** Số kế toán ghi trên biên nhận (receipt) — các khuôn đường gửi có thể trả; '' = biên nhận không nói. Hàm thuần. */
+    public static function receipt_code($receipt)
+    {
+        if (!is_array($receipt)) return '';
+        foreach ([['code'], ['orderCode'], ['order', 'code'], ['data', 'order', 'code']] as $path) {
+            $v = $receipt;
+            foreach ($path as $k) $v = is_array($v) && array_key_exists($k, $v) ? $v[$k] : null;
+            if (is_scalar($v) && (string) $v !== '') return (string) $v;
+        }
+        return '';
+    }
+
+    /**
+     * Dòng hộp thư đã gửi mà kế toán ghi số khác số WP (chốt 24/12 mục D): biên nhận `codeMatch === false`, hoặc số trên biên nhận ≠ số WP
+     * (ref_code, tức reservedCode của nháp). Quét mọi ngày (biên nhận về muộn được). Chỉ đọc.
+     * @return list<array{outboxId:int, orderId:string, code:string, ketoanCode:string, codeMatch:bool|null}>
+     */
+    public static function code_mismatches($limit = self::LIST_MAX)
+    {
+        global $wpdb;
+        if (!TGS_POS_Local_Api::has_table('outbox')) return [];
+        $out = [];
+        $rows = (array) $wpdb->get_results(
+            'SELECT outbox_id, ref_id, ref_code, receipt FROM ' . TGS_POS_Local_Api::table('outbox')
+            . " WHERE topic = 'pos.order' AND status = 'sent' AND receipt IS NOT NULL AND receipt <> '' ORDER BY outbox_id", ARRAY_A
+        );
+        foreach ($rows as $r) {
+            $rc = json_decode((string) $r['receipt'], true);
+            if (!is_array($rc)) continue;
+            $match = array_key_exists('codeMatch', $rc) ? (bool) $rc['codeMatch'] : null;
+            $kt = self::receipt_code($rc);
+            $wp = (string) $r['ref_code'];
+            if ($match === false || ($kt !== '' && $wp !== '' && strtoupper($kt) !== strtoupper($wp))) {
+                $out[] = ['outboxId' => (int) $r['outbox_id'], 'orderId' => (string) $r['ref_id'], 'code' => $wp, 'ketoanCode' => $kt, 'codeMatch' => $match];
+                if (count($out) >= $limit) break;
+            }
+        }
+        return $out;
     }
 
     /** Lúc shop sang nguồn `local` lần gần nhất (giờ site, theo nhật ký TGS_POS_Source_Mode); '' = không thấy trong nhật ký. */

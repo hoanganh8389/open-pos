@@ -7,8 +7,12 @@
  *  - run(): lấy các dòng đến hạn (pending, next_at ≤ bây giờ), nhận việc từng dòng (UPDATE … status = 'sending' — hai tiến trình không gửi
  *    trùng một dòng), gọi đường gửi, ghi kết quả:
  *      ok        → 'sent' + biên nhận (receipt) + sent_at;
- *      lỗi tạm   → 'pending', attempts + 1, next_at giãn cách BACKOFF (10 giây → 1 giờ); quá MAX_ATTEMPTS → 'dead';
- *      lỗi hẳn   → 'dead' (kế toán từ chối nội dung; người quản trị xem lại rồi gửi lại);
+ *      chưa tới được kế toán (chốt anh Hoàng 24/12, mục B: không đường gửi / lỗi mạng / quá giờ / 5xx / 401 / 403 / chưa nối — xem
+ *                  unreachable()) → 'pending', KHÔNG tính vào attempts (waits + 1), next_at giãn cách BACKOFF theo waits (tối đa 1 giờ):
+ *                  kế toán sập bao lâu dòng cũng chờ, không thành 'dead';
+ *      lỗi tạm   → (kế toán đã trả lời mà chưa nhận, vd. 409 / 429 / 422 không chắc chắn) 'pending', attempts + 1, giãn cách BACKOFF;
+ *                  quá MAX_ATTEMPTS → 'dead';
+ *      lỗi hẳn   → 'dead' (permanent: kế toán từ chối nội dung; người quản trị xem lại rồi gửi lại);
  *      chưa có đường gửi (cầu nối chưa cài / chưa có hàm gửi) → giữ 'pending', không tính lần thử, hẹn 1 giờ.
  *    Dòng 'sending' quá 10 phút (tiến trình chết giữa chừng) được trả về 'pending'.
  *  - Đường gửi: bộ lọc `tgs_pos_local_outbox_transport` trả callable($topic, array $payload, array $row): array{ok:bool, receipt?:array,
@@ -33,6 +37,8 @@ final class TGS_POS_Local_Outbox
     /** Giây chờ trước lần thử thứ n (1-based); quá mảng → phần tử cuối. */
     const BACKOFF = [10, 30, 60, 300, 900, 1800, 3600];
     const STATUSES = ['pending', 'sending', 'sent', 'dead'];
+    /** Mã HTTP coi là "chưa tới được kế toán" (ngoài 5xx). */
+    const UNREACHABLE_HTTP = [0, 401, 403, 404, 408, 502, 503, 504];
 
     public static function init()
     {
@@ -76,13 +82,14 @@ final class TGS_POS_Local_Outbox
     }
 
     /**
-     * Một lượt gửi. @return array{sent:int, retry:int, dead:int, waiting:int, released:int}
+     * Một lượt gửi. @return array{sent:int, retry:int, dead:int, waiting:int, released:int}  (waiting = chưa có đường gửi / chưa tới được kế toán)
      */
     public static function run($limit = self::BATCH)
     {
         global $wpdb;
         $out = ['sent' => 0, 'retry' => 0, 'dead' => 0, 'waiting' => 0, 'released' => 0];
         if (!TGS_POS_Local_Api::has_table('outbox')) return $out;
+        TGS_POS_Local_Api::ensure_schema(); // bảng cũ thêm cột waits (dbDelta, một lần theo SCHEMA_VERSION)
         $t = TGS_POS_Local_Api::table('outbox');
         $now = gmdate('Y-m-d H:i:s');
         $out['released'] = (int) $wpdb->query($wpdb->prepare(
@@ -109,24 +116,60 @@ final class TGS_POS_Local_Outbox
             } catch (Throwable $e) {
                 $res = new WP_Error('POS_OUTBOX_TRANSPORT', $e->getMessage());
             }
-            $out[self::record($id, (int) $row['attempts'], $res)]++;
+            $out[self::record($id, (int) $row['attempts'], $res, (int) ($row['waits'] ?? 0))]++;
         }
         return $out;
     }
 
+    /**
+     * Kết quả gửi thuộc loại "chưa tới được kế toán" (chốt 24/12 mục B) — không tính vào MAX_ATTEMPTS. Hàm thuần.
+     * Đường gửi trả `unreachable: true`, hoặc `status` (mã HTTP) 0 / 401 / 403 / 404 / 408 / 5xx, hoặc WP_Error (lỗi mạng của WP HTTP,
+     * lỗi trong đường gửi) không mang mã HTTP 4xx khác, hoặc lỗi có mã NO_TRANSPORT / NOT_CONNECTED / timeout / cURL. `permanent` luôn thắng.
+     */
+    public static function unreachable($res)
+    {
+        if (is_array($res) && !empty($res['permanent'])) return false;
+        if (is_array($res) && !empty($res['ok'])) return false;
+        $status = null;
+        $text = '';
+        if (is_wp_error($res)) {
+            $data = $res->get_error_data();
+            $status = is_array($data) && isset($data['status']) ? (int) $data['status'] : null;
+            $text = $res->get_error_code() . ' ' . $res->get_error_message();
+            if ($status === null) return true;
+        } elseif (is_array($res)) {
+            if (!empty($res['unreachable'])) return true;
+            $status = isset($res['status']) && is_numeric($res['status']) ? (int) $res['status'] : null;
+            $text = (string) ($res['code'] ?? '') . ' ' . (string) ($res['error'] ?? '');
+        } else {
+            return false;
+        }
+        if ($status !== null && ($status >= 500 || in_array($status, self::UNREACHABLE_HTTP, true))) return true;
+        return (bool) preg_match('/NO_TRANSPORT|NOT_CONNECTED|ACC_NOT_READY|http_request_failed|timed? ?out|cURL error|ECONNREFUSED|Could not resolve/i', $text);
+    }
+
     /** Ghi kết quả một lần gửi. @return string 'sent' | 'retry' | 'dead' */
-    private static function record($id, $attempts, $res)
+    private static function record($id, $attempts, $res, $waits = 0)
     {
         global $wpdb;
         $t = TGS_POS_Local_Api::table('outbox');
         $n = $attempts + 1;
         if (is_array($res) && !empty($res['ok'])) {
-            $wpdb->update($t, ['status' => 'sent', 'attempts' => $n, 'sent_at' => gmdate('Y-m-d H:i:s'), 'last_error' => null,
+            $wpdb->update($t, ['status' => 'sent', 'attempts' => $n, 'waits' => (int) $waits, 'sent_at' => gmdate('Y-m-d H:i:s'), 'last_error' => null,
                 'receipt' => (string) wp_json_encode(isset($res['receipt']) ? $res['receipt'] : new stdClass(), JSON_UNESCAPED_UNICODE)], ['outbox_id' => $id]);
             do_action('tgs_pos_local_outbox_sent', $id, $res['receipt'] ?? null);
             return 'sent';
         }
         $error = is_wp_error($res) ? $res->get_error_code() . ': ' . $res->get_error_message() : (is_array($res) ? (string) ($res['error'] ?? 'lỗi không rõ') : 'đường gửi trả kết quả lạ');
+        if (self::unreachable($res)) {
+            // Chưa tới được kế toán: chờ, không tính lần thử (chốt 24/12 mục B). Giãn cách theo số lượt chờ, tối đa 1 giờ.
+            $w = (int) $waits + 1;
+            $wpdb->update($t, [
+                'status' => 'pending', 'waits' => $w, 'last_error' => mb_substr('UNREACHABLE: ' . $error, 0, 2000),
+                'next_at' => gmdate('Y-m-d H:i:s', time() + self::backoff($w)),
+            ], ['outbox_id' => $id]);
+            return 'waiting';
+        }
         $dead = (is_array($res) && !empty($res['permanent'])) || $n >= self::MAX_ATTEMPTS;
         $wpdb->update($t, [
             'status' => $dead ? 'dead' : 'pending', 'attempts' => $n, 'last_error' => mb_substr($error, 0, 2000),
@@ -198,6 +241,8 @@ final class TGS_POS_Local_Outbox
             'promotionsVersion' => '',
             'reservedCode' => (string) ($order['code'] ?? ''),
             'offlineCreatedAt' => (string) ($order['createdAt'] ?? ''),
+            // Số do WP cấp (ADR G0): kế toán giữ đúng số này khi nháp mang codeSource "wp" (open-ketoan NT-BH-140).
+            'codeSource' => 'wp',
         ];
         if ($branch === '' && class_exists('TGS_POS_Local_Api')) $branch = TGS_POS_Local_Api::branch_code();
         if ($branch !== '') $draft['branchCode'] = $branch;
@@ -241,7 +286,7 @@ final class TGS_POS_Local_Outbox
         global $wpdb;
         if (!TGS_POS_Local_Api::has_table('outbox')) return false;
         $n = $wpdb->query($wpdb->prepare(
-            'UPDATE ' . TGS_POS_Local_Api::table('outbox') . " SET status = 'pending', attempts = 0, next_at = %s WHERE outbox_id = %d AND status IN ('dead', 'pending')",
+            'UPDATE ' . TGS_POS_Local_Api::table('outbox') . " SET status = 'pending', attempts = 0, waits = 0, next_at = %s WHERE outbox_id = %d AND status IN ('dead', 'pending')",
             gmdate('Y-m-d H:i:s'), (int) $id
         ));
         if ($n === 1) self::soon(5);
@@ -297,14 +342,15 @@ final class TGS_POS_Local_Outbox
         $status = (string) $req->get_param('status');
         $rows = [];
         if (TGS_POS_Local_Api::has_table('outbox')) {
+            TGS_POS_Local_Api::ensure_schema();
             $where = in_array($status, self::STATUSES, true) ? $wpdb->prepare(' WHERE status = %s', $status) : '';
-            $rows = (array) $wpdb->get_results('SELECT outbox_id, topic, ref_id, ref_code, status, attempts, next_at, last_error, created_at, sent_at FROM '
+            $rows = (array) $wpdb->get_results('SELECT outbox_id, topic, ref_id, ref_code, status, attempts, waits, next_at, last_error, created_at, sent_at FROM '
                 . TGS_POS_Local_Api::table('outbox') . $where . ' ORDER BY outbox_id DESC LIMIT 200', ARRAY_A);
         }
         $items = array_map(static function ($r) {
             return [
                 'id' => (int) $r['outbox_id'], 'topic' => $r['topic'], 'refId' => $r['ref_id'], 'refCode' => $r['ref_code'], 'status' => $r['status'],
-                'attempts' => (int) $r['attempts'], 'nextAt' => TGS_POS_Local_Api::iso_utc($r['next_at']), 'lastError' => $r['last_error'],
+                'attempts' => (int) $r['attempts'], 'waits' => (int) ($r['waits'] ?? 0), 'nextAt' => TGS_POS_Local_Api::iso_utc($r['next_at']), 'lastError' => $r['last_error'],
                 'createdAt' => TGS_POS_Local_Api::iso_utc($r['created_at']), 'sentAt' => $r['sent_at'] ? TGS_POS_Local_Api::iso_utc($r['sent_at']) : null,
             ];
         }, $rows);
