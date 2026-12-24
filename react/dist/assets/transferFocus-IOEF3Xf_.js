@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-Bh1tDfsg.js";import{P as t}from"./client-CjJV1Q3a.js";var n=e(t(),1),r=0,i=!1,a=new Set,o={get:()=>r,set(){r+=1,i=!0;for(let e of a)e()},subscribe(e){return a.add(e),()=>a.delete(e)},take(){let e=i;return i=!1,e},reset:()=>{r=0,i=!1}};function s(){return(0,n.useSyncExternalStore)(o.subscribe,o.get,o.get)}export{s as n,o as t};

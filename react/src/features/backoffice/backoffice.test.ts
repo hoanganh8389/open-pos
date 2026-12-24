@@ -10,7 +10,7 @@ import { db, resetDb } from '@/mocks/db'
 import { resetWpBackoffice } from '@/mocks/handlers/group-b/wpBackoffice'
 import { server } from '@/mocks/node'
 import { birthday, cskhSheetRows, customerCount, totalQty, viDateTime } from './cskhRows'
-import { contractTitle, describePolicy, policyNames, policyRow, policySheetRows, policySkus, runningAt, searchPolicies, splitReason } from './policyRows'
+import { contractTitle, describePolicy, expiryOf, kindLabel, policyNames, policyProducts, policyRow, policySheetRows, policySkus, policyView, runningAt, searchPolicies, splitReason } from './policyRows'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
@@ -86,12 +86,43 @@ describe('chính sách bán hàng (Core) → dòng bảng', () => {
     })).toBe('Mua 2 R1B tặng 1 R1Q; Mua 1 R1C tặng 1 R1Q2')
     expect(describePolicy('sale.promo.buy_x_get_y@2', {
       buy: { qty: 3, mode: 'any', items: [{ sku: 'A' }, { sku: 'B' }] }, get: { choose: 1, options: [{ qty: 1, sku: 'G1' }, { qty: 1, sku: 'G2' }] },
-    })).toBe('Mua 3 sp bất kỳ trong A, B tặng chọn 1 trong 1 G1 / 1 G2')
+    })).toBe('Mua 3 sản phẩm bất kỳ trong A, B tặng chọn 1 trong 1 G1 / 1 G2')
     expect(describePolicy('sale.promo.price_lines@2', { basis: 'qty', lines: [{ pct: 10, sku: 'R1A' }, { sku: 'R1B', unitPrice: 9000, unit: { name: 'Thùng', ratio: 48 } }] }))
       .toMatch(/^R1A: giảm 10%; R1B \(Thùng\): giá 9\.000/)
-    expect(describePolicy('sale.promo.pool_combo@2', { skus: ['A', 'B', 'C'], combo: { minDistinct: 2, pct: 5 } })).toBe('3 mã trong bộ: đủ 2 mã khác nhau giảm 5%')
+    expect(describePolicy('sale.promo.pool_combo@2', { skus: ['A', 'B', 'C'], combo: { minDistinct: 2, pct: 5 } })).toBe('Mua đủ 2 mã khác nhau trong bộ 3 mã: giảm 5%')
     expect(policySkus({ buy: { items: [{ sku: 'A' }] }, get: { options: [{ sku: 'G' }] }, combos: [{ buy: { items: [{ sku: 'C' }] }, get: { options: [{ sku: 'H' }] } }], lines: [{ sku: 'L' }] }))
       .toEqual(['L', 'A', 'G', 'C', 'H'])
+  })
+
+  // [2026-12-23 10:59 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 2: dữ liệu cho thẻ chính sách (đóng góp)
+  it('thẻ: nhãn loại ngắn, hạn còn N ngày / sắp hết hạn, khung giờ / thứ / khách, tên sản phẩm, tìm theo tên sản phẩm', () => {
+    expect(kindLabel('sale.program.discount@1', { sku: 'A', discountPct: 10 })).toBe('Giảm %')
+    expect(kindLabel('sale.program.discount@1', { sku: 'A', salePrice: 9000 })).toBe('Giá đặc biệt')
+    expect(kindLabel('sale.program.discount@1', { sku: 'A', discountAmount: 2000 })).toBe('Giảm tiền')
+    expect(kindLabel('sale.promo.price_lines@2', { lines: [{ sku: 'A', pct: 5 }, { sku: 'B', pct: 10 }] })).toBe('Giảm %')
+    expect(kindLabel('sale.promo.price_lines@2', { lines: [{ sku: 'A', pct: 5 }, { sku: 'B', unitPrice: 1 }] })).toBe('Giá đặc biệt')
+    expect(kindLabel('sale.promo.buy_x_get_y@2', {})).toBe('Mua X tặng Y')
+    expect(kindLabel('sale.promo.order_gift@1', {})).toBe('Tặng quà theo đơn')
+    expect(kindLabel('sale.promo.combo@1', { comboPrice: 200000 })).toBe('Combo giá cố định')
+    expect(describePolicy('sale.promo.tiered@1', { basis: 'qty', tiers: [{ min: 2, pct: 5 }, { min: 5, pct: 10 }] })).toBe('Mua từ 2 sản phẩm giảm 5%; từ 5 sản phẩm giảm 10%')
+
+    expect(expiryOf('2026-12-31', '2026-12-23')).toEqual({ text: 'đến 31/12 · còn 8 ngày', soon: false })
+    expect(expiryOf('2026-12-26', '2026-12-23')).toEqual({ text: 'đến 26/12 · còn 3 ngày', soon: true })
+    expect(expiryOf('2026-12-23', '2026-12-23')).toEqual({ text: 'đến 23/12 · hết hôm nay', soon: true })
+    expect(expiryOf('', '2026-12-23')).toEqual({ text: 'Không thời hạn', soon: false })
+
+    const r = policyRow(policy({
+      ruleContract: 'sale.program.discount@1',
+      params: { sku: 'OT-01', discountPct: 10, validTo: '2026-12-25', exclusive: true, conditions: { timeFrom: '08:00', timeTo: '11:00', weekdays: [1, 7], memberLevels: ['Vàng'], birthdayMonth: true } },
+    }))
+    expect(r).toMatchObject({ kind: 'Giảm %', to: '2026-12-25', timeText: '08:00–11:00', weekdayText: 'T2, CN', customerText: 'Khách hạng Vàng · Khách trong tháng sinh nhật', stackable: false })
+    const plain = policyRow(policy({ params: { items: [{ sku: 'A', qty: 1 }], comboPrice: 1 } }))
+    expect(plain).toMatchObject({ timeText: '', weekdayText: '', customerText: '', to: '' })
+
+    const names = new Map([['OT-01', 'Ớt tươi']])
+    expect(policyProducts(['OT-01', 'X'], names)).toEqual([{ sku: 'OT-01', name: 'Ớt tươi' }, { sku: 'X', name: '' }])
+    expect(searchPolicies([r, plain], 'ot tuoi', names)).toEqual([r])
+    expect(searchPolicies([r, plain], 'ot tuoi')).toEqual([])
   })
 
   it('tên + mô tả: lý do phát hành "tên — mô tả"; bản ngừng / bản không lý do lấy của bản trước', () => {
@@ -186,5 +217,41 @@ describe('menu máy bán mở màn React thay trang cũ', () => {
     ['pos-training', 'training'],
   ])('%s → %s', (slug, route) => {
     expect(tabTarget(`http://localhost/${slug}/`, 'http://localhost')).toEqual({ route })
+  })
+})
+
+// [2026-12-24 10:02 AM Võ Hoàng] Góp ý 24/12: nội dung chương trình theo loại (bảng giảm giá / combo / mức theo đơn / tóm tắt) (đóng góp)
+describe('policyView — hiển thị theo loại', () => {
+  it('giảm giá từng mã: bảng mã | mức giảm', () => {
+    const v = policyView('sale.promo.price_lines@2', { lines: [{ sku: 'A', pct: 10 }, { sku: 'B', unitPrice: 90000, unit: { name: 'Thùng' } }] })
+    expect(v.headline).toBe('Giảm giá · 2 sản phẩm')
+    expect(v.products).toEqual([{ sku: 'A', value: '−10%' }, { sku: 'B', value: 'Giá 90.000 (Thùng)' }])
+    expect(policyView('sale.program.discount@1', { sku: 'A', discountAmount: 5000 }).products).toEqual([{ sku: 'A', value: '−5.000 / sp' }])
+  })
+  it('mua X tặng Y: combo, tặng chọn 1 trong nhiều món, mua bất kỳ', () => {
+    const v = policyView('sale.promo.buy_x_get_y@2', {
+      maxGiftQty: 3,
+      combos: [
+        { buy: { items: [{ sku: 'A', qty: 2 }] }, get: { choose: 1, options: [{ sku: 'G1', qty: 1 }, { sku: 'G2', qty: 1 }] } },
+        { buy: { mode: 'any', qty: 3, items: [{ sku: 'B' }, { sku: 'C' }] }, get: { options: [{ sku: 'G3', qty: 1 }] } },
+      ],
+    })
+    expect(v.headline).toBe('Mua tặng · 2 combo')
+    expect(v.combos[0]).toEqual({ buy: [{ sku: 'A', qty: 2 }], buyAny: null, get: [{ sku: 'G1', qty: 1 }, { sku: 'G2', qty: 1 }], choose: 1, reward: '' })
+    expect(v.combos[1]).toMatchObject({ buyAny: 3, choose: 0, get: [{ sku: 'G3', qty: 1 }] })
+    expect(v.summary).toEqual(['Tối đa 3 quà / đơn'])
+    expect(policyView('sale.program.gift@1', { sku: 'A', buyQty: 2, giftSku: 'B', giftQty: 1 }).combos[0]).toMatchObject({ buy: [{ sku: 'A', qty: 2 }], get: [{ sku: 'B', qty: 1 }] })
+    expect(policyView('sale.promo.combo@1', { items: [{ sku: 'A', qty: 1 }], comboPrice: 450000 }).combos[0]!.reward).toBe('Giá combo 450.000')
+  })
+  it('theo đơn: từng mức; loại khác: tóm tắt + danh sách sản phẩm', () => {
+    expect(policyView('sale.promo.order_gift@1', { tiers: [{ minOrder: 500000, gifts: [{ sku: 'G', qty: 2 }] }] }).steps).toEqual([{ when: 'Đơn từ 500.000', then: '', gifts: [{ sku: 'G', qty: 2 }] }])
+    expect(policyView('sale.promo.order_discount@1', { tiers: [{ minOrder: 500000, pct: 10, maxDiscount: 100000 }] }).steps[0]!.then).toBe('giảm 10% (tối đa 100.000)')
+    const pool = policyView('sale.promo.pool_combo@2', { skus: ['A', 'B', 'C'], combo: { minDistinct: 2, pct: 5 } })
+    expect(pool.summary).toEqual(['Mua đủ 2 mã khác nhau trong bộ 3 mã: giảm 5%'])
+    expect(pool.products.map((p) => p.sku)).toEqual(['A', 'B', 'C'])
+    const lowest = policyView('sale.promo.cheapest_free@1', { buyQty: 3, skus: ['A', 'B'] })
+    expect(lowest.headline).toBe('Tặng món rẻ nhất · 2 sản phẩm')
+    const tiered = policyView('sale.promo.tiered@1', { basis: 'qty', skus: ['A'], tiers: [{ min: 2, pct: 5 }] })
+    expect(tiered.steps).toEqual([{ when: 'Mua từ 2 sản phẩm', then: '−5%', gifts: [] }])
   })
 })

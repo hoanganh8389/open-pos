@@ -23,6 +23,8 @@ export function LegacyPageTabs() {
   const { onlineOrders } = useFeatures()
   useEffect(() => (onlineOrders ? pageTabs.pinRoute('Đơn online', 'online-orders') : pageTabs.unpinRoute('online-orders')), [onlineOrders])
   const online = useOnlineBadge(onlineOrders)
+  // [2026-12-24 Võ Hoàng] Góp ý 24/12: tab ghim "Chính sách bán hàng" — thu ngân xem chương trình đang chạy không phải mở menu (đóng góp)
+  useEffect(() => pageTabs.pinRoute('Chính sách bán hàng', 'selling-policies'), [])
   // [2026-12-17 Võ Hoàng] Bấm tab "Phiếu chuyển kho" đang nháy số → màn lọc đúng các phiếu / đề nghị gây nháy (mọi ngày) (đóng góp)
   const openTab = (t: PageTab) => {
     if (t.pinned && t.route === 'internal-transfers' && badge.total > 0) transferFocus.set()

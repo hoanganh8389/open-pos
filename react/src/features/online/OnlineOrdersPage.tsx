@@ -121,7 +121,6 @@ export default function OnlineOrdersPage() {
   return (
     <PageShell
       title="Đơn online"
-      note="Làm lần lượt: Xác nhận đơn → Giao đi → Hoàn tất – Thu tiền (mở màn bán, thanh toán xong mới ghi sổ). Khách đến lấy thì bấm Khách lấy tại shop."
       actions={
         <>
           <Button variant="outline" onClick={() => setBomOpen(true)}>Khách bom hàng</Button>
@@ -136,7 +135,7 @@ export default function OnlineOrdersPage() {
               <option key={f.value} value={f.value}>{f.label}</option>
             ))}
           </Select>
-          <Input aria-label="Tìm" className="w-64" placeholder="Mã đơn, SĐT, tên khách" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input aria-label="Tìm" className="w-64" placeholder="Mã đơn, SĐT, tên khách, tên sản phẩm" value={q} onChange={(e) => setQ(e.target.value)} />
           {c && (
             <span className="text-sm text-muted-foreground">
               Mới {c.new} · Đã xác nhận {c.confirmed} · Đang giao {c.shipping}
@@ -167,7 +166,9 @@ export default function OnlineOrdersPage() {
             {rows.map((o) => {
               const st = onlineStep(o)
               return (
-                <TableRow key={o.id} data-testid={`online-${o.code}`}>
+                // [2026-12-24 09:14 AM Võ Hoàng] Góp ý 24/12: bấm đúp dòng mở Chi tiết, rê chuột thành bàn tay; bỏ dòng hướng dẫn đầu trang; ô tìm ghi thêm "tên sản phẩm" (đóng góp)
+                <TableRow key={o.id} data-testid={`online-${o.code}`} className="cursor-pointer" title="Bấm đúp để xem chi tiết"
+                  onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button, a, input, select')) setOpenId(o.id) }}>
                   <TableCell className="font-medium">
                     <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setOpenId(o.id)}>{o.code}</button>
                   </TableCell>

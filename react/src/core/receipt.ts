@@ -144,8 +144,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
     footer: [
       ['Giá trên đã bao gồm thuế GTGT', 'Phiếu bán hàng có giá trị xuất hóa đơn trong ngày.'],
       ['Quý khách vui lòng không đổi / trả.', 'Cảm ơn Quý khách và Hẹn gặp lại!'],
-      // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: đơn chờ kế toán phát hành hoá đơn — bill báo, không có mã tra hoá đơn (đóng góp)
-      ...(order.einvoiceHold ? [['Hoá đơn: kế toán phát hành sau']] : []),
+      // [2026-12-23 10:55 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 5: bỏ dòng "Hoá đơn: kế toán phát hành sau" trên bill (đóng góp)
     ],
     ...(ctx.test ? { testMark: 'BẢN THỬ — DỮ LIỆU GIẢ, KHÔNG CÓ GIÁ TRỊ' } : {}),
   }
