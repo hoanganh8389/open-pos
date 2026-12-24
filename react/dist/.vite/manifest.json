@@ -1,10 +1,4 @@
 {
-  "../../wt-pos-g5e/react/node_modules/xlsx/xlsx.mjs": {
-    "file": "assets/xlsx-C8WN43MN.js",
-    "name": "xlsx",
-    "src": "../../wt-pos-g5e/react/node_modules/xlsx/xlsx.mjs",
-    "isDynamicEntry": true
-  },
   "_ColumnFilterInput-DFR63ZR7.js": {
     "file": "assets/ColumnFilterInput-DFR63ZR7.js",
     "name": "ColumnFilterInput",
@@ -358,7 +352,7 @@
       "_preload-helper-HclGiUj8.js"
     ],
     "dynamicImports": [
-      "../../wt-pos-g5e/react/node_modules/xlsx/xlsx.mjs"
+      "node_modules/xlsx/xlsx.mjs"
     ]
   },
   "_external-link-BWF6KRXt.js": {
@@ -901,6 +895,12 @@
     "css": [
       "assets/index-BUUlICQW.css"
     ]
+  },
+  "node_modules/xlsx/xlsx.mjs": {
+    "file": "assets/xlsx-C8WN43MN.js",
+    "name": "xlsx",
+    "src": "node_modules/xlsx/xlsx.mjs",
+    "isDynamicEntry": true
   },
   "src/features/backoffice/ActivityLogPage.tsx": {
     "file": "assets/ActivityLogPage-C46ajbEQ.js",
@@ -1703,7 +1703,7 @@
       "_time-Dn2Nspis.js"
     ],
     "dynamicImports": [
-      "../../wt-pos-g5e/react/node_modules/xlsx/xlsx.mjs"
+      "node_modules/xlsx/xlsx.mjs"
     ]
   },
   "src/features/thietLap/ShelfLayoutPage.tsx": {
@@ -1730,7 +1730,7 @@
       "_thietLap-MWzWWw9u.js"
     ],
     "dynamicImports": [
-      "../../wt-pos-g5e/react/node_modules/xlsx/xlsx.mjs"
+      "node_modules/xlsx/xlsx.mjs"
     ]
   },
   "src/features/thietLap/StockMaxExistingPage.tsx": {
