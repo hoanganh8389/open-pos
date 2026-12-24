@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CatalogSnapshot, Product } from '@/api/types'
 import { PosDb } from '@/infrastructure/posDb'
+import { ApiError } from '@/api/client'
 import { invalidateStoredCatalog, loadCatalog, readCatalog } from './catalogCache'
 
 const p = (sku: string): Product => ({ id: sku, sku, name: sku, unitName: 'Hộp', price: 1000, taxRate: 8, groupCode: '', barcode: sku, variant: 'normal' as const, sendTax: true })
@@ -95,5 +96,32 @@ describe('danh mục lưu trên máy', () => {
       return snap('v2', ['B'])
     }, Date.now, controller.signal)).rejects.toThrow()
     expect((await readCatalog(db, scope))?.version).toBe('v1')
+  })
+
+  // [2026-12-23] G1: kế toán gửi danh mục sai → giữ bản tốt gần nhất, không ghi IndexedDB, báo lý do cho màn bán.
+  it('G1: bản mới bị lớp kiểm từ chối → dùng bản lưu (stale + mã), không ghi đè', async () => {
+    await loadCatalog(db, scope, 'v1', () => Promise.resolve(snap('v1', ['A', 'B'])), () => 1000)
+    const bad = () => Promise.reject(new ApiError(502, { code: 'POS-API-IMPLAUSIBLE', message: '' }, 'trace-1'))
+    const r = await loadCatalog(db, scope, 'v2', bad, () => 5000)
+    expect(r).toMatchObject({ source: 'stale', rejected: 'POS-API-IMPLAUSIBLE', version: 'v1', savedAt: 1000 })
+    expect(await readCatalog(db, scope)).toMatchObject({ version: 'v1', savedAt: 1000 })
+    expect((await readCatalog(db, scope))?.items).toHaveLength(2)
+  })
+
+  it('G1: mất mạng thường không gắn mã từ chối', async () => {
+    await loadCatalog(db, scope, 'v1', () => Promise.resolve(snap('v1', ['A'])))
+    expect((await loadCatalog(db, scope, 'v2', offline)).rejected).toBeUndefined()
+  })
+
+  it('G1: đang có hàng mà kế toán trả danh mục rỗng → giữ bản lưu, không ghi đè', async () => {
+    await loadCatalog(db, scope, 'v1', () => Promise.resolve(snap('v1', ['A'])), () => 1000)
+    const r = await loadCatalog(db, scope, 'v2', () => Promise.resolve(snap('v2', [])), () => 5000)
+    expect(r).toMatchObject({ source: 'stale', rejected: 'POS-API-IMPLAUSIBLE', version: 'v1' })
+    expect((await readCatalog(db, scope))?.items).toHaveLength(1)
+  })
+
+  it('G1: máy chưa có bản lưu thì danh mục rỗng vẫn nhận (shop mới)', async () => {
+    const r = await loadCatalog(db, scope, 'v1', () => Promise.resolve(snap('v1', [])))
+    expect(r.source).toBe('network')
   })
 })

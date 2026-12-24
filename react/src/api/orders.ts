@@ -1,4 +1,4 @@
-import { ApiError, api } from './client'
+import { ApiError, api, isRejectedResponse } from './client'
 import { useSession } from './session'
 import type { CreateOrderResult, OrderDraft } from './types'
 
@@ -34,7 +34,8 @@ export async function submitOrder(
       return { ...res.data, replayed: res.replayed, attempts: attempt }
     } catch (err) {
       const wait = delays[attempt - 1]
-      if (!(err instanceof ApiError) || !err.retryable || err.code === 'BAD_RESPONSE' || wait === undefined) throw err
+      // G1: phản hồi bị lớp kiểm từ chối (đơn có thể đã ghi sổ) cũng như BAD_RESPONSE — không tự gửi lại; thu ngân đối chiếu / Gửi lại.
+      if (!(err instanceof ApiError) || !err.retryable || err.code === 'BAD_RESPONSE' || isRejectedResponse(err) || wait === undefined) throw err
       opts.onRetry?.(attempt, err)
       await new Promise((r) => setTimeout(r, wait))
       // Do not replay a financial request under the next branch's session.

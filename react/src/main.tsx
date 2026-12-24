@@ -20,7 +20,9 @@ async function start() {
   installStaleChunkReload()
   // Viết thẳng import.meta.env (không qua hằng ở module khác) để Vite thay giá trị lúc build
   // và bỏ hẳn nhánh này: bản build `real` không chứa MSW (docs 13 §5).
-  if (import.meta.env.VITE_API_MODE !== 'real') {
+  // [2026-12-23] RULE-4-F1 (chủ chốt 23/12): bản `hybrid` (bản dựng cho vỏ WP, commit ở dist) cũng không chứa MSW — mọi yêu cầu
+  // đi API thật. MSW chỉ còn ở bản mock (npm run dev, e2e, e2e:wp). Cùng điều kiện với route /dev/api ở app/router.tsx.
+  if (import.meta.env.VITE_API_MODE !== 'hybrid' && import.meta.env.VITE_API_MODE !== 'real') {
     const { startMockApi } = await import('@/mocks/browser')
     await startMockApi(REAL_GROUPS)
   }

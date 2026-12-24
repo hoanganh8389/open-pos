@@ -3,6 +3,8 @@ import { basename, dirname, posix } from 'node:path'
 import ts from 'typescript'
 import { finding, isNonProduction, lineOf } from './lib.mjs'
 import { migrationClasses, loadConfig } from './php-gates.mjs'
+import { readZip } from './repo-gates.mjs'
+import { readFileSync } from 'node:fs'
 
 const production = ctx => ctx.tsProduction().filter(f => !isNonProduction(f))
 
@@ -181,14 +183,42 @@ export const rule3 = {
 
 // ---------------------------------------------------------------- RULE-4
 
+/**
+ * [2026-12-23] RULE-4-F1: dấu vết MSW (fake API) trong bản dựng cho vỏ WP. react/dist là bản hybrid commit kèm mã nguồn; gói phát hành
+ * mang đúng thư mục đó. Import mock được duyệt kiểu `requires: 'clean-dist'` (chỉ nạp ở bản mock, Vite bỏ nhánh lúc build) chỉ còn
+ * hiệu lực khi bản dựng (và ZIP nếu có) sạch dấu vết này.
+ */
+export const MOCK_MARKERS = /mockServiceWorker|\bsetupWorker\b|__mockApi|\bmsw\b|INTEGRITY_CHECKSUM|ApiCheckPage/
+const DIST_TEXT = /\.(m?js|html|json|css|map)$/
+
+export function mockLeaks(ctx) {
+  const leaks = []
+  const scan = (where, name, text) => {
+    if (/(^|\/)mockServiceWorker\.js$/.test(name)) return leaks.push({ where, file: name, sample: 'mockServiceWorker.js' })
+    const m = text.match(MOCK_MARKERS)
+    if (m) leaks.push({ where, file: name, sample: m[0] })
+  }
+  for (const f of ctx.files) if (f.startsWith('react/dist/')) scan('dist', f, DIST_TEXT.test(f) ? ctx.read(f) : '')
+  if (ctx.zip) {
+    for (const e of readZip(readFileSync(ctx.zip))) {
+      const name = e.name.replace(/^[^/]+\//, '')
+      if (name.startsWith('react/dist/')) scan('zip', name, DIST_TEXT.test(name) ? e.read().toString('utf8') : '')
+    }
+  }
+  return leaks
+}
+
 export const rule4 = {
   id: 'RULE-4',
   title: 'No unapproved private imports',
   run(ctx) {
     const config = loadConfig(ctx)
-    const approved = config.approvedPrivateImports ?? {}
+    const leaks = mockLeaks(ctx)
+    // Duyệt có điều kiện: 'clean-dist' mất hiệu lực khi bản dựng còn MSW — finding gốc hiện lại cùng finding mock-in-dist.
+    const approved = Object.fromEntries(Object.entries(config.approvedPrivateImports ?? {}).filter(([, a]) => !(a && a.requires === 'clean-dist' && leaks.length)))
     const findings = []
-    const stats = { importsChecked: 0, deepPackageImports: 0, nonProductionImports: 0, crossPackageRelative: 0, crossFeatureLegacy: 0 }
+    const stats = { importsChecked: 0, deepPackageImports: 0, nonProductionImports: 0, crossPackageRelative: 0, crossFeatureLegacy: 0, mockLeaksInBuild: leaks.length }
+    for (const l of leaks) findings.push(finding('RULE-4', { key: 'mock-in-dist:' + l.where + ':' + l.file, file: l.where === 'zip' ? 'zip:' + l.file : l.file, line: 0, severity: 'high', message: 'Fake API (MSW) shipped in the WordPress build: ' + l.sample, action: 'Build with npm run build:hybrid (main.tsx loads MSW only in mock mode; vite dropMockWorker removes mockServiceWorker.js).' }))
     for (const file of production(ctx)) {
       const sf = ctx.sourceFile(file)
       const feature = file.match(/^react\/src\/features\/([^/]+)\//)?.[1]

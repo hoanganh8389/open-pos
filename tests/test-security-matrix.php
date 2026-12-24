@@ -46,7 +46,22 @@ if (!is_multisite() || !get_site($SITE) || !get_site($OTHER) || !$BASES) {
 
 $pass = 0; $fail = 0; $known = [];
 function check($name, $ok, $extra = '') { global $pass, $fail; if ($ok) { $pass++; echo "PASS $name\n"; } else { $fail++; echo "FAIL $name " . substr((string) $extra, 0, 400) . "\n"; } }
-function known($id, $what) { global $known; $known[$id][] = $what; }
+function known($id, $what) { global $known; $known[$id][] = $what . (approved_open($id, $what) ? ' [ngoại lệ chủ repo duyệt 23/12]' : ''); }
+
+/**
+ * Ngoại lệ chủ repo duyệt 23/12 (REGRESSIONS.md POS-SEC-04/05): 3 action mở có chủ đích, không ghi dữ liệu, không lộ thông tin.
+ * Chỉ gắn nhãn vào dòng KNOWN cho khớp tài liệu; không đổi kết quả kiểm. Không thêm ngoại lệ khác vào đây.
+ */
+const APPROVED_OPEN_AJAX = [
+    'SEC-04' => ['tgs_pos_check_session'],                               // đã đăng nhập, không nonce, 200 = phiên còn sống
+    'SEC-05' => ['tgs_pos_check_session', 'tgs_pos_vtb_list_transactions'], // nopriv: 401 / chặn ở nonce 403
+];
+function approved_open($id, $what) {
+    foreach (APPROVED_OPEN_AJAX[$id] ?? [] as $action) {
+        if (preg_match('/(^|\s)' . preg_quote($action, '/') . '(\s|$)/', $what)) return true;
+    }
+    return false;
+}
 
 /* ------------------------------------------------------------------ */
 /* Người dùng và phiên                                                 */
@@ -491,6 +506,20 @@ foreach ([['tgs_pos_search_products', 'keyword'], ['tgs_pos_search_customer', 's
         if ($kind === 'xss' && $r['body'] !== '') check("AJAX thăm dò XSS không trả HTML phản chiếu: $action", stripos($r['type'], 'json') !== false || strpos($r['body'], '<script>alert(1)</script>') === false, $r['type']);
     }
 }
+
+/* ------------------------------------------------------------------ */
+/* 5b. POS-SEC-09 — action AJAX check_payment_status đã gỡ (23/12)      */
+/* ------------------------------------------------------------------ */
+
+// Action cũ nhận nonce đã cũ khi còn đăng nhập và có nhánh force_commit. Đã gỡ: không còn trong danh sách lúc chạy, WordPress trả
+// "0" (không handler) cho cả nhân viên shop có nonce đúng — kể cả khi gửi force_commit=1.
+check('POS-SEC-09: wp_ajax_tgs_pos_check_payment_status không còn đăng ký', !in_array('tgs_pos_check_payment_status', $ajax_actions, true)
+    && !isset($nopriv['tgs_pos_check_payment_status']) && !has_action('wp_ajax_tgs_pos_check_payment_status') && !has_action('wp_ajax_nopriv_tgs_pos_check_payment_status'));
+$sec09 = ajax($SITE, 'tgs_pos_check_payment_status', $S['staff2'], ['nonce' => $S['staff2']['nonces']['tmd_pos_nonce'], 'wc_order_id' => 999999999, 'force_commit' => 1]);
+check('POS-SEC-09: nhân viên shop gọi check_payment_status (force_commit=1) → WordPress không có handler (400 "0")', $sec09['status'] === 400 && trim($sec09['body']) === '0', $sec09['status'] . ' ' . substr($sec09['body'], 0, 200));
+$sec09anon = ajax($SITE, 'tgs_pos_check_payment_status', null, ['wc_order_id' => 999999999, 'force_commit' => 1]);
+check('POS-SEC-09: ẩn danh gọi check_payment_status → 400 "0"', $sec09anon['status'] === 400 && trim($sec09anon['body']) === '0', $sec09anon['status'] . ' ' . substr($sec09anon['body'], 0, 200));
+check('POS-SEC-09: tgs_pos_regenerate_payment_qr vẫn đăng ký (chỉ gỡ đúng một action)', in_array('tgs_pos_regenerate_payment_qr', $ajax_actions, true));
 
 /* ------------------------------------------------------------------ */
 /* 6. Dọn dẹp + kết quả                                                */

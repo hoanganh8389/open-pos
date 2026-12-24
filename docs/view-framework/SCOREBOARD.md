@@ -32,4 +32,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 40.7% · 11/27 | 18.5% · 5/27 |
 
-Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot2 (đã dựng vào thư mục tgs_pos của site local), rồi PR vào dev theo thứ tự: sửa nhỏ đợt 2, Theo dõi sản phẩm, PR đường bán vá quyền (riêng, I-0); bắt trace POS-TEST-05; test BRANCH_CHANGED (GATE-1).
+Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot2 (đã dựng vào thư mục tgs_pos của site local), rồi PR vào dev theo thứ tự: sửa nhỏ đợt 2, Theo dõi sản phẩm, PR đường bán vá quyền (riêng, I-0); gộp nhánh feat/pos-test-branch-changed-trang-trang (test BRANCH_CHANGED, sửa POS-TEST-05 (1)(2), ngoại lệ 3 action AJAX); tìm nguyên nhân kết nối bị từ chối của POS-TEST-05 (3).

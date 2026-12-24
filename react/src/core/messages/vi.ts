@@ -3,7 +3,8 @@ import type { ErrorCode } from '@tgs/pos-core'
 // Câu hiển thị theo mã lỗi (docs 06 §1). Mã client chưa biết thì dùng `message` của server.
 
 // [2026-12-22] SEC-01/02/03/07: website từ chối tài khoản không được dùng máy bán của cửa hàng (TGS_POS_Permission, 403).
-type ClientCode = 'NETWORK_ERROR' | 'SERVER_ERROR' | 'BAD_RESPONSE' | 'POS-AUTH-FORBIDDEN_SITE'
+// [2026-12-23] G1 ranh giới tin cậy: phản hồi kế toán sai khuôn / bất thường bị lớp kiểm api/inbound từ chối (không dùng, không lưu).
+type ClientCode = 'NETWORK_ERROR' | 'SERVER_ERROR' | 'BAD_RESPONSE' | 'POS-AUTH-FORBIDDEN_SITE' | 'POS-API-BAD_RESPONSE' | 'POS-API-IMPLAUSIBLE'
 
 const messages: Partial<Record<ErrorCode | ClientCode, string>> = {
   NETWORK_ERROR: 'Mất kết nối tới máy chủ. Kiểm tra mạng rồi thử lại.',
@@ -11,6 +12,8 @@ const messages: Partial<Record<ErrorCode | ClientCode, string>> = {
   BAD_RESPONSE: 'Máy chủ trả về dữ liệu không đọc được.',
   UNAUTHORIZED: 'Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.',
   FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+  'POS-API-BAD_RESPONSE': 'Dữ liệu kế toán gửi về sai định dạng nên máy bán không dùng. Máy giữ dữ liệu đã lưu; báo quản trị nếu lặp lại.',
+  'POS-API-IMPLAUSIBLE': 'Dữ liệu kế toán gửi về bất thường (giá, thuế, tổng tiền, số phiếu hoặc chi nhánh không khớp) nên máy bán không dùng. Báo quản trị.',
   'POS-AUTH-FORBIDDEN_SITE': 'Tài khoản này không được dùng máy bán của cửa hàng này. Nhờ quản trị thêm bạn vào cửa hàng hoặc cấp quyền POS.',
   OUT_OF_STOCK: 'Không đủ tồn cho một số mặt hàng.',
   PRICE_CHANGED: 'Giá hoặc khuyến mãi vừa thay đổi. Kiểm tra lại giỏ hàng.',
