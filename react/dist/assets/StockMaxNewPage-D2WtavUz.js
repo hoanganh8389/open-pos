@@ -1,0 +1,1 @@
+import{O as e}from"./button-XoZ0OWYr.js";import{r as t,t as n}from"./MaxRequestScreen-b4p2N2gM.js";var r=e();function i(){return(0,r.jsx)(n,{kind:`new_item`,title:`Đăng ký tồn max cho sản phẩm mới`,legacy:(0,r.jsx)(t,{})})}export{i as default};
