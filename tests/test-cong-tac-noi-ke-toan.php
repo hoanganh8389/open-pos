@@ -45,6 +45,10 @@ if ($CHILD !== '') {
         $need = ['class-tgs-acc-site.php', 'class-tgs-acc-config.php', 'class-tgs-acc-api-client.php'];
         if (count(array_filter($need, function ($n) use ($dir) { return is_file($dir . '/includes/' . $n); })) === 3) {
             foreach ($need as $n) require_once $dir . '/includes/' . $n;
+            // [2026-12-24] Như WP thật có bật cầu nối: nạp cả lớp kết nối (tgs_okt_connection — vé SSO hỏi tenant) + bản đồ tenant, có thì nạp.
+            foreach (['class-tgs-acc-selfcheck.php', 'class-tgs-acc-connection.php'] as $n) {
+                if (is_file($dir . '/includes/' . $n)) require_once $dir . '/includes/' . $n;
+            }
         }
     }
     switch_to_blog($BLOG);
@@ -232,8 +236,16 @@ try {
     } else {
         check('2b TẮT + filter đường bán độc lập → mở vỏ React (200)', $r['gate'] === 'shell' && $r['shell'] && in_array($r['status'], [200, false], true), json_encode($r));
     }
-    // 3. Đã nối, kế toán sập — cả BẬT lẫn TẮT
+    // 3. Đã nối, kế toán sập — cả BẬT lẫn TẮT. Đệm kết nối 60 giây của cầu nối để trống (như lúc đệm hết hạn); bản đồ blog → tenant của
+    // cầu nối (lần kiểm kết nối gần nhất) có blog này → vé SSO lấy tenant ở đó, không hỏi kế toán.
+    $MAPOPT = 'tgs_acc_tenant_map';
+    $origMap = get_site_option($MAPOPT, null);
+    $map = is_array($origMap) ? $origMap : [];
+    $map[$BLOG] = 'TGS-THU';
+    update_site_option($MAPOPT, $map);
+    delete_site_transient('tgs_okt_conn_' . $BLOG);
     foreach (['on-down', 'off-down'] as $case) {
+        delete_site_transient('tgs_okt_conn_' . $BLOG);
         $r = run_child($case);
         if (isset($r['error'])) {
             check("con chạy được ($case)", false, $r['error']);
@@ -251,6 +263,23 @@ try {
             }
         }
     }
+    // 3c. Blog chưa từng kiểm được tenant (không có trong bản đồ, đệm trống): vé SSO hỏi kế toán /api/v1/tenant MỘT lượt (thiết kế 26/11,
+    // tối đa 3 giây) — cổng vẫn mở vỏ React, ngoài lượt đó không gọi gì.
+    unset($map[$BLOG]);
+    update_site_option($MAPOPT, $map);
+    delete_site_transient('tgs_okt_conn_' . $BLOG);
+    $r = run_child('on-down');
+    if (isset($r['error'])) {
+        check('con chạy được (on-down, chưa biết tenant)', false, $r['error']);
+    } elseif (!$uses || !$r['bridge']) {
+        skip('nhánh 3c chưa biết tenant', 'không có TGS_POS_API_BASE …/m hoặc mã cầu nối');
+    } else {
+        $other = array_values(array_filter($r['http'], function ($u) { return !preg_match('#/api/v1/tenant$#', (string) $u); }));
+        check('3c chưa biết tenant: vẫn mở vỏ React (bán dự phòng)', $r['gate'] === 'shell' && $r['shell'], json_encode($r));
+        check('3c chưa biết tenant: chỉ vé SSO hỏi tenant, nhiều nhất một lượt, không lượt nào khác', count($r['http']) <= 1 && $other === [], json_encode($r['http']));
+    }
+    if ($origMap === null) delete_site_option($MAPOPT); else update_site_option($MAPOPT, $origMap);
+    delete_site_transient('tgs_okt_conn_' . $BLOG);
     // 4. Đã từng nối (có dấu) nhưng cầu nối tắt / mất cấu hình
     update_blog_option($BLOG, $LNK, '12345');
     foreach (['on' => 'cầu nối tắt (không có lớp cầu nối)', 'on-lost' => 'mất cấu hình cầu nối (ready() sai)', 'off-lost' => 'mất cấu hình, công tắc TẮT'] as $case => $label) {
