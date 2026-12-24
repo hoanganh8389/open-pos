@@ -57,7 +57,7 @@ export function useManualPromo(): boolean {
 }
 
 // [2026-12-08 09:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-106: tính năng máy bán bật ở BH17 (bootstrap không có = tắt hết) (đóng góp)
-export function useFeatures(): { customerEdit: boolean; stockOthers: boolean; sellOnCredit: boolean; onlineOrders: boolean; invoiceHold: boolean; shipCollect: boolean } {
+export function useFeatures(): { customerEdit: boolean; stockOthers: boolean; sellOnCredit: boolean; onlineOrders: boolean; invoiceHold: boolean; shipCollect: boolean; decimalQty: boolean } {
   const f = useBootstrap().data?.features
   // [2026-12-10 Võ Hoàng] NT-BH-109: công tắc BH17 "Đơn online" — tắt thì ẩn tab Đơn online (open-ketoan một nhánh cho mọi đơn vị)
   // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110 hoá đơn kế toán phát hành sau, NT-BH-111 tiền ship thu hộ (đóng góp)
@@ -68,6 +68,8 @@ export function useFeatures(): { customerEdit: boolean; stockOthers: boolean; se
     onlineOrders: f?.onlineOrders === true,
     invoiceHold: f?.invoiceHold === true,
     shipCollect: f?.shipCollect === true,
+    // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: BH17 ⑦ Bán số lượng lẻ — ĐVT có allowDecimal gõ tới 3 chữ số lẻ (máy chủ cũ không gửi = tắt) (đóng góp)
+    decimalQty: f?.decimalQty === true,
   }
 }
 
