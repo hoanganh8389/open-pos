@@ -52,7 +52,9 @@ check('sub đúng khuôn kế toán kiểm (wp:<số>)', (bool) preg_match('/^wp
 check('vé vẫn có email / perms / blog_id / exp', !empty($claims['email']) && isset($claims['perms']) && (int) $claims['blog_id'] === $B && $claims['exp'] - $claims['iat'] <= 300);
 $tenant = TGS_POS_React_Shell::sso_tenant($B);
 $expect = function_exists('tgs_tenant_of_blog') ? (string) tgs_tenant_of_blog($B, true) : '';
-check('tenant theo blog (điều kế toán báo, chưa có thì tenant chung)', ($claims['tenant'] ?? '') === ($tenant !== '' ? $tenant : null) && ($expect === '' || $tenant === $expect), "tenant={$tenant}");
+// Vé ghi tenant = null khi chưa biết tenant (TGS_POS_React_Shell::ticket) → so với null, không ép về chuỗi rỗng.
+$claimTenant = array_key_exists('tenant', (array) $claims) ? $claims['tenant'] : 'THIẾU-KHOÁ';
+check('tenant theo blog (điều kế toán báo, chưa có thì tenant chung)', $claimTenant === ($tenant !== '' ? $tenant : null) && ($expect === '' || $tenant === $expect), "tenant={$tenant} vé=" . var_export($claimTenant, true));
 
 echo "== 2. Thêm khách kèm createdBy\n";
 $calls = [];
