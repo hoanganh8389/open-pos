@@ -162,7 +162,9 @@ describe('PosHeader — dựng từ JSON', () => {
     fireEvent.click(toggleOf('account'))
     expect(groupEl('account')).toHaveClass('is-open')
     const panel = groupEl('account').querySelector('#pos-menu-account')!
-    expect([...panel.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Đổi mật khẩu', 'Đăng xuất'])
+    // Đổi mật khẩu là nút mở hộp thoại (chốt 23/12 mục 7), Đăng xuất là liên kết.
+    expect([...panel.querySelectorAll('button, a')].map((a) => a.textContent)).toEqual(['Đổi mật khẩu', 'Đăng xuất'])
+    expect([...panel.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Đăng xuất'])
   })
 })
 
