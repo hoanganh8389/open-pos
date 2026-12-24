@@ -337,6 +337,8 @@ if (file_exists($react_shell_file)) {
     // [2026-12-24 Võ Hoàng] G6 — hộp thư đi sang kế toán (đường gửi do cầu nối gắn) + đối soát hằng đêm của shop nguồn `local` (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-outbox.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-reconcile.php';
+    // [2026-12-24 Nguyễn Văn Thủy] G6b — vé quét BH10 (chỉ phieu-ban:read, gắn chi nhánh) của tài khoản kỹ thuật theo shop, quản trị mạng bật (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sweep-ticket.php';
     // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — thêm khách trên máy bán không cần đơn: website gọi kế toán qua cầu nối (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-customer-gateway.php';
     // [2026-11-25 Võ Hoàng] REST cho màn React thay trang phụ: Sổ CSKH, Nhật ký hoạt động, Cài đặt, Giao diện bán hàng, Đào tạo (đóng góp)
