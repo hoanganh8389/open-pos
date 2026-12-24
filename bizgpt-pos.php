@@ -203,6 +203,10 @@ $site_permission_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-site-permis
 if (file_exists($site_permission_file)) {
     require_once $site_permission_file;
 }
+// [2026-12-22] PH-7 / SEC-06: REST màn sau bán tôn trọng chế độ phân quyền POS của site.
+if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-rest-guard.php')) {
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-rest-guard.php';
+}
 
 // Schema Guard: tự vá cột thiếu cho bảng theo-site khi NVBH mở POS
 // (migration của tgs_shop_management chỉ chạy ở wp-admin của từng shop).
