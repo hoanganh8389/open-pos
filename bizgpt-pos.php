@@ -206,6 +206,8 @@ if (file_exists($site_permission_file)) {
 // [2026-12-22] PH-7 / SEC-06: REST màn sau bán tôn trọng chế độ phân quyền POS của site.
 if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-rest-guard.php')) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-rest-guard.php';
+    // [2026-12-22] SEC-01/02/03/07: cổng quyền chung cho mọi REST tgs-pos/v1 và AJAX của plugin.
+    TGS_POS_Rest_Guard::init();
 }
 
 // Schema Guard: tự vá cột thiếu cho bảng theo-site khi NVBH mở POS

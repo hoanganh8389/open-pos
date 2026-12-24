@@ -218,6 +218,24 @@ export const gate4 = {
         ajax.set(action, a)
       }
     }
+    // Central AJAX guard: a shipped callback on admin_init (admin-ajax.php runs it before wp_ajax_{action}) that checks
+    // wp_doing_ajax() and reaches a capability primitive covers the capability check of every action except the ones its
+    // class lists as open (const AJAX_OPEN = [...]); those keep the per-handler check.
+    let centralGuard = null
+    for (const [file, entry] of Object.entries(scan)) {
+      if (isDevPhp(file)) continue
+      for (const call of entry.calls ?? []) {
+        if (call.fn !== 'add_action' || call.args[0]?.literal !== 'admin_init') continue
+        const target = callbackTarget(call.args[1]?.text ?? '', call.class)
+        if (!target || !index.has(target)) continue
+        const names = callClosure(index, target)
+        if (!names.has('wp_doing_ajax') || !has(caps, names)) continue
+        const guardFile = index.get(target).file
+        const list = ctx.read(guardFile).match(/const\s+AJAX_OPEN\s*=\s*\[([\s\S]*?)\];/)?.[1] ?? ''
+        centralGuard = { target, open: new Set([...list.matchAll(/'([a-z0-9_]+)'/g)].map(m => m[1])) }
+      }
+    }
+    stats.ajaxCentralGuard = centralGuard ? centralGuard.target : null
     // WordPress runs every callback hooked to an action, so nonce and capability are judged per action.
     for (const a of ajax.values()) {
       stats.ajaxActions++
@@ -248,7 +266,7 @@ export const gate4 = {
         stats.ajaxWithoutNonce++
         findings.push(finding('GATE-4', { ...base, key: 'ajax-no-nonce:' + a.action, severity: 'high', message: 'AJAX ' + a.action + ' (' + main.map(p => p.h.target).join(', ') + ') never verifies a nonce', action: 'Call check_ajax_referer() before any state change.' }))
       }
-      if (!main.some(p => p.cap)) {
+      if (!main.some(p => p.cap) && !(centralGuard && !centralGuard.open.has(a.action))) {
         stats.ajaxWithoutCapability++
         findings.push(finding('GATE-4', { ...base, key: 'ajax-no-capability:' + a.action, severity: a.nopriv ? 'high' : 'medium', message: 'AJAX ' + a.action + ' (' + main.map(p => p.h.target).join(', ') + ') checks no capability or POS permission (login + nonce only)', action: 'Check current_user_can() or TGS_POS_Permission for the shop.' }))
       }

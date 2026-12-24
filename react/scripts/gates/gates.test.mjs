@@ -201,6 +201,16 @@ describe('GATE-4 authorization', () => {
     assert.ok(k.includes('ajax-no-capability:x_save'))
     assert.ok(k.includes('unguarded:tests/run.php'))
   })
+  test('central admin_init AJAX guard covers capability except its open list; without the guard the finding returns', () => {
+    const handlers = "  public static function routes() { add_action('wp_ajax_x_save', [__CLASS__, 'save']); add_action('wp_ajax_x_ping', [__CLASS__, 'ping']); }\n  public static function save() { check_ajax_referer('n'); update_option('a', 1); }\n  public static function ping() { check_ajax_referer('n'); }\n}\n"
+    const guard = "<?php\ndefined('ABSPATH') || exit;\nfinal class G {\n  const AJAX_OPEN = ['x_ping'];\n  public static function init() { add_action('admin_init', [__CLASS__, 'gate'], 0); }\n  public static function gate() { if (!wp_doing_ajax()) return; if (!self::ok()) wp_send_json([], 403); }\n  private static function ok() { return is_super_admin(); }\n}\n"
+    const k = keys(gate4.run(fixture({ 'includes/r.php': head + handlers, 'includes/g.php': guard })))
+    assert.ok(!k.includes('ajax-no-capability:x_save'))
+    assert.ok(k.includes('ajax-no-capability:x_ping'))
+    const noCap = guard.replace('return is_super_admin();', 'return true;')
+    assert.ok(keys(gate4.run(fixture({ 'includes/r.php': head + handlers, 'includes/g.php': noCap }))).includes('ajax-no-capability:x_save'))
+    assert.ok(keys(gate4.run(fixture({ 'includes/r.php': head + handlers }))).includes('ajax-no-capability:x_save'))
+  })
 })
 
 describe('GATE-5 secrets', () => {
