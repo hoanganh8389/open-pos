@@ -119,6 +119,11 @@ $post = static function (array $d, $device = 'MAY-1', array $h = []) {
 };
 $count = static function ($table, $where = '1=1') use ($wpdb) { return (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . TGS_POS_Local_Api::table($table) . " WHERE {$where}"); };
 
+// G5_DUMP=<thư mục>: ghi phản hồi WP làm tệp mẫu cho lớp kiểm G1 của máy bán (react/src/api/inbound/__fixtures__/wp-g5, dữ liệu thử G5T).
+$DUMP = (string) getenv('G5_DUMP');
+$dump = [];
+$keep = static function ($name, $data) use (&$dump, $DUMP) { if ($DUMP !== '') $dump[$name] = $data; };
+
 /* ---------------- nguồn ketoan ---------------- */
 g5_mode($SITE, null);
 wp_set_current_user($staff);
@@ -135,6 +140,7 @@ check('chưa có ca → 404 SHIFT_NOT_FOUND', $st === 404 && ($d['error']['code'
 check('tiền đầu ca âm → 422', $st === 422, "$st");
 [$st, $d] = g5_rest('POST', '/pos/shifts/open', ['openingCash' => 500000]);
 $shift = $d['data']['id'] ?? '';
+$keep('shift-open', $d['data'] ?? null);
 check('mở ca → 201 ShiftRef', $st === 201 && strpos($shift, 'ca-') === 0 && substr($d['data']['openedAt'] ?? '', -1) === 'Z', "$st " . wp_json_encode($d));
 [$st, $d] = g5_rest('POST', '/pos/shifts/open', ['openingCash' => 1]);
 check('mở ca khi đã có ca → 409 SHIFT_ALREADY_OPEN', $st === 409 && ($d['code'] ?? '') === 'SHIFT_ALREADY_OPEN' && ($d['error']['details']['shift']['id'] ?? '') === $shift, "$st " . wp_json_encode($d));
@@ -146,10 +152,13 @@ check('đặt lại đúng nguồn đang có (không đổi) → không bị ch�
 /* ---------------- đơn hợp lệ ---------------- */
 [, $d] = g5_rest('POST', '/pos/sequences/reserve', ['kind' => 'sale', 'deviceId' => 'MAY-1']);
 $codes = $d['data']['codes'] ?? [];
+$keep('reserve', isset($d['data']) ? ['codes' => array_slice($d['data']['codes'], 0, 5)] + $d['data'] : null);
 check('máy 1 giữ 200 số', count($codes) === 200);
 $d1 = $draft(['reservedCode' => $codes[0]]);
 [$st, $d, $h] = $post($d1);
 $order = $d['data']['order'] ?? [];
+$keep('order-draft', $d1);
+$keep('order-create', isset($d['data']) ? ['nextReservedCodes' => array_slice($d['data']['nextReservedCodes'], 0, 5)] + $d['data'] : null);
 check('đơn hợp lệ → 201 { ok, data: { order, nextReservedCodes, einvoiceReview } }', $st === 201 && ($d['ok'] ?? null) === true && isset($d['data']['einvoiceReview']) && ($h['X-TGS-POS-Source'] ?? '') === 'wp-local', "$st " . substr(wp_json_encode($d), 0, 600));
 check('đơn: số = số máy gửi, hoàn tất, tổng 238.000, thối 62.000, ca WP', ($order['code'] ?? '') === $codes[0] && $order['status'] === 'completed' && $order['total'] === 238000 && $order['payment']['change'] === 62000 && $order['shiftId'] === $shift, wp_json_encode($order));
 check('đơn: thuế tách ngược (SP1 8%: 216.000 → 200.000 + 16.000)', $order['lines'][0]['amount'] === 200000 && $order['lines'][0]['taxAmount'] === 16000 && $order['subtotal'] + $order['taxTotal'] === 238000);
@@ -238,16 +247,19 @@ $wpdb->query($wpdb->prepare("UPDATE {$p}local_ledger SET local_ledger_code = CON
 
 /* ---------------- bootstrap của shop local ---------------- */
 [$st, $d] = g5_rest('GET', '/pos/bootstrap', null, ['X-Device-Id' => 'MAY-2']);
+if (isset($d['data'])) { $b = $d['data']; $b['reservedCodes']['sale'] = array_slice($b['reservedCodes']['sale'], 0, 5); $keep('bootstrap', $b); }
 check('bootstrap shop local: openShift = ca WP, reservedCodes = số còn hạn của máy', $st === 200 && ($d['data']['openShift']['id'] ?? '') === $shift && count($d['data']['reservedCodes']['sale'] ?? []) === 200 && ($d['data']['sources']['source'] ?? '') === 'wp-local', "$st " . substr(wp_json_encode($d['data'] ?? $d), 0, 400));
 
 /* ---------------- chốt ca ---------------- */
 [$st, $d] = g5_rest('GET', '/pos/shifts/current');
 $sum = $d['data'] ?? [];
+$keep('shift-current', $d['data'] ?? null);
 $sales = 238000 + 1200000 + 238000 + 238000;
 check('ca hiện tại: 4 đơn, tổng, tiền mặt, két dự kiến = đầu ca + tiền mặt', $st === 200 && $sum['orderCount'] === 4 && $sum['total'] === $sales && $sum['cashSales'] === $sales && $sum['expectedCash'] === 500000 + $sales && $sum['blockers'] === [], wp_json_encode($sum));
 [$st, $d] = g5_rest('POST', '/pos/shifts/close', ['shiftId' => 'ca-sai', 'countedCash' => 1]);
 check('chốt sai ca → 409 SHIFT_MISMATCH', $st === 409 && ($d['code'] ?? '') === 'SHIFT_MISMATCH', "$st");
 [$st, $d] = g5_rest('POST', '/pos/shifts/close', ['shiftId' => $shift, 'countedCash' => 500000 + $sales - 2000, 'note' => 'thiếu 2 nghìn']);
+$keep('shift-close', $d['data'] ?? null);
 check('chốt ca → báo cáo, chênh lệch −2.000', $st === 200 && ($d['data']['difference'] ?? null) === -2000 && ($d['data']['forced'] ?? null) === false && !empty($d['data']['closedAt']), "$st " . wp_json_encode($d));
 [$st] = g5_rest('GET', '/pos/shifts/current');
 check('sau chốt: không còn ca (404)', $st === 404);
@@ -258,6 +270,12 @@ check('hết ca mở → quản trị mạng đổi được nguồn về ketoan
 wp_set_current_user($staff);
 [$st, $d] = $post($draft());
 check('về ketoan → đường ghi WP đóng (409)', $st === 409 && ($d['code'] ?? '') === 'POS_SOURCE_KETOAN');
+
+if ($DUMP !== '') {
+    if (!is_dir($DUMP)) mkdir($DUMP, 0777, true);
+    foreach ($dump as $name => $data) file_put_contents("$DUMP/$name.json", wp_json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
+    echo '# đã ghi ' . count($dump) . " tệp mẫu vào $DUMP\n";
+}
 
 /* ---------------- dọn ---------------- */
 $cleanup();

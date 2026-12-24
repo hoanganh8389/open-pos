@@ -19,6 +19,32 @@ export const KETOAN_MODULE: boolean = /\/m\/?$/.test(API_BASE)
 /** Gốc API của Core kế toán (bỏ `/m`): đăng nhập, `/auth/me`. */
 export const CORE_BASE: string = API_BASE.replace(/\/m\/?$/, '')
 
+// [2026-12-24 Võ Hoàng] G5 — shop nguồn `local`: WP ghi gốc đơn; các đường bán đi REST WP cùng hợp đồng /pos/* (đóng góp)
+/** Shop ở nguồn `local` (trang vỏ báo BOOT.sourceMode; mặc định ketoan). */
+export const LOCAL_SOURCE: boolean = BOOT?.sourceMode === 'local'
+
+/** Gốc REST WP của các đường bán khi nguồn `local` (…/wp-json/tgs-pos/v1). */
+export const WP_POS_BASE: string = `${(BOOT?.wpRest ?? '/wp-json/').replace(/\/?$/, '/')}tgs-pos/v1`
+
+const LOCAL_GET = new Set(['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/shifts/current'])
+const LOCAL_POST = new Set(['/pos/orders', '/pos/sequences/reserve', '/pos/shifts/open', '/pos/shifts/close'])
+
+/**
+ * Đường đi REST WP khi shop ở nguồn `local` (TGS_POS_Doc_Lap_Rest / Local_Sequence / Local_Orders / Local_Shift). Đường khác (khuyến mại
+ * Core, báo cáo, hoàn / đổi…) vẫn đi kế toán: kế toán không trả lời thì màn đó báo lỗi như hôm nay, màn bán vẫn bán (P-0).
+ */
+export function localRoute(path: string, method: RequestOptions['method'] = 'GET', enabled = LOCAL_SOURCE): boolean {
+  if (!enabled) return false
+  return method === 'GET' ? LOCAL_GET.has(path) : method === 'POST' && LOCAL_POST.has(path)
+}
+
+/** Voucher / điểm thành viên (module loyalty / voucher của kế toán): chặn khi nguồn `local` (chốt 24/12 ý 8 — Khánh phụ trách). */
+export function localBlocked(path: string, enabled = LOCAL_SOURCE): boolean {
+  return enabled && (path.startsWith('/pos/loyalty/') || path === '/pos/vouchers/customer' || /^\/pos\/customers\/[^/]+\/loyalty$/.test(path))
+}
+
+export const LOCAL_VOUCHER_MESSAGE = 'Voucher / điểm thành viên tạm chưa dùng được khi cửa hàng bán độc lập (đơn ghi ở website). Bán không voucher / điểm.'
+
 export function validRequestId(value: string | null | undefined): string | undefined {
   return value && /^[A-Za-z0-9._:-]{1,96}$/.test(value) ? value : undefined
 }
@@ -64,6 +90,7 @@ export type RequestOptions = {
 export type ApiResult<T> = { data: T; meta?: PageMeta; replayed: boolean; requestId?: string }
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResult<T>> {
+  if (localBlocked(path)) throw new ApiError(409, { code: 'VOUCHER_NOT_AVAILABLE', message: LOCAL_VOUCHER_MESSAGE })
   const branch = useSession.getState().branchCode
   const res = await send(path, opts)
   if (res.status === 401 && !opts.anonymous && (await refreshOnce())) {
@@ -196,18 +223,23 @@ export function moduleRoute(path: string, enabled = KETOAN_MODULE): string {
 
 async function send(path: string, rawOpts: RequestOptions): Promise<Response> {
   const { accessToken, branchCode } = useSession.getState()
+  const local = !rawOpts.base && localRoute(path, rawOpts.method ?? 'GET')
   const opts = withDeviceId(path, withWebsiteLast(path, withModuleBranch(path, rawOpts, branchCode), branchCode))
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Device-Id': getDeviceId() }
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
-  if (!opts.anonymous && accessToken) headers.Authorization = `Bearer ${accessToken}`
+  // Nguồn `local`: cookie đăng nhập WP + nonce wp_rest, không gửi phiên kế toán sang website.
+  if (local) {
+    if (BOOT?.wpNonce) headers['X-WP-Nonce'] = BOOT.wpNonce
+  } else if (!opts.anonymous && accessToken) headers.Authorization = `Bearer ${accessToken}`
   if (branchCode) headers['X-Branch'] = branchCode
   if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey
   try {
-    return await fetch(url(moduleRoute(path), opts.query, opts.base), {
+    return await fetch(url(local ? path : moduleRoute(path), opts.query, local ? WP_POS_BASE : opts.base), {
       method: opts.method ?? 'GET',
       headers,
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       signal: opts.signal,
+      ...(local ? { credentials: 'same-origin' as const } : {}),
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err

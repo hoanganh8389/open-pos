@@ -197,6 +197,9 @@ final class TGS_POS_Doc_Lap_Rest
             $device = TGS_POS_Local_Api::device_id($r);
             $data['reservedCodes'] = ['sale' => class_exists('TGS_POS_Local_Sequence') ? TGS_POS_Local_Sequence::unused_for_device($device) : []];
             self::$sources['source'] = 'wp-local';
+            // Trước G8 chỉ tiền mặt (chốt 24/12 ý 3): máy bán chỉ thấy hình thức tiền mặt.
+            $cash = array_values(array_filter($data['paymentMethods'], static function ($m) { return ($m['kind'] ?? '') === 'cash'; }));
+            $data['paymentMethods'] = $cash ?: [['code' => 'TM', 'name' => 'Tiền mặt', 'kind' => 'cash', 'accountingCode' => 'TM']];
         }
         self::$sources['catalog'] = self::show_legacy() ? 'bridge+legacy' : 'bridge';
         $data['sources'] = self::$sources; // riêng WP (kế toán không có): nguồn từng phần — payment / channel / setting / catalog

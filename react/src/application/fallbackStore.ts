@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { ApiError, api } from '@/api/client'
+import { ApiError, LOCAL_SOURCE, api } from '@/api/client'
 import { submitOrder } from '@/api/orders'
 import type { Order, OrderDraft } from '@/api/types'
 import { BOOT } from '@/infrastructure/posBoot'
@@ -19,7 +19,9 @@ const queueKey = (scope: string | null) => scope ? 'fallbackQueue:v2:' + scope :
 export const currentFallbackScope = () => posBranchScope(useSession.getState().branchCode)
 let replayRunning = false
 
-export function canMirrorFallback(scope: string | null): boolean {
+export function canMirrorFallback(scope: string | null, local = LOCAL_SOURCE): boolean {
+  // [2026-12-24 Võ Hoàng] G5 — nguồn `local`: WP là nơi ghi gốc, không ghi bản dự phòng (đơn chờ ở hàng đợi máy, gửi lại vào /pos/orders WP) (đóng góp)
+  if (local) return false
   return scope !== null && scope === currentFallbackScope()
     && (!BOOT?.branchCode || scope === posBranchScope(BOOT.branchCode))
 }

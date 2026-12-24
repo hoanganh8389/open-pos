@@ -1,0 +1,25 @@
+{
+    "id": "ca-5efedea1-c610-416b-959c-27f92f4c4d8a",
+    "openedAt": "2026-12-24T04:51:11Z",
+    "cashier": "Thu ngân g5o_staff2",
+    "openingCash": 500000,
+    "orderCount": 4,
+    "total": 1914000,
+    "byPayment": [
+        {
+            "method": "TM",
+            "name": "Tiền mặt",
+            "amount": 1914000
+        }
+    ],
+    "cashSales": 1914000,
+    "returnCount": 0,
+    "cashRefunds": 0,
+    "expectedCash": 2414000,
+    "debtSales": 0,
+    "debtOrderCount": 0,
+    "debtCollected": [],
+    "cashDebtCollected": 0,
+    "shipCollected": 0,
+    "blockers": []
+}
