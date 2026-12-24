@@ -21,6 +21,11 @@ describe('shiftCloseError', () => {
     expect(shiftCloseError(e)).toBe('Tiền đếm theo mệnh giá (90) khác tiền đếm được (100) — đếm lại')
   })
 
+  it('kế toán bản sau: VALIDATION_ERROR chỉ kèm field cashCount (không reason) → vẫn câu của máy chủ', () => {
+    const e = new ApiError(400, toApiErrorBody({ code: 'VALIDATION_ERROR', message: 'Tiền đếm theo mệnh giá (90) khác tiền đếm được (100) — đếm lại', details: { field: 'cashCount', counted: 100, sum: 90 } }))
+    expect(shiftCloseError(e)).toBe('Tiền đếm theo mệnh giá (90) khác tiền đếm được (100) — đếm lại')
+  })
+
   it('máy chủ không kèm câu → câu "đếm lại két"', () => {
     expect(shiftCloseError(mismatch(''))).toBe('Tiền đếm theo mệnh giá không khớp tiền đếm được — đếm lại két.')
   })

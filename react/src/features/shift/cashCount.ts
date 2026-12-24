@@ -15,12 +15,13 @@ export function cashCountOf(qty: Partial<Record<number, number>>, other: number 
   return { cashCount, cashOther, total, filled }
 }
 
-// [2026-12-24 Võ Hoàng] Chốt ca: kế toán trả 400 VALIDATION_ERROR, details.reason = POS_CASH_COUNT_MISMATCH (client đổi thành
-// CASH_COUNT_MISMATCH) khi Σ mệnh giá × số tờ + tiền lẻ ≠ tiền đếm được → hiện câu máy chủ (nêu hai số), không có thì câu "đếm lại". (đóng góp)
+// [2026-12-24 Võ Hoàng] Chốt ca: kế toán trả 400 VALIDATION_ERROR, details.field = 'cashCount' (bản đầu có reason POS_CASH_COUNT_MISMATCH,
+// client đổi thành CASH_COUNT_MISMATCH — vẫn nhận cả hai) khi Σ mệnh giá × số tờ + tiền lẻ ≠ tiền đếm được → hiện câu máy chủ (nêu hai số), không có thì câu "đếm lại". (đóng góp)
 /** Câu báo lỗi chốt ca cho thu ngân. */
 export function shiftCloseError(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.code === 'CASH_COUNT_MISMATCH') return e.serverMessage.trim() || 'Tiền đếm theo mệnh giá không khớp tiền đếm được — đếm lại két.'
+    const field = (e.details as { field?: unknown } | null | undefined)?.field
+    if (e.code === 'CASH_COUNT_MISMATCH' || (e.code === 'VALIDATION_ERROR' && field === 'cashCount')) return e.serverMessage.trim() || 'Tiền đếm theo mệnh giá không khớp tiền đếm được — đếm lại két.'
     return e.message
   }
   return 'Không chốt được ca, thử lại.'
