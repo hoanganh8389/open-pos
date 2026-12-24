@@ -1,0 +1,270 @@
+{
+ "version": 1,
+ "messages": {
+  "EMPTY_ORDER": "Đơn chưa có hàng.",
+  "QTY_INVALID": "Số lượng không hợp lệ",
+  "NOT_SELLABLE": "Mã không bán được ở cửa hàng",
+  "TAX_NOT_DECLARED": "Mã chưa khai thuế suất",
+  "UNIT_UNKNOWN": "Đơn vị tính không có trong danh mục",
+  "NO_PRICE": "Mã chưa có giá bán",
+  "PRICE_CHANGED": "Giá đã đổi — tải lại danh mục",
+  "GIFT_WITHOUT_POLICY": "Quà không thuộc chương trình",
+  "MANUAL_DISCOUNT": "Tài khoản này chưa được giảm tay / tặng quà ngoài chương trình khuyến mại — nhờ người có quyền, hoặc bỏ dòng đó",
+  "MANUAL_REASON_REQUIRED": "Giảm tay / quà tay cần lý do",
+  "MANUAL_REASON_TOO_LONG": "Lý do tối đa 200 ký tự",
+  "GIFT_SHORT_REASON_REQUIRED": "Hạ quà dưới mức chương trình cần lý do",
+  "DISCOUNT_INVALID": "Tiền giảm không hợp lệ",
+  "PROMO_QTY_INVALID": "Số lượng khuyến mãi không hợp lệ",
+  "TOTAL_MISMATCH": "Tổng tiền máy tính khác tổng cửa hàng tính lại — tải lại danh mục.",
+  "BELOW_MIN_TOTAL": "Đơn dưới giá trị tối thiểu.",
+  "PAYMENT_METHOD_NOT_ALLOWED": "Chế độ bán độc lập hiện chỉ nhận tiền mặt.",
+  "CASH_INSUFFICIENT": "Tiền khách đưa chưa đủ.",
+  "PAYMENT_MISMATCH": "Các phần thanh toán không khớp tổng đơn.",
+  "DEBT_NOT_ALLOWED": "Không bán nợ.",
+  "VOUCHER_NOT_AVAILABLE": "Voucher / đổi điểm tạm chưa dùng được ở chế độ bán độc lập.",
+  "SHIP_COLLECT_NOT_ALLOWED": "Chưa thu hộ tiền ship ở chế độ bán độc lập.",
+  "CODE_FROM_KETOAN": "Số phiếu của phần mềm kế toán không dùng ở đây."
+ },
+ "samples": [
+  [
+   "EMPTY_ORDER",
+   "",
+   "Đơn chưa có hàng."
+  ],
+  [
+   "EMPTY_ORDER",
+   "SP001",
+   "Đơn chưa có hàng."
+  ],
+  [
+   "QTY_INVALID",
+   "",
+   "Số lượng không hợp lệ."
+  ],
+  [
+   "QTY_INVALID",
+   "SP001",
+   "Số lượng không hợp lệ: SP001."
+  ],
+  [
+   "NOT_SELLABLE",
+   "",
+   "Mã không bán được ở cửa hàng."
+  ],
+  [
+   "NOT_SELLABLE",
+   "SP001",
+   "Mã không bán được ở cửa hàng: SP001."
+  ],
+  [
+   "TAX_NOT_DECLARED",
+   "",
+   "Mã chưa khai thuế suất."
+  ],
+  [
+   "TAX_NOT_DECLARED",
+   "SP001",
+   "Mã chưa khai thuế suất: SP001."
+  ],
+  [
+   "UNIT_UNKNOWN",
+   "",
+   "Đơn vị tính không có trong danh mục."
+  ],
+  [
+   "UNIT_UNKNOWN",
+   "SP001",
+   "Đơn vị tính không có trong danh mục: SP001."
+  ],
+  [
+   "NO_PRICE",
+   "",
+   "Mã chưa có giá bán."
+  ],
+  [
+   "NO_PRICE",
+   "SP001",
+   "Mã chưa có giá bán: SP001."
+  ],
+  [
+   "PRICE_CHANGED",
+   "",
+   "Giá đã đổi — tải lại danh mục."
+  ],
+  [
+   "PRICE_CHANGED",
+   "SP001",
+   "Giá đã đổi — tải lại danh mục: SP001."
+  ],
+  [
+   "GIFT_WITHOUT_POLICY",
+   "",
+   "Quà không thuộc chương trình."
+  ],
+  [
+   "GIFT_WITHOUT_POLICY",
+   "SP001",
+   "Quà không thuộc chương trình: SP001."
+  ],
+  [
+   "MANUAL_DISCOUNT",
+   "",
+   "Tài khoản này chưa được giảm tay / tặng quà ngoài chương trình khuyến mại — nhờ người có quyền, hoặc bỏ dòng đó."
+  ],
+  [
+   "MANUAL_DISCOUNT",
+   "SP001",
+   "Tài khoản này chưa được giảm tay / tặng quà ngoài chương trình khuyến mại — nhờ người có quyền, hoặc bỏ dòng đó: SP001."
+  ],
+  [
+   "MANUAL_REASON_REQUIRED",
+   "",
+   "Giảm tay / quà tay cần lý do."
+  ],
+  [
+   "MANUAL_REASON_REQUIRED",
+   "SP001",
+   "Giảm tay / quà tay cần lý do: SP001."
+  ],
+  [
+   "MANUAL_REASON_TOO_LONG",
+   "",
+   "Lý do tối đa 200 ký tự."
+  ],
+  [
+   "MANUAL_REASON_TOO_LONG",
+   "SP001",
+   "Lý do tối đa 200 ký tự: SP001."
+  ],
+  [
+   "GIFT_SHORT_REASON_REQUIRED",
+   "",
+   "Hạ quà dưới mức chương trình cần lý do."
+  ],
+  [
+   "GIFT_SHORT_REASON_REQUIRED",
+   "SP001",
+   "Hạ quà dưới mức chương trình cần lý do: SP001."
+  ],
+  [
+   "DISCOUNT_INVALID",
+   "",
+   "Tiền giảm không hợp lệ."
+  ],
+  [
+   "DISCOUNT_INVALID",
+   "SP001",
+   "Tiền giảm không hợp lệ: SP001."
+  ],
+  [
+   "PROMO_QTY_INVALID",
+   "",
+   "Số lượng khuyến mãi không hợp lệ."
+  ],
+  [
+   "PROMO_QTY_INVALID",
+   "SP001",
+   "Số lượng khuyến mãi không hợp lệ: SP001."
+  ],
+  [
+   "TOTAL_MISMATCH",
+   "",
+   "Tổng tiền máy tính khác tổng cửa hàng tính lại — tải lại danh mục."
+  ],
+  [
+   "TOTAL_MISMATCH",
+   "SP001",
+   "Tổng tiền máy tính khác tổng cửa hàng tính lại — tải lại danh mục."
+  ],
+  [
+   "BELOW_MIN_TOTAL",
+   "",
+   "Đơn dưới giá trị tối thiểu."
+  ],
+  [
+   "BELOW_MIN_TOTAL",
+   "SP001",
+   "Đơn dưới giá trị tối thiểu."
+  ],
+  [
+   "PAYMENT_METHOD_NOT_ALLOWED",
+   "",
+   "Chế độ bán độc lập hiện chỉ nhận tiền mặt."
+  ],
+  [
+   "PAYMENT_METHOD_NOT_ALLOWED",
+   "SP001",
+   "Chế độ bán độc lập hiện chỉ nhận tiền mặt."
+  ],
+  [
+   "CASH_INSUFFICIENT",
+   "",
+   "Tiền khách đưa chưa đủ."
+  ],
+  [
+   "CASH_INSUFFICIENT",
+   "SP001",
+   "Tiền khách đưa chưa đủ."
+  ],
+  [
+   "PAYMENT_MISMATCH",
+   "",
+   "Các phần thanh toán không khớp tổng đơn."
+  ],
+  [
+   "PAYMENT_MISMATCH",
+   "SP001",
+   "Các phần thanh toán không khớp tổng đơn."
+  ],
+  [
+   "DEBT_NOT_ALLOWED",
+   "",
+   "Không bán nợ."
+  ],
+  [
+   "DEBT_NOT_ALLOWED",
+   "SP001",
+   "Không bán nợ."
+  ],
+  [
+   "VOUCHER_NOT_AVAILABLE",
+   "",
+   "Voucher / đổi điểm tạm chưa dùng được ở chế độ bán độc lập."
+  ],
+  [
+   "VOUCHER_NOT_AVAILABLE",
+   "SP001",
+   "Voucher / đổi điểm tạm chưa dùng được ở chế độ bán độc lập."
+  ],
+  [
+   "SHIP_COLLECT_NOT_ALLOWED",
+   "",
+   "Chưa thu hộ tiền ship ở chế độ bán độc lập."
+  ],
+  [
+   "SHIP_COLLECT_NOT_ALLOWED",
+   "SP001",
+   "Chưa thu hộ tiền ship ở chế độ bán độc lập."
+  ],
+  [
+   "CODE_FROM_KETOAN",
+   "",
+   "Số phiếu của phần mềm kế toán không dùng ở đây."
+  ],
+  [
+   "CODE_FROM_KETOAN",
+   "SP001",
+   "Số phiếu của phần mềm kế toán không dùng ở đây."
+  ],
+  [
+   "MA_LA",
+   "",
+   "Đơn không hợp lệ."
+  ],
+  [
+   "MA_LA",
+   "SP001",
+   "Đơn không hợp lệ."
+  ]
+ ]
+}

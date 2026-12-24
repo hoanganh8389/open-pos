@@ -49,6 +49,9 @@ export type RulePayment =
   | { mode: 'credit' }
   | { mode: 'split'; parts: readonly { method: string; amount: Vnd }[]; debt?: Vnd }
 
+/** Quà chương trình máy bán đã chia (Core tính `entitled`, thu ngân cho `given`); hạ dưới mức thì bắt lý do (NT-BH-087 C6). */
+export type RuleGiftEntitlement = { policyKey?: string; sku: string; entitled: number; given: number; reason?: string }
+
 /** Phần đơn (OrderDraft) mà luật đọc. */
 export type RuleDraft = {
   lines: readonly RuleLine[]
@@ -57,11 +60,15 @@ export type RuleDraft = {
   reservedCode?: string
   shipCollect?: { amount: Vnd }
   loyalty?: { redeem: readonly string[] }
+  giftEntitlements?: readonly RuleGiftEntitlement[]
 }
 
 export type RuleContext = {
   catalog: Readonly<Record<string, RuleItem>>
-  /** Người bán có quyền giảm tay / quà tay (NT-BH-087). */
+  /**
+   * Người bán có quyền giảm tay / quà tay — một quyền chung như kế toán (bootstrap `manualPromo`, NT-BH-087 C1). Shop nguồn `local`: WP
+   * tính theo vai trò được quản trị mạng chọn (chốt anh Hoàng 24/12 ý 3) hoặc cài đặt "mọi người" kéo từ kế toán.
+   */
   allowManual: boolean
   /** Mã hình thức thu được dùng (chế độ `local` trước G8: chỉ tiền mặt — chốt anh Hoàng 24/12). */
   cashMethods: readonly string[]
@@ -80,6 +87,8 @@ export type RuleIssueCode =
   | 'GIFT_WITHOUT_POLICY'
   | 'MANUAL_DISCOUNT'
   | 'MANUAL_REASON_REQUIRED'
+  | 'MANUAL_REASON_TOO_LONG'
+  | 'GIFT_SHORT_REASON_REQUIRED'
   | 'DISCOUNT_INVALID'
   | 'PROMO_QTY_INVALID'
   | 'TOTAL_MISMATCH'
@@ -124,6 +133,11 @@ export type RuleResult = {
 export const RULE_MAX_LINES = 200
 export const RULE_MAX_QTY = 100_000
 
+/** Lý do giảm tay / quà tay / hạ quà: tối đa 200 ký tự sau khi bỏ khoảng trắng hai đầu (như kế toán, schema.ts manualReason). */
+export const RULE_REASON_MAX = 200
+/** Tiền tố giftKey của dòng quà tay (kế toán manual-promo.ts RULE_MANUAL_GIFT_PREFIX). */
+export const RULE_MANUAL_GIFT_PREFIX = 'tay:'
+
 /** Mã phiếu dạng số của kế toán (BH10 `BH` + yyMM + 6 số, BH11 `TL…`): đường POS không nhận (ADR G0 §5). */
 export const KETOAN_CODE_PATTERN = /^(BH|TL)\d{10}$/
 
@@ -132,6 +146,15 @@ const isZero = (n: unknown): boolean => typeof n === 'number' && n === 0
 /** policyRef đúng loại dòng (quà / giảm) và có mã chương trình. */
 const policyLine = (ref: RulePolicyRef | null | undefined, kind: RulePolicyRef['line']): boolean =>
   ref != null && ref.line === kind && typeof ref.key === 'string' && ref.key.trim() !== ''
+// [2026-12-24 Võ Hoàng] G5 — quà tay / giảm tay theo đúng định nghĩa kế toán (bizcity-open-ketoan modules/pos/api/domain/manual-promo.ts) (đóng góp)
+/** Quà tay: dòng quà giftKey `tay:…`, KHÔNG theo chương trình (không policyRef / promotionId) — như kế toán isManualGift. */
+export const isManualGiftLine = (l: Pick<RuleLine, 'isGift' | 'giftKey' | 'policyRef' | 'promotionId'>): boolean =>
+  l.isGift === true && typeof l.giftKey === 'string' && l.giftKey.startsWith(RULE_MANUAL_GIFT_PREFIX) && l.policyRef == null && l.promotionId == null
+/** Giảm tay: dòng hàng (không quà) có tiền / % giảm nhập tay > 0 — như kế toán isManualDiscount. */
+export const isManualDiscountLine = (l: Pick<RuleLine, 'isGift' | 'manualDiscount'>): boolean =>
+  l.isGift !== true && l.manualDiscount != null && finite(l.manualDiscount.value) && l.manualDiscount.value > 0
+/** Lý do đã bỏ khoảng trắng hai đầu ('' = chưa có). */
+const reasonOf = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 
 
 export function checkOrderDraft(draft: RuleDraft, ctx: RuleContext): RuleResult {
@@ -146,6 +169,14 @@ export function checkOrderDraft(draft: RuleDraft, ctx: RuleContext): RuleResult 
   if (typeof draft.reservedCode === 'string' && KETOAN_CODE_PATTERN.test(draft.reservedCode.trim().toUpperCase())) add('CODE_FROM_KETOAN')
   if (draft.loyalty != null && Array.isArray(draft.loyalty.redeem) && draft.loyalty.redeem.length > 0) add('VOUCHER_NOT_AVAILABLE')
   if (draft.shipCollect != null && finite(draft.shipCollect.amount) && draft.shipCollect.amount > 0) add('SHIP_COLLECT_NOT_ALLOWED')
+  // Hạ quà chương trình dưới mức: bắt lý do, KHÔNG cần quyền (NT-BH-087 C6, chốt 04/12).
+  for (const g of Array.isArray(draft.giftEntitlements) ? draft.giftEntitlements : []) {
+    if (g == null || typeof g !== 'object' || !finite(g.given) || !finite(g.entitled) || g.given >= g.entitled) continue
+    const r = reasonOf(g.reason)
+    const sku = typeof g.sku === 'string' ? g.sku : ''
+    if (r === '') issues.push({ code: 'GIFT_SHORT_REASON_REQUIRED', sku })
+    else if (r.length > RULE_REASON_MAX) issues.push({ code: 'MANUAL_REASON_TOO_LONG', sku })
+  }
 
   for (const l of draftLines.slice(0, RULE_MAX_LINES)) {
     // Trường tuỳ chọn null = không có (thân JSON từ máy có thể gửi null); PHP dùng isset() cùng nghĩa.
@@ -164,10 +195,11 @@ export function checkOrderDraft(draft: RuleDraft, ctx: RuleContext): RuleResult 
       continue
     }
     const gift = l.isGift === true
-    const manualGift = gift && typeof l.giftKey === 'string' && l.giftKey.startsWith('tay:')
-    const hasManual = l.manualDiscount != null || manualGift
+    const manualGift = isManualGiftLine(l)
+    const hasManual = manualGift || isManualDiscountLine(l)
     if (hasManual && !ctx.allowManual) add('MANUAL_DISCOUNT', l)
-    if (hasManual && !(typeof l.manualReason === 'string' && l.manualReason.trim())) add('MANUAL_REASON_REQUIRED', l)
+    if (hasManual && reasonOf(l.manualReason) === '') add('MANUAL_REASON_REQUIRED', l)
+    if (reasonOf(l.manualReason).length > RULE_REASON_MAX) add('MANUAL_REASON_TOO_LONG', l)
 
     if (gift) {
       const viaPolicy = policyLine(l.policyRef, 'gift')
@@ -243,13 +275,49 @@ export function checkOrderDraft(draft: RuleDraft, ctx: RuleContext): RuleResult 
   return { ok: issues.length === 0, issues: dedupe(issues), lines, subtotal, taxTotal, total, change }
 }
 
-/** Bỏ mã lỗi trùng (cùng mã + cùng dòng), giữ thứ tự gặp đầu tiên. */
+/** Bỏ mã lỗi trùng (cùng mã + cùng dòng + cùng mã hàng), giữ thứ tự gặp đầu tiên. */
 function dedupe(issues: RuleIssue[]): RuleIssue[] {
   const seen = new Set<string>()
   return issues.filter((i) => {
-    const k = `${i.code}|${i.lineId ?? ''}`
+    const k = `${i.code}|${i.lineId ?? ''}|${i.sku ?? ''}`
     if (seen.has(k)) return false
     seen.add(k)
     return true
   })
+}
+
+// [2026-12-24 Võ Hoàng] G5 — câu báo thu ngân theo mã luật: CÙNG một bảng ở máy bán (kiểm trước khi gửi) và WP (TGS_POS_Order_Rules::MESSAGES),
+// tệp tests/golden-carts/cau-bao.json giữ khớp hai bên (đóng góp)
+/** Câu báo theo mã luật. Câu không kết thúc bằng dấu chấm thì ghép mã hàng: "<câu>: <mã>." */
+export const RULE_MESSAGES: Readonly<Record<RuleIssueCode, string>> = {
+  EMPTY_ORDER: 'Đơn chưa có hàng.',
+  QTY_INVALID: 'Số lượng không hợp lệ',
+  NOT_SELLABLE: 'Mã không bán được ở cửa hàng',
+  TAX_NOT_DECLARED: 'Mã chưa khai thuế suất',
+  UNIT_UNKNOWN: 'Đơn vị tính không có trong danh mục',
+  NO_PRICE: 'Mã chưa có giá bán',
+  PRICE_CHANGED: 'Giá đã đổi — tải lại danh mục',
+  GIFT_WITHOUT_POLICY: 'Quà không thuộc chương trình',
+  MANUAL_DISCOUNT: 'Tài khoản này chưa được giảm tay / tặng quà ngoài chương trình khuyến mại — nhờ người có quyền, hoặc bỏ dòng đó',
+  MANUAL_REASON_REQUIRED: 'Giảm tay / quà tay cần lý do',
+  MANUAL_REASON_TOO_LONG: 'Lý do tối đa 200 ký tự',
+  GIFT_SHORT_REASON_REQUIRED: 'Hạ quà dưới mức chương trình cần lý do',
+  DISCOUNT_INVALID: 'Tiền giảm không hợp lệ',
+  PROMO_QTY_INVALID: 'Số lượng khuyến mãi không hợp lệ',
+  TOTAL_MISMATCH: 'Tổng tiền máy tính khác tổng cửa hàng tính lại — tải lại danh mục.',
+  BELOW_MIN_TOTAL: 'Đơn dưới giá trị tối thiểu.',
+  PAYMENT_METHOD_NOT_ALLOWED: 'Chế độ bán độc lập hiện chỉ nhận tiền mặt.',
+  CASH_INSUFFICIENT: 'Tiền khách đưa chưa đủ.',
+  PAYMENT_MISMATCH: 'Các phần thanh toán không khớp tổng đơn.',
+  DEBT_NOT_ALLOWED: 'Không bán nợ.',
+  VOUCHER_NOT_AVAILABLE: 'Voucher / đổi điểm tạm chưa dùng được ở chế độ bán độc lập.',
+  SHIP_COLLECT_NOT_ALLOWED: 'Chưa thu hộ tiền ship ở chế độ bán độc lập.',
+  CODE_FROM_KETOAN: 'Số phiếu của phần mềm kế toán không dùng ở đây.',
+}
+
+/** Câu báo cho một lỗi luật (cùng cách ghép với WP TGS_POS_Order_Rules::message). */
+export function ruleMessage(code: string, sku = ''): string {
+  const text = (RULE_MESSAGES as Record<string, string>)[code] ?? 'Đơn không hợp lệ.'
+  if (sku !== '' && !text.endsWith('.')) return `${text}: ${sku}.`
+  return text.endsWith('.') ? text : `${text}.`
 }

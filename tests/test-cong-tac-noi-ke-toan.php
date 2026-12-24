@@ -494,6 +494,61 @@ try {
     check('màn mạng: báo lỗi ca mở bằng câu cho người đọc', strpos($h, 'cửa hàng đang có ca mở') !== false);
     check('màn mạng: không còn chữ nội bộ "giai đoạn G3+G5"', strpos($h, 'G3+G5') === false);
 
+    // [2026-12-24 Võ Hoàng] G5 — quyền giảm tay / quà tay theo vai trò (chốt 24/12 ý 3) ở cùng màn mạng: chỉ quản trị mạng, nonce, nhật ký (đóng góp)
+    $MAN = 'TGS_POS_Local_Manual';
+    $origRoles = get_site_option($MAN::OPTION, null);
+    $origRolesLog = get_site_option($MAN::LOG, null);
+    delete_site_option($MAN::OPTION);
+    check('quyền giảm tay: hook admin-post có, không có bản nopriv', has_action('admin_post_' . $MAN::ACTION) !== false && has_action('admin_post_nopriv_' . $MAN::ACTION) === false);
+    check('màn mạng: mục chọn vai trò giảm tay / quà tay có form + nonce riêng, mặc định không chọn vai trò nào',
+        strpos($h, 'id="tgs-pos-manual-roles"') !== false && strpos($h, 'value="' . $MAN::ACTION . '"') !== false && strpos($h, 'name="roles[]"') !== false && !preg_match('/name="roles\\[\\]" value="[^"]+"\s+checked=/', $h));
+    $man = function ($user, array $roles, $nonce = 'ok') use ($MAN) {
+        switch_to_blog(get_main_site_id());
+        wp_set_current_user($user);
+        $_POST = ['action' => $MAN::ACTION, 'roles' => $roles, '_wpnonce' => $nonce === 'ok' ? wp_create_nonce($MAN::ACTION) : 'sai'];
+        $_REQUEST = $_POST;
+        $out = ['kind' => 'none', 'msg' => ''];
+        try {
+            $MAN::handle_save();
+        } catch (TgsTestDie $e) {
+            $out = ['kind' => 'die', 'msg' => $e->getMessage()];
+        } catch (TgsTestRedirect $e) {
+            $out = ['kind' => 'redirect', 'msg' => $e->getMessage()];
+        }
+        restore_current_blog();
+        wp_set_current_user(0);
+        $_POST = $_REQUEST = [];
+        return $out;
+    };
+    $o = $man(0, ['editor']);
+    check('quyền giảm tay: ẩn danh → bị từ chối, không đổi', $o['kind'] === 'die' && $MAN::roles() === [], json_encode($o));
+    $o = $man($admin2, ['editor']);
+    check('quyền giảm tay: quản trị shop (không phải quản trị mạng) → bị từ chối, không đổi', $o['kind'] === 'die' && $MAN::roles() === [], json_encode($o));
+    $o = $man($super, ['editor'], 'sai');
+    check('quyền giảm tay: quản trị mạng, nonce sai → bị từ chối', $o['kind'] === 'die' && $MAN::roles() === [], json_encode($o));
+    $o = $man($super, ['editor', 'vai-tro-khong-co']);
+    check('quyền giảm tay: vai trò lạ → không đổi, về màn mạng kèm lỗi', $o['kind'] === 'redirect' && $MAN::roles() === [] && strpos($o['msg'], 'tgs_manual_error=tgs_pos_manual_roles_invalid') !== false, json_encode($o));
+    $o = $man($super, ['editor']);
+    check('quyền giảm tay: quản trị mạng + nonce đúng → lưu, nhật ký, về đúng mục màn mạng', $o['kind'] === 'redirect' && $MAN::roles() === ['editor'] && strpos($o['msg'], 'tgs_saved=1') !== false
+        && strpos($o['msg'], '#tgs-pos-manual-roles') !== false && ($MAN::log()[0]['to'] ?? null) === ['editor'], json_encode($o));
+    $_GET['tgs_manual_error'] = 'tgs_pos_manual_roles_invalid';
+    switch_to_blog(get_main_site_id());
+    wp_set_current_user($super);
+    ob_start();
+    TGS_POS_React_Shell::render_network();
+    $h = (string) ob_get_clean();
+    wp_set_current_user($admin2);
+    ob_start();
+    $MAN::render_network_section();
+    $h2 = (string) ob_get_clean();
+    restore_current_blog();
+    wp_set_current_user(0);
+    unset($_GET['tgs_manual_error']);
+    check('màn mạng: vai trò đã chọn hiện tick + nhật ký lần đổi; lỗi lưu là câu cho người đọc', (bool) preg_match('/value="editor"\s+checked=/', $h) && strpos($h, 'Lần đổi gần nhất') !== false && strpos($h, 'vai trò không còn trên mạng') !== false);
+    check('mục chọn vai trò không hiện cho quản trị shop', $h2 === '');
+    if ($origRoles === null) delete_site_option($MAN::OPTION); else update_site_option($MAN::OPTION, $origRoles);
+    if ($origRolesLog === null) delete_site_option($MAN::LOG); else update_site_option($MAN::LOG, $origRolesLog);
+
     remove_filter('wp_die_handler', $dh, 99);
     remove_filter('wp_redirect', $rh, 1);
 } finally {
