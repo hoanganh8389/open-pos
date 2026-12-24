@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { HandCoins, Printer, QrCode, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatVnd, uuidv7 } from '@tgs/pos-core'
+import { formatQty, formatVnd, uuidv7 } from '@tgs/pos-core'
 import { ApiError, request } from '@/api/client'
 import { useBootstrap, useFeatures } from '@/api/hooks'
 import { useOrder } from '@/api/hooks/backoffice'
@@ -88,7 +88,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
             </div>
           ))}
         </TableCell>
-        <TableCell className="text-right">{l.unitQty}</TableCell>
+        <TableCell className="text-right">{formatQty(l.unitQty)}</TableCell>
         <TableCell className="text-right">{formatVnd(l.unitPrice)}</TableCell>
         <TableCell className="text-right">{formatVnd(l.unitPrice * l.unitQty - l.amount - l.taxAmount)}</TableCell>
         <TableCell className="text-right">{formatVnd(l.amount + l.taxAmount)}</TableCell>

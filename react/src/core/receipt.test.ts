@@ -147,3 +147,17 @@ describe('ghi chú hoá đơn trên bill', () => {
     expect(buildReceipt(order, ctx).meta.some((x) => x.label === 'Ghi chú')).toBe(false)
   })
 })
+
+// [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033 T10: bill in số lượng lẻ đúng (trước đây formatVnd làm 0,3 thành "0") (đóng góp)
+describe('NT-DM-033 — bill số lượng lẻ', () => {
+  const kg = (lineId: string, unitQty: number, unitPrice: number, total: number) => ({
+    lineId, productId: lineId, sku: `RAU-${lineId}`, unitName: 'Kg', unitQty, clientUnitPrice: unitPrice, name: 'Rau', unitRatio: 1000, unitPrice, taxRate: 0, amount: total, taxAmount: 0, promoDiscount: 0, promotions: [],
+  })
+  const o: Order = { ...order, lines: [kg('v1', 0.3, 25_000, 7_500), kg('v2', 0.155, 120_000, 18_600), kg('v3', 0.333, 33_333, 11_100)], subtotal: 37_200, taxTotal: 0, total: 37_200 }
+  const m = buildReceipt(o, { store: { name: 'Shop 1' }, cashier: 'Thu ngân A', test: true })
+
+  it('in 0,3 / 0,155 / 0,333 Kg, không in "0"; tiền dòng như máy chủ (làm tròn đồng)', () => {
+    expect(m.items.map((i) => [i.qty, i.unit, i.total, i.discount])).toEqual([['0,3', 'Kg', '7.500', '0'], ['0,155', 'Kg', '18.600', '0'], ['0,333', 'Kg', '11.100', '0']])
+    expect(m.summary).toContainEqual({ label: 'Số lượng mặt hàng', value: '0,788' })
+  })
+})

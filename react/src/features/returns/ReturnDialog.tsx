@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatVnd, policyMainSkus, requiredGiftReturns, uuidv7 } from '@tgs/pos-core'
+import { QTY_DECIMALS, formatQty, formatVnd, policyMainSkus, requiredGiftReturns, uuidv7 } from '@tgs/pos-core'
 import { ApiError, CORE_BASE, request } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import { useReturnable } from '@/api/hooks/backoffice'
@@ -245,8 +245,8 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
                   {l.sku} · {l.unitName}
                 </div>
               </TableCell>
-              <TableCell className="text-right">{l.soldQty}</TableCell>
-              <TableCell className="text-right">{l.returnedQty}</TableCell>
+              <TableCell className="text-right">{formatQty(l.soldQty)}</TableCell>
+              <TableCell className="text-right">{formatQty(l.returnedQty)}</TableCell>
               <TableCell>
                 {l.loyaltyGift ? (
                   <span className="block text-right text-xs text-muted-foreground">Không trả được (quà đổi điểm)</span>
@@ -258,6 +258,8 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
                       aria-label={`Hoàn ${l.sku}`}
                       value={need.has(l.lineId) ? effQty(l.lineId) : qty[l.lineId]}
                       placeholder="0"
+                      // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: dòng bán số lẻ thì trả được số lẻ (tối đa 3 chữ số) (đóng góp)
+                      decimals={Number.isInteger(l.soldQty) && Number.isInteger(l.returnableQty) ? 0 : QTY_DECIMALS}
                       onCommit={(v) => setQty((q) => ({ ...q, [l.lineId]: Math.min(Math.max(v ?? 0, 0), l.returnableQty) }))}
                     />
                   )

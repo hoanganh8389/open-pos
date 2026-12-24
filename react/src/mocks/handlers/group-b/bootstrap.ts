@@ -42,6 +42,8 @@ export const bootstrapHandlers = [
       giftTaxMode: db.giftTaxMode,
       // [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: quyền tặng quà / giảm ngoài CTKM của người đăng nhập (đóng góp).
       manualPromo: db.manualPromo,
+      // NT-DM-033: công tắc Bán số lượng lẻ (máy giả: các công tắc khác tắt như kế toán mặc định)
+      features: { customerEdit: false, stockOthers: false, sellOnCredit: false, onlineOrders: false, invoiceHold: false, shipCollect: false, decimalQty: db.decimalQty },
       // NT-BH-027 / 028: máy giả chưa khai kho quà; số bill dạng shop (mặc định từ 18/11/2026).
       warehouses: { sale: 'KHO01', gift: null, giftIssue: null },
       codeFormat: 'shop',

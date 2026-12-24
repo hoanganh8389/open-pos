@@ -103,3 +103,21 @@ describe('cổng kiểm giỏ trước khi ra đơn', () => {
     expect(verifySkuTotals(lines, { '211132001': { stock: 33 } }, new Set(['211132001']))).toEqual([])
   })
 })
+
+// [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033 T9: dòng số lẻ kẹp theo tồn tới 3 chữ số lẻ, không hạ ĐVT (đóng góp)
+describe('NT-DM-033 — kẹp tồn dòng số lẻ', () => {
+  const veg = buildSaleUnits([{ unit: 'Gam', ratio: 1, price: 25, allowDecimal: true }, { unit: 'Kg', ratio: 1000, price: 25000, isDefault: true, allowDecimal: true }])
+  it('tồn 250 g, gõ 0,3 Kg → 0,25 Kg, câu báo in số lẻ', () => {
+    const r = verifyLine({ sku: 'RAU', unit: 'Kg', ratio: 1000, qty: 0.3, unitPrice: 25000, taxRate: 0 }, { stock: 250, units: veg })
+    expect(r.blocker).toBeNull()
+    expect(r.line).toMatchObject({ unit: 'Kg', qty: 0.25 })
+    expect(r.changes).toEqual([{ type: 'qty_clamped', message: 'Số lượng 0,3 → 0,25 Kg (tồn chỉ còn 250)' }])
+  })
+  it('buildSaleUnits giữ cờ allowDecimal; qtyDecimalsOf theo công tắc', async () => {
+    const { qtyDecimalsOf, maxSaleQty, floorQty } = await import('./units')
+    expect(veg.map((u) => u.allowDecimal)).toEqual([true, true])
+    expect(buildSaleUnits([{ unit: 'Hộp', ratio: 1 }])[0]).not.toHaveProperty('allowDecimal')
+    expect([qtyDecimalsOf(veg[1], true), qtyDecimalsOf(veg[1], false), qtyDecimalsOf({}, true), qtyDecimalsOf(null, true)]).toEqual([3, 0, 0, 0])
+    expect([maxSaleQty(250, 1000), maxSaleQty(250, 1000, 3), maxSaleQty(1001, 3, 3), floorQty(0.3, 3)]).toEqual([0, 0.25, 333.666, 0.3])
+  })
+})
