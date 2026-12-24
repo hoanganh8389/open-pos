@@ -1,0 +1,23 @@
+[
+    {
+        "sku": "G3T-100021001",
+        "available": 6,
+        "held": 0,
+        "total": 6,
+        "z": 0
+    },
+    {
+        "sku": "G3T-160219002",
+        "available": -5,
+        "held": 0,
+        "total": -5,
+        "z": 0
+    },
+    {
+        "sku": "G3T-NONE",
+        "available": 0,
+        "held": 0,
+        "total": 0,
+        "z": 0
+    }
+]

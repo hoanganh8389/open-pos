@@ -1366,3 +1366,83 @@ Gốc feat/pos-tich-hop-framework-dot2 (2311b0ec); origin/dev không đổi kể
 | WP tạm: test-cong-tac-noi-ke-toan · mac-dinh-react · legacy-script-loader · header-menu · bridge-trace-rest · hieu-ung-dip-le · phieu-chuyen-tien-theo-shop · hang-rao-cau-join | 64/64 (0 SKIP) · 15/15 · 6/6 · 9/9 · 8/8 · 20/20 · 10/10 · 14/14 |
 
 Sau khi chạy: tắt 6 máy php -S của WP tạm; trả thư mục plugin từ tar (355 tệp, trùng danh sách); wp-config trùng bản trước (tạm thêm điều kiện TGS_TEST_NO_API_BASE lúc chạy); xoá bảng phase_test, nạp lại dump trước lượt, dump lại so: 0 dòng khác (480419 byte, 177 bảng, 0 người dùng sec_* / cttest_*); tắt MariaDB tạm. Không đụng CSDL site thật, không bật Docker.
+
+## G3 · API đọc ở WP cùng hợp đồng kế toán · 23/12/2026 · feat/pos-g3-api-doc-wp
+
+Gốc feat/pos-tich-hop-framework-dot3 (0242761f); origin/dev không có commit mới (e3e28c51 đã nằm trong gốc). Chỉ commit trên máy, chưa đẩy. Chưa nối vào màn bán (đường bán không đổi, React và dist không đổi).
+
+Năm route chỉ đọc `GET /wp-json/tgs-pos/v1/pos/{bootstrap, catalog/snapshot, catalog/search, stock, customers}` (includes/class-tgs-pos-doc-lap-rest.php) trả cùng khuôn `{ ok:true, data }` như `/pos/*` của kế toán; lỗi giữ khuôn WP và thêm `{ ok:false, error:{ code, message } }` khi qua HTTP. Quyền: cookie + nonce như mọi route POS, cổng site TGS_POS_Rest_Guard / TGS_POS_Permission::site_access_error (403 POS-AUTH-FORBIDDEN_SITE), chưa đăng nhập 401, `branch` khác chi nhánh của shop 403 POS-AUTH-FORBIDDEN_BRANCH, shop chưa có mã chi nhánh 503 POS-WP-BRANCH_MISSING. Nguồn: bảng mạng (tgs_catalog_table → TGS_POS_Catalog_Table → base_prefix), Bảng gốc / bảng giá qua TGS_POS_Price_List, sổ local_ledger của shop, khách local_ledger_person + global_customer_directory. tsm / cầu nối chỉ gọi sau class_exists / function_exists. Mã con (HSD, clip, chương trình, chia) bị loại; mã Z (biến thể internal) giữ dù có mã cha, như kế toán.
+
+| Lệnh | Kết quả |
+|---|---|
+| npm run check | tsc, ESLint, contract:check (43 lời gọi), Vitest 174 tệp 1630/1630 (wpG3.test.ts 7: 5 phản hồi WP qua inspectInbound = null; guard vẫn chặn thuế 37, giá âm, trùng mã, chi nhánh lạ, mã không hỏi) |
+| npm run gates · gates:test (PHP 8.2.29) | 18/18 (GATE-7 snapshot +7 đăng ký: 5 route G3, rest_post_dispatch thứ hai, rest_api_init +2; kèm 2 đăng ký có sẵn của đợt 3 chưa vào snapshot) · 27/27 |
+| php -l mọi tệp PHP tracked | 194/194 |
+| check-wp-rest-contract.mjs · check-api-contract (fingerprint mới) · node --test tools/*.test.mjs + check-api-contract.test | 94 ↔ 98 · khớp · 19 + 4 |
+| PHP độc lập | route parity 149/149 · network-pos-permissions 17 · price-rules đạt |
+| WP tạm: tests/test-doc-lap-rest.php tsm bật · tsm TẮT (P-0) | 75/75 · 77/77; snapshot trùng byte hai chế độ; 6 mã chép từ phản hồi kế toán local-staging: giá, thuế, ĐVT, tỉ lệ, ĐVT mặc định, biến thể, gửi thuế, itemId, mã vạch trùng 100%; tồn duyệt / chưa duyệt / âm / shop khác; khách shop khác không lộ; SQLi trong q trả rỗng |
+| WP tạm: test-security-matrix.php (6 máy php -S) | 2731/0 (115 thao tác REST, 129 action AJAX; +130 ca G3: mỗi route nhân viên đúng shop 200, nhân viên / quản trị shop khác 403 POS-AUTH-FORBIDDEN_SITE kèm { ok:false }, ẩn danh 401, branch shop khác 403 POS-AUTH-FORBIDDEN_BRANCH, nonce người khác / cookie hết hạn / phiên huỷ, thăm dò sqli / union / SLEEP / xss); KNOWN SEC-05 2, SEC-04 1, AJAX-OPEN 8 như cũ |
+| WP tạm: 9 bộ REST | 268/268 |
+| WP tạm: vòng đời (plugin gốc của bản WP tạm → nhánh G3) · chu trình | 7/7 · 17/17 (139 bảng, 27 tuỳ chọn site, 9 mạng; 0 tuỳ chọn mới) |
+| Hiệu năng: danh mục thật (bản chép 6 bảng mạng của site local bằng SELECT / mysqldump, nạp vào WP tạm) | snapshot 7.584 mã, 2,5 MB JSON (300 KB gzip), 195–400 ms trong tiến trình PHP (5 lần), đỉnh bộ nhớ 82 MB; search 20–48 ms (50 kết quả); stock 200 mã 7–13 ms; bootstrap 13–23 ms; customers 4–8 ms |
+| So WP ↔ kế toán (tools/so-sanh-doc-lap.mjs, mẫu kế toán local-staging 346 mã vì kế toán thật đang tắt) | 344/346 mã có ở WP; 16 dòng lệch trường chính ở 13 mã: thuế chưa kéo 9 (WP null, kế toán 8 — SYNC_TAX tắt, G4 xử lý), giá ĐVT 3 + giá cơ bản 2 (100021001 325.000 ↔ 293.000, 160219002 14.000 ↔ 13.000, R1A Lốc 400.000 ↔ chưa đặt), thiếu ở WP 2 (11005100103Z, SHIPNOUNIT chưa kéo); 7.238 mã chỉ có ở WP (hàng HTSoft cũ, mẫu kế toán nhỏ). So trên UAT với kế toán thật còn mở |
+
+Sau khi chạy: tắt 6 máy php -S và MariaDB tạm của lượt này; nạp lại dump trước lượt (177 bảng); trả thư mục plugin từ tar; xoá bản WP tạm. Không ghi CSDL site thật (chỉ SELECT / mysqldump đọc 6 bảng danh mục), không bật Docker.
+
+**Còn mở:** so trên UAT với kế toán thật; payment chỉ có Tiền mặt khi chưa có bảng hình thức TT của G4b (đánh dấu `X-TGS-POS-Fallback: payment=cash-only`); tồn Z chưa tách (z = 0), held = 0; WP chưa có cột khai thuế riêng (declareTax = sendTax); returnPolicy / features / kho quà lấy mặc định; ca và dải số (reservedCodes rỗng) thuộc G5.
+
+### G3 · sửa theo chốt anh Hoàng 23/12/2026 (cùng nhánh)
+
+| Chốt | Đã làm | Căn cứ |
+|---|---|---|
+| 1. Hình thức TT | bảng G4b `{base}tgs_acc_md_payment_method` (có dòng đang dùng) → bảng cũ `{base}global_payment_method` → chỉ Tiền mặt. Nguồn ở header `X-TGS-POS-Sources: payment=g4b\|legacy\|cash-only` và `bootstrap.sources.payment` (trường riêng WP). Bảng cũ → khuôn kế toán: Tiền mặt → `TM`; còn lại code `WP-PM-<pm_id>`, `accountingCode` rỗng (bảng cũ không có mã kế toán); kind QR / thẻ (POS…) / voucher (VOUCHER, PMH) / chuyển khoản; bỏ Công nợ, Đối trừ công nợ (như kế toán), Đa HTTT (kế toán không có — UNKNOWN). Không map: discount_rate, bank_id / bank_label, payment_unit, show_shortcut, is_default, note | kế toán modules/pos/api/actions/bootstrap-get.ts:97-99, read.ts:23-25; cầu nối G4b class-tgs-acc-masterdata-sync.php:76-86 |
+| 2. Mã HTSoft cũ | mặc định ẩn: danh mục / tìm / phiên bản chỉ gồm `global_product_status = '1'` (cầu nối ghi '1' / '0', hàng cũ 'publish'). Hiện lại: hằng `TGS_POS_DOC_LAP_SHOW_LEGACY` (wp-config) hoặc tuỳ chọn mạng `tgs_pos_doc_lap_show_legacy` (chỉ quản trị mạng đổi được, vd `wp site option update`); nguồn `catalog=bridge\|bridge+legacy` | open-ketoan-bridge class-tgs-acc-catalog-sync.php product_row() (`global_product_status` '1' / '0') |
+| 3. Mã con | như kế toán: KHÔNG lọc mã cha / biến thể (HSD, clip, chương trình, chia, Z đều qua nếu đang dùng và bán được). Không có loại UNKNOWN | kế toán modules/pos/api/catalog.ts:33 (`is_active IS NOT FALSE AND no_sale IS NOT TRUE`), khung nhìn db/migrations/0246_khai_thue_mat_hang.sql:40-46, toProducts domain/catalog.ts:22-50 |
+| 4. returnPolicy / features / kho quà | đọc bảng G4b `{base}tgs_acc_md_sale_setting` nếu có (khoá `bizcity.pos.*` / snake / camel, payload JSON hoặc `{value}`, dòng gộp nhiều khoá); cùng luật kế toán: hạn trả công ty + hạn riêng shop, trả khác shop (danh sách shop không nhận), bắt buộc ca → openShift null, kho quà theo shop, tính năng, sửa KM tay, logo / website bill. Không có bảng → mặc định cũ; nguồn `setting=g4b\|default` | kế toán modules/pos/api/settings.ts:110-160, 197-221; domain/returns.ts:202-249, 284-295; bootstrap-get.ts:105-122 |
+
+Tồn âm giữ nguyên; tồn Z và held = 0 (như cũ).
+
+| Lệnh | Kết quả |
+|---|---|
+| npm run check | Vitest 174 tệp 1631/1631 (wpG3.test.ts 8: thêm ca hình thức TT bảng cũ + bootstrap bắt buộc ca qua G1) |
+| npm run gates · gates:test · php -l | 18/18 · 27/27 · 194/194 |
+| WP REST contract · OpenAPI fingerprint · route parity · node tools | 94 ↔ 98 · khớp (openapi không đổi) · 149/149 · 19/19 |
+| WP tạm: test-doc-lap-rest.php tsm bật · tsm TẮT | 93/93 · 95/95 (thêm: ánh xạ bảng cũ, đọc cài đặt, bootstrap theo cài đặt, công tắc mã cũ bật / tắt, G4b → bảng cũ → Tiền mặt bằng bảng tạm, bảng cài đặt có / không) |
+| WP tạm: test-security-matrix.php (sau lần sửa mã Z và lần sửa này) | 2731/0 (115 thao tác REST, 129 action AJAX; KNOWN SEC-05 2, SEC-04 1, AJAX-OPEN 8 như cũ) · 9 bộ REST 268/268 |
+| So WP ↔ kế toán (danh mục thật chép bằng mysqldump đọc, mẫu kế toán local-staging 346 mã) | mặc định (chỉ mã cầu nối): WP 344 mã, 0 mã chỉ có ở WP; 16 dòng lệch trường chính ở 13 mã như lượt trước (thuế chưa kéo 9, giá 3 + 2, thiếu ở WP 2). Bật công tắc mã cũ: 7.967 mã (7.623 chỉ ở WP), trường chính không đổi. So trên UAT còn mở |
+| Hiệu năng (trong tiến trình PHP) | mặc định: snapshot 344 mã 133 KB (19 KB gzip) 26–64 ms; tìm 5–9 ms; tồn 200 mã 5 ms; bootstrap 24 ms. Bật mã cũ: 7.967 mã 2,6 MB (313 KB gzip) 157–234 ms |
+
+Sau khi chạy: tắt 6 máy php -S và MariaDB tạm của lượt; nạp lại dump trước lượt và so khớp; xoá bản WP tạm. CSDL thật chỉ đọc, không bật Docker.
+
+### G3 · đọc bảng cài đặt bán hàng theo khuôn thật của G4b (c3e3ddd) · 23/12/2026
+
+Bỏ cách đọc đoán khoá. Bảng `{base}tgs_acc_md_sale_setting` đọc đúng khuôn cầu nối c3e3ddd (open-ketoan-bridge includes/class-tgs-acc-masterdata-sync.php KINDS['sale_setting'], docs/G4B-KEO-DINH-NGHIA-KM.md §3.5): dòng `<tenant>|pos` (scope_type tenant, setting_group pos: return_days, return_cross_shop, features JSON, payload.values) và `<tenant>|gift:<chi nhánh>` (scope_type branch, setting_group gift_warehouse: sale_warehouse, gift_warehouse, gift_issue).
+
+- Bảng phải đủ 15 cột (source, source_code, version, tenant_ref, scope_type, branch_code, setting_group, return_days, return_cross_shop, features, sale_warehouse, gift_warehouse, gift_issue, payload, is_deleted); thiếu → mặc định + dấu `setting=bad-shape`.
+- Bỏ dòng is_deleted. Dòng kho quà chọn theo mã chi nhánh của shop; dòng tenant là dòng cùng tenant_ref với dòng kho quà đó; shop chưa có dòng kho quà thì chỉ nhận khi mạng có đúng một tenant (nhiều tenant → không đoán, mặc định).
+- Hạn trả / trả khác shop: `TGS_Acc_Masterdata_Sync::return_policy($branch, $tenant)` nếu có (class_exists + method_exists, trả null → tính từ bảng), không thì tính từ return_days / return_cross_shop / payload.values (returnDaysByShop, returnCrossShopOffShops). Tính năng + sửa KM tay từ cột features; bắt buộc ca, logo / website bill từ payload.values; kho bán / kho quà / lý do từ dòng kho quà.
+- Nguồn: `sources.setting` (g4b | default), `sources.returnPolicy` (helper | table | default), `sources.gift` (g4b | default). Mặc định khi không có dữ liệu giữ như cũ (3 câu chờ anh Hoàng chốt không đổi).
+
+| Lệnh | Kết quả |
+|---|---|
+| WP tạm (cổng 33990): test-doc-lap-rest.php tsm bật · tsm TẮT | 99/99 · 101/101 (bảng tạm tạo theo đúng dbDelta c3e3ddd; chọn tenant / kho quà, dòng xoá, nhiều tenant, thiếu cột, không bảng; đường hàm return_policy() bằng lớp giả khi cầu nối không nạp) |
+| npm run check · gates · gates:test · php -l | 1631/1631 · 18/18 · 27/27 · 194/194 |
+| WP REST contract · node tools | 94 ↔ 98 · 19/19 |
+
+Sau khi chạy: nạp lại dump trước lượt và so khớp, trả thư mục plugin, tắt MariaDB tạm của lượt, xoá bản WP tạm. CSDL thật không đụng, không bật Docker.
+
+### G3 · chốt 3 câu còn lại · 23/12/2026
+
+| Chốt | Đã làm | Căn cứ |
+|---|---|---|
+| Mặc định trả khác shop khi chưa có cài đặt | Giống kế toán: `same_tax_code` (cho trả ở shop khác cùng MST). Dòng tenant thiếu `returnCrossShop` cũng mặc định true | kế toán modules/pos/api/settings.ts:77 (`returnCrossShop: true`), :148 (giá trị lạ → mặc định), bootstrap-get.ts:107, domain/returns.ts:221-222 |
+| Hình thức thanh toán | Chờ bảng G4b: chuỗi chỉ còn `tgs_acc_md_payment_method` → Tiền mặt. Bỏ mức lùi bảng cũ `global_payment_method` và phần map `WP-PM-<id>` (bảng cũ không có mã kế toán, đơn gửi về kế toán ở G5 sẽ không khớp). Header `payment=g4b\|cash-only`. **Bán độc lập chỉ có tiền mặt cho tới khi G4b kéo được bảng hình thức thanh toán** | — |
+| Công tắc hiện mã HTSoft cũ | Không làm màn; giữ hằng `TGS_POS_DOC_LAP_SHOW_LEGACY` / tuỳ chọn mạng `tgs_pos_doc_lap_show_legacy` | — |
+
+| Lệnh | Kết quả |
+|---|---|
+| WP tạm (cổng 33990): test-doc-lap-rest.php tsm bật · tsm TẮT | 93/93 · 95/95 (site thử có 18 dòng ở bảng cũ global_payment_method → vẫn chỉ Tiền mặt TM, nguồn payment=cash-only; mặc định same_tax_code; dòng tenant thiếu returnCrossShop → same_tax_code) |
+| npm run check · gates · gates:test · php -l | 1631/1631 · 18/18 · 27/27 · 194/194 (WP REST contract 94 ↔ 98, node tools 19/19). Hai lượt check trước đó (17:05, 17:15) có 2–3 ca hết giờ 5 s ở khoChuyen / PaymentTransactionsPage / maxRequest; chạy riêng đạt, và cùng các ca đó cũng hết giờ trên commit trước (306c398e) — không do thay đổi này |
+
+Sự cố: máy tắt giữa lượt (17:19) làm hỏng index của worktree và ghi đè CHANGELOG.md / VALIDATION.md bằng byte 0 (chưa commit). Đã dựng lại index từ HEAD (`git reset`, tệp làm việc giữ nguyên), lấy lại hai tệp tài liệu từ HEAD rồi ghi lại phần mới; `git fsck --connectivity-only` sạch.
+
