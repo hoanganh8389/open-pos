@@ -49,7 +49,6 @@
   "publicRoutes": {},
   "publicAjax": {
     "tgs_pos_check_session": "Session probe used by logged-out tabs to detect expiry; returns login state only (include/class-tmdpos-init.php).",
-    "tgs_pos_log_logout_reason": "Intentionally open logout diagnostics log; control characters stripped and file capped at 1 MB (include/class-tmdpos-init.php:622). Finding GATE-4-F5 keeps it under review.",
     "tgs_pos_vtb_list_transactions": "Handler verifies the nonce and rejects anonymous users with 403 before any work; nopriv hook is redundant (finding GATE-4-F5)."
   }
 }

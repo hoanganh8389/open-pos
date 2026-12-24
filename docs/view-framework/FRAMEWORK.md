@@ -4,7 +4,7 @@
 
 WordPress nạp bizgpt-pos.php. Giữ installer, phân quyền, cấu hình bí mật, nonce, hook, proxy, lịch chạy và dữ liệu ở server. Shell đọc manifest Vite. Trong react/src, main.tsx khởi tạo phiên và app/router.tsx chọn tính năng. Các màn gọi hook, api/client.ts hoặc adapter WP tương ứng. Domain nằm trong packages/pos-core và các module nghiệp vụ. Không đưa luật tính tiền vào component dùng chung.
 
-Đặt hàm ngày bán trong core/businessDate.ts, giữ đường xuất cũ ở features/checkout/checkout.ts. Dùng ngày theo đồng hồ cửa hàng, không cắt chuỗi UTC. hooks/index.ts, deNghiKetoan.ts và xdcKetoan.ts dùng thẳng core. Hiện hooks vẫn phụ thuộc features/fallback và features/promotions. Cần tách cổng lưu trữ và chuẩn hóa hạn mức trước khi áp quy tắc một chiều toàn bộ.
+Đặt hàm ngày bán trong core/businessDate.ts, giữ đường xuất cũ ở features/checkout/checkout.ts. Dùng ngày theo đồng hồ cửa hàng, không cắt chuỗi UTC. hooks/index.ts, deNghiKetoan.ts và xdcKetoan.ts dùng thẳng core. Hàng đợi dự phòng nằm ở application/fallbackStore.ts, IndexedDB ở infrastructure/posDb.ts và bootSnapshot.ts, cổng hạn mức khuyến mãi ở api/promoLimits.ts (đường cũ features/promotions/promoLimits.ts chỉ re-export). Từ 22/12 check-architecture.mjs cấm api, application, infrastructure, core, shared, components và lib import bất kỳ thứ gì dưới features (kể cả import type và import động); canary check-architecture.test.mjs chạy trong npm run architecture.
 
 Chạy npm run architecture trong react. Trình kiểm tra dùng trình phân giải TypeScript để kiểm tra import tĩnh, re-export và import động có chuỗi cố định trong src. Chặn shared và components/ui phụ thuộc features, mocks, api, app. Chặn api phụ thuộc trực tiếp module checkout cũ. Đồ thị bỏ qua import type. Phạm vi không bao gồm PHP, JS nạp động theo cấu hình, thư viện hoặc mã tạo khi chạy.
 
@@ -107,4 +107,8 @@ Esc của Radix nghe ở document pha capture nên ô nhập không chặn đư�
 
 Không có kiểm phiên bản lạc quan: API ghi không nhận If-Match hay số phiên bản. 409 hiện có là xung đột nghiệp vụ (đổi chi nhánh, trùng số điện thoại, ca đã mở). Màn hiện thông báo máy chủ và giữ nháp. Không tự dựng xung đột phiên bản ở giao diện.
 
-Bằng chứng: VIEWS.md (33/35 route đạt) và pending/ui-lifecycle.md.
+Trình soạn nằm trong tab của trang (không phải hộp), như Đăng ký max: giữ trình soạn luôn gắn và chỉ ẩn khi sang tab khác (`hidden`), để chuyển tab không xoá nháp; Đóng / mở phiếu khác đi qua useDirtyGuard với beforeUnload (MaxRequestScreen.tsx).
+
+Màn chỉ dành cho nhà phát triển (dev/api) chỉ đăng ký route khi chạy dữ liệu giả; bản hybrid và real không có route lẫn chunk.
+
+Bằng chứng: VIEWS.md (35/35 route đạt, đo lại 22/12 đợt 2) và VALIDATION.md (mục "Bằng chứng nhánh · Vòng đời giao diện", "Sửa nhỏ đợt 2").

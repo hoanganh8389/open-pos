@@ -380,3 +380,663 @@ Lỗi lần chạy đầu và cách xử lý (không nới kiểm thử):
 Tính năng main kiểm lại sau gộp (Vitest theo tệp): NT-BH-129 EinvoiceDialog 16/16, autoOpen 2/2, TaxStatusThaoTac 10/10, SalePaymentSummary 3/3; NT-BH-131 ChonLo 2/2, TransferRequestFormPage 27/27; NT-BH-133 khachBatBuoc 5/5; đơn online online.test 13/13; QR / chuyển khoản payMethod 8/8, SplitDialog 1/1, e2e split 4/4; ô ngày dd/mm/yyyy date.test 8/8, CashFundPage 6/6, báo cáo 4/4 + 3/3 + 8/8; tồn theo kho khoTheoKho 6/6, khoTonXuat 15/15, khoChuyen 15/15, flow 5/5; phiếu chuyển tiền: Vitest quỹ 26/26 + PHP 10/10.
 
 Sau khi chạy: trả thư mục plugin cũ của WP tạm, tắt MariaDB tạm. Không chạy trên CSDL site thật. Chưa gọi lại deactivate / activate toàn mạng với ZIP mới. GitHub Actions vẫn chặn do billing. Accounting local (localhost:8088) chưa dùng trong lượt này.
+
+## Tích hợp đợt 1 · 22/12/2026 · feat/pos-tich-hop-framework-dot1
+
+Mã đã kiểm b830d719ca642efd8d7a09334b0c8d2a7941291b (worktree riêng, chưa đẩy). Gốc 733c68b3 (feat/pos-dong-bo-main-vao-dev). origin/main 46412c83 và origin/dev e3e28c51 không đổi sau git fetch nên không gộp thêm. Gộp --no-ff 4 nhánh theo thứ tự, không có xung đột (dist chỉ nhánh giao diện đổi; package.json, ci.yml, Invoke-PosLocalChecks.ps1, check-architecture.mjs gộp tự động):
+
+| Nhánh | Đầu nhánh | Commit gộp |
+|---|---|---|
+| feat/pos-legacy-js-retire | 3f811900 | ab6fb8e4 |
+| feat/pos-rule-gate-checks | 02504bf3 | 546d3ab8 |
+| feat/pos-security-local-staging | 63a1ceba | 66cab1a1 |
+| feat/pos-ui-lifecycle-views | 21a24796 | 77d0af32 |
+
+Sửa sau gộp:
+- 7731babb · Vitest: 4 test (PaymentTransactionsPage, CategorySalesPage, DailySalesPage) chạm mốc 5 s khi cả bộ chạy song song. Nguyên nhân đo được: cột "Danh mục" vẽ ~577 nhóm của danh mục giả 7.626 mã; getAllByRole trên ~700 ô. Thêm `trimCatalog()` ở testFixtures (danh mục giả còn 2 mã test dùng, cây 3 nút), đếm dòng / liên kết trong bảng bằng truy vấn DOM và thêm assert đủ 50 liên kết. Không nâng testTimeout; bỏ timeout 15 s riêng của CategorySalesPage. Ca nặng nhất 4.104 ms → 182 ms (chạy riêng), PaymentTransactions 1.770 ms → 508 ms.
+- f3032faf · Cổng trên bản tích hợp: GATE-4 phát hiện MỚI `tests/security-matrix-router.php` vào ZIP và chạy được khi gọi thẳng qua web → thêm `if (PHP_SAPI !== 'cli-server') exit;`. RULE-8 báo 2 mục baseline đã hết (pos-order-recon.js, pos-shift-close.js đã gỡ) → gỡ 2 mục khỏi baseline.json. Không thêm mục baseline nào.
+- b830d719 · FRAMEWORK.md bỏ câu cũ "hooks vẫn phụ thuộc features" (PH-3).
+
+| Lệnh | Kết quả |
+|---|---|
+| npm ci (worktree D:\wt-pos-integration) | đạt |
+| npm run check ×3 liên tiếp trên 7731babb | 3/3 xanh: tsc, ESLint, architecture (326 module, 0 vòng, canary 5/5), contract (43 call site), Vitest 165 tệp 1490/1490, không timeout. Lần 3 chạy cùng lúc với npm run gates và gates:test |
+| npm run check trong Invoke-PosLocalChecks (b830d719, 3 lượt) | 3/3 xanh, 1490/1490 |
+| npm run gates (PHP 8.2.29) | trước sửa 16/18 (RULE-8 2 mục hết hạn, GATE-4 1 mới); sau f3032faf 18/18 |
+| npm run gates:test | 24/24 |
+| node --test (check-api-contract, reconcile-pos, reconcile-fallback, trace-legacy-scripts, gates, check-architecture) | 46/46 |
+| node scripts/check-wp-rest-contract.mjs php | 88 thao tác có tài liệu khớp 92 đăng ký |
+| php -l toàn bộ PHP tracked | 191/191 không lỗi |
+| php -n test-price-rules.php · test-legacy-route-parity.php | 11 PASS 0 FAIL · 56/56 |
+| E2E_PORT=5291 playwright --workers=3 (Edge) lần 1 | 178/180: /qr-config và /internal-transfers khổ 390 trang trắng, không có h1 sau 30 s (chạy lúc MariaDB tạm khởi động và gates chạy song song). Chạy lại riêng 2 test × 3: 6/6 |
+| E2E_PORT=5293 lần 2 | 180/180 |
+| Invoke-PosLocalChecks lượt 1 (733c68b3 làm bản trước) | dừng ở Playwright 179/180: /stock-max-existing khổ 1366 trang trắng. Ghi POS-TEST-05 |
+| Invoke-PosLocalChecks lượt 2 | Playwright 180/180, e2e:wp 3/3, build:hybrid đạt; dừng ở build-release.ps1 vì đường dẫn thư mục ra quá dài (MAX_PATH khi xoá thư mục tạm), không phải lỗi mã |
+| Invoke-PosLocalChecks lượt 3 (thư mục ra C:\…\Temp\pli-b830) | ĐẠT TOÀN BỘ: check 1490/1490, node --test 5 + 41, gates 18/18, wp-rest-contract, giá, parity 56/56, Playwright 180/180, e2e:wp 3/3, build:hybrid, Test-PosRelease.Tests 3/3, Archive verified 142 Vite entries, Rollback verified 553 tệp, GATE-5 trên ZIP (556 mục) 1/1. SHA-256 ZIP 8D785377944793174F8620230B6105AA10920610889ECB45CB823EAE17FB54EA |
+| npm run e2e:wp (worktree) | 3/3 |
+| npm run build:hybrid (worktree) | đạt; git status sạch, dist trùng byte với dist đã commit; manifest 142 mục, 143 tham chiếu tệp, 0 thiếu |
+| WP multisite tạm (pos-ci-f4e5f9c7, MariaDB 10.11.18 tạm cổng 33987, 3 site, chặn HTTP ngoài, tắt cron) · cài ZIP 733c68b3, `test-plugin-lifecycle.php snapshot`, cài đè ZIP tích hợp, `compare` | 7/7 (139 bảng, giữ số dòng, 0 tuỳ chọn mới) |
+| `test-plugin-lifecycle.php cycle` | 17/17 |
+| 9 bộ REST trên ZIP tích hợp | 268/268: thiết lập 41, quỹ 46, backoffice 23, đề nghị 51, einvoice-thao-tác 2, ketoan-orders 21, kho-chuyển 34, kho-tồn-xuất 32, react-backoffice 18 |
+| bridge-trace-rest · legacy-script-loader · hiệu-ứng-dịp-lễ · phiếu-chuyển-tiền-theo-shop · hàng-rào-cầu-join · header-menu | 8/8 · 6/6 · 20/20 · 10/10 · 14/14 · 9/9 |
+| `POS_SECURITY_DISPOSABLE=1 test-security-matrix.php` qua 6 máy `php -S` + router | 1142 đạt, 0 lỗi. KNOWN SEC-01/02/03 mỗi mục 199 endpoint, SEC-04 10, SEC-05 3 (như nhánh bảo mật) |
+
+Sau khi chạy: tắt 6 máy php -S, trả thư mục plugin và CSDL phase_test của WP tạm về bản sao trước lượt (177 bảng, 0 người dùng sec_*), tắt MariaDB tạm. Không đụng CSDL site thật, không đụng kế toán docker 8088. Không chạy lại local-staging kế toán trên bản tích hợp: bằng chứng đối soát vẫn là của nhánh bảo mật (b821434e), không dùng để nâng trạng thái. GitHub Actions vẫn bị khoá do billing.
+
+Phát hiện mới trên bản tích hợp:
+- GATE-4 router ma trận bảo mật (đã sửa ở f3032faf).
+- POS-TEST-05: Playwright khổ màn thỉnh thoảng ra trang trắng 1 route / lượt khi máy tải (3 lần trong 5 lượt đầy đủ, route khác nhau, chạy lại riêng đều đạt). Chưa rõ nguyên nhân (MSW service worker hay tải chunk Vite dev). Không nới chờ.
+- GATE-1: khi ghi POS-SEC-08 (lỗi bán chéo chi nhánh của module pos kế toán) vào bảng P0 của REGRESSIONS.md, cổng báo phát hiện mới vì chưa có test tái hiện trong repo này. Không thêm vào baseline; chờ chủ quyết (test ở repo kế toán, hoặc chủ duyệt ghi baseline).
+
+
+### Bằng chứng nhánh · Cổng RULE / GATE tự động (nhánh feat/pos-rule-gate-checks)
+
+Chép nguyên từ pending/rule-gate.md lúc tích hợp. Số liệu dưới là của nhánh trước khi gộp; trạng thái "đề xuất" đã được xét lại trên bản tích hợp (ACCEPTANCE-CHECKLIST.md).
+
+Nhánh `feat/pos-rule-gate-checks` (gốc `feat/pos-dong-bo-main-vao-dev` 733c68b3). Mã cổng ở commit **56a758f10c97474fc6926f7c70277ce70729e410**.
+Tệp này chỉ đề xuất. ACCEPTANCE-CHECKLIST / PROGRESS / CHANGELOG / VALIDATION do bước tích hợp cập nhật.
+
+#### Cách chạy
+
+| Lệnh (trong `react/`) | Làm gì |
+|---|---|
+| `npm run gates` | 17 cổng tĩnh + GATE-6 (bí danh RULE-11). Đỏ khi có phát hiện mới, số lần tăng hoặc mục baseline đã hết khớp |
+| `npm run gates -- --suite` | Thêm cổng ghép: RULE-6 (`check-architecture.mjs`), GATE-3 (3 lệnh hợp đồng API), GATE-8 (Vitest, node --test, 2 test PHP) |
+| `node scripts/gates/run-gates.mjs --only GATE-5 --zip <release.zip>` | Quét bí mật trong gói phát hành |
+| `npm run gates:test` | 24 ca canary: mỗi cổng xanh trên mẫu sạch và đỏ trên mẫu cài lỗi, cộng một ca chạy cổng trên repo thật |
+| `--verbose` / `--json out.json` | In từng phát hiện đã biết / ghi kết quả máy đọc |
+| `--write-baseline` | Ghi lại baseline. Chỉ nhận phát hiện thuộc nhóm có mã ở `scripts/gates/findings.mjs` |
+| `--update-snapshot` | Làm mới ảnh chụp GATE-7 sau khi đã duyệt việc gỡ |
+
+PHP lấy từ `--php`, rồi `PHP_BIN`, rồi `php`. Đã nối vào `.github/workflows/ci.yml` (job check: canary + `npm run gates`; job package: GATE-5 trên ZIP) và `tools/Invoke-PosLocalChecks.ps1` (cùng các bước, đặt `PHP_BIN`).
+
+Tệp: `react/scripts/gates/` (lib, php, php-gates, ts-gates, ts-graph, repo-gates, run-gates, findings, config.json, baseline.json, wp-surface.snapshot.json, gates.test.mjs) và `tests/wp-surface-scan.php` (đọc PHP bằng `token_get_all`, không nạp mã).
+
+#### Kết quả chạy thật (22/12, máy local, PHP 8.2.29, Node 24.20)
+
+- `npm run gates`: **18/18 PASS** so với baseline (221 mục ban đầu, còn 215 sau khi test hoá đơn phủ 6 điểm gọi).
+- `npm run gates:test`: **24/24 pass**.
+- `npm run gates -- --suite`: 19/20. GATE-8 đỏ vì Vitest timeout 5 s ở 1 đến 4 test báo cáo (`DailySalesPage`, `CategorySalesPage`, `PaymentTransactionsPage`) khi máy đang tải (10 tiến trình node của agent khác). Chạy riêng 3 tệp đó: 10/10 pass. Chạy đủ với `--testTimeout=20000`: **154 tệp, 1312/1312 pass**.
+- `npm run check`: typecheck, lint, architecture (324 module, 0 vòng), contract (43 call site) đều đạt. Bước test dính cùng timeout trên.
+- `node --test` bộ công cụ + canary: 41/41. `check-wp-rest-contract.mjs`: 88 thao tác khớp 92 đăng ký. `test-price-rules.php`: tất cả PASS. `test-legacy-route-parity.php`: 38 PASS 0 FAIL. `php -l` các tệp PHP đã sửa: sạch.
+- GATE-5 trên ZIP dựng bằng `build-release.ps1` (555 mục): chỉ thấy lại JWT hết hạn của GATE-5-F1.
+- CI GitHub: 5 lần chạy gần nhất đều `failure` với 0 bước, chú thích "The job was not started because your account is locked due to a billing issue". Chưa chạy được cổng mới trên runner.
+- Không chạy Playwright (không đổi UI) và không chạy bộ REST multisite (agent khác đang dùng).
+
+#### Từng mục
+
+Điểm theo cột checklist (Đích = 1). Chỉ đề xuất VERIFIED khi bằng chứng đủ.
+
+| ID | Kiểm tra | Chứng minh được gì | Kết quả | Phát hiện | Đề xuất |
+|---|---|---|---|---|---|
+| RULE-1 | `gates --only RULE-1` | Hàm làm tròn VND, VAT, quy đổi ĐVT, định dạng tiền chỉ định nghĩa ở `@tgs/pos-core`. Không có công thức `x/(1+rate)` ngoài `tax.ts`. Quy tắc có cả PHP và TS phải có test đối chiếu | 317 module, 15 định nghĩa chuẩn, 1 trùng, 0 công thức VAT nội tuyến, 14 `Math.round` ở module tiền ngoài core (11 tệp), 1/2 quy tắc hai ngôn ngữ có test đối chiếu | F1, F2, F3 | IN_PROGRESS · 0 |
+| RULE-2 | `--only RULE-2` | Mọi `fetch`/XHR/sendBeacon/EventSource/WebSocket hoặc thư viện HTTP chỉ nằm ở `api/client.ts` (Core) và `api/wpRest.ts` (WP) | 2 client chuẩn. 9 lời gọi trực tiếp ở 5 module khác | F1 | IN_PROGRESS · 0 |
+| RULE-3 | `--only RULE-3` | Không `alert/confirm/prompt` gốc, không định nghĩa lại component nền (Button, Dialog, Card…) ngoài shared/components/ui, đếm `<table>` thô | 0 hộp thoại gốc, 537 import shared, 1 Card định nghĩa lại, 1 `<table>` thô. Chưa đo tỉ lệ tái dùng theo màn như §17 yêu cầu | F1, F2 | IN_PROGRESS · 0 |
+| RULE-4 | `--only RULE-4` | Không import sâu vào nội bộ package, không import chéo vào `packages/*/src`, mã chạy không import mocks/test/dev, không lấy `legacy/` của feature khác | 1986 import. 0 import sâu, 0 chéo package, 2 import mock/dev, 7 import `sale/legacy/pageTabs` từ feature khác | F1, F2 | IN_PROGRESS · 0 |
+| RULE-5 | `--only RULE-5` | Mỗi loại (component lib, toast, store, cache, icon, css, router, runtime) chỉ một gói. Lockfile không có hai bản react/react-dom/radix/zustand/query/router/sonner. Liệt kê framework cũ còn đi kèm trang PHP | React: mỗi loại 1 gói, 0 bản trùng. Còn Alpine.js, DataTables, Owl Carousel cho trang PHP | F1 | IN_PROGRESS · 0 |
+| RULE-6 | `--only RULE-6` và `--suite` | Đồ thị include PHP (187 tệp, 175 cạnh, gồm include động đã khai ở config.json) và đồ thị import TS lúc chạy của src + packages, có cạnh `import()` | 0 vòng PHP, 0 vòng TS (317 module, 1429 cạnh, 79 `import()`, 0 `import()` không phải chuỗi). `check-architecture.mjs`: 324 module, 0 vòng. Canary chứng minh vòng đi qua `import()` bị bắt ở cả hai | — | VERIFIED · 1 (bằng chứng tĩnh đầy đủ; bước tích hợp quyết) |
+| RULE-7 | `--only RULE-7` | Mọi tệp PHP chạy được phải với tới từ `bizgpt-pos.php` / `uninstall.php` / `index.php` hoặc là KEEP trong MIGRATION.md. Đường include và template trỏ tới tệp đã xoá thì báo. Đối chiếu dấu vết runtime.json | 133 tệp chạy, 131 với tới được, 100/100 tệp trong dấu vết WP đều với tới. 2 tệp mồ côi, 1 include tệp đã xoá, 20 đường template đã xoá | F1, F2, F3 | IN_PROGRESS · 0 |
+| RULE-8 | `--only RULE-8` | Không có .js/.jsx trong cây TS. Mọi tệp `react/dist` có trong manifest Vite hoặc chép từ `public/`. JS cũ trong `assets/js` đều đã phân loại; REMOVE thì không còn | 0 JS trong src, 155/155 tệp dist sinh từ build, 37 JS cũ (19 KEEP, 14 MIGRATE, 4 UNKNOWN), 6 hàm trùng tên với TS | F1 | IN_PROGRESS · 0 |
+| RULE-9 | `--only RULE-9` | Mã nguồn và 142 tệp JS trong dist không nhắc route webhook (ledger-mirror, ketoan-events, cron), header chữ ký, tên bí mật server, wp-admin, API quản trị Core, không có `Bearer <chuỗi>` cố định. Liệt kê host bên thứ ba | 0 tham chiếu đặc quyền, 0 credential. 3 host công khai. Ghi chú: trình duyệt gọi thẳng Core kế toán bằng JWT của người dùng đổi từ vé SSO (phạm vi người dùng, không đặc quyền) | F1 (thấp) | IMPLEMENTED · 0 |
+| RULE-10 | `--only RULE-10` (`--json` để lấy bản đồ) | Mỗi lời gọi POST/PUT/PATCH/DELETE tài chính có ít nhất một test import module và gọi đúng hàm, hoặc e2e chặn đúng route. Đây là bản đồ tham chiếu, chưa phải đo coverage | 45 điểm gọi, 40 có test, 5 chưa. Đã thêm `einvoiceThaoTac.test.ts` (3 ca) phủ 6 thao tác hoá đơn | F1 | IN_PROGRESS · 0 |
+| RULE-11 | `--only RULE-11` | Mỗi bước job check của CI có bước tương đương trong `Invoke-PosLocalChecks.ps1`, nên lỗi CI tái hiện được ở máy | 9 bước CI, 10 bước local, 0 thiếu. Lần chạy CI đỏ có lý do rõ (tài khoản khoá do billing, 0 bước chạy) | — | BLOCKED · 0 (chờ mở runner) |
+| GATE-1 | `--only GATE-1` | Mỗi dòng P0 trong REGRESSIONS.md có test tái hiện còn tồn tại. Checklist không có dòng REGRESSION | 19 dòng, 4 P0, 3 có test, 0 dòng REGRESSION | F1 | IN_PROGRESS · 0 |
+| GATE-2 | `--only GATE-2` | POST tạo chứng từ tài chính có Idempotency-Key | 25 POST tạo chứng từ, 16 có khoá, 9 không (màn sau bán, chỉ dựa `useSubmitGuard`). Bán, trả, thanh toán có khoá và có test `orders.test.ts`, `checkout.spec.ts` | F1 | IN_PROGRESS · 0 |
+| GATE-3 | `--suite --only GATE-3` | `check-api-contract.mjs`, `check-wp-rest-contract.mjs`, `check-api-contract.test.mjs` | Cả 3 đạt: dấu vân tay OpenAPI khớp, 43 call site có tài liệu, 88 thao tác WP khớp 92 đăng ký | — | IMPLEMENTED · 0 (payload và quyền trên staging vẫn thiếu, xem ARCH-5) |
+| GATE-4 | `--only GATE-4` | Mọi `register_rest_route` có `permission_callback` gọi kiểm tra đăng nhập/quyền/chữ ký (đi theo chuỗi gọi hàm), không `__return_true` thiếu lý do. Mỗi action AJAX có nonce và quyền. `nopriv` phải có lý do. Mọi tệp PHP vào ZIP có chặn truy cập trực tiếp | 64 route / 74 endpoint, 0 công khai, 0 thiếu callback. 21 endpoint chỉ kiểm đăng nhập. 119 action AJAX: 93 chỉ nonce + đăng nhập, 1 không nonce, 3 nopriv có lý do, 9 hook log mồ côi. 182 tệp PHP vào ZIP, 0 thiếu chặn (đã sửa 2) | F1–F4 | IN_PROGRESS · 0 |
+| GATE-5 | `--only GATE-5 [--zip]` | Quét 10 mẫu bí mật và tệp bí mật trên tệp git theo dõi, dist và ZIP phát hành | 985 tệp + 148 dist + 555 mục ZIP. 8 JWT nhà cung cấp hết hạn trong `docs/tailieuviettel.text` (vào cả ZIP), 2 báo nhầm | F1, F2, F3 | IN_PROGRESS · 0 |
+| GATE-6 | như RULE-11 | Như RULE-11, cộng trạng thái runner | Đối chiếu đạt. Runner chưa chạy | — | BLOCKED · 0 |
+| GATE-7 | `--only GATE-7` | Ảnh chụp 304 đăng ký WP (207 action, 20 filter, 64 REST, 1 menu, 7 submenu, 1 kích hoạt, 2 cron đơn, 1 rewrite, 1 role). Giảm số nào cũng đỏ | Ảnh chụp lập 22/12, 0 mất. Không chứng minh được những gì đã mất trước 22/12: trang mạng "phân quyền POS" đang hỏng (RULE-7-F2) | RULE-7-F2 | IN_PROGRESS · 0 |
+| GATE-8 | `--suite --only GATE-8` | Vitest, node --test (công cụ + canary), test PHP giá và parity route | Không có trình duyệt: đạt khi timeout 20 s; timeout mặc định 5 s có 1–4 test trượt khi máy tải. Chưa chạy Playwright | F1 | IN_PROGRESS · 0 |
+| GATE-11 | `--only GATE-11` | Mỗi dòng VERIFIED có SHA 40 ký tự là commit thuộc lịch sử HEAD. Chạy `report.mjs` trên bản sao tạm ra đúng SCOREBOARD.md đã commit | 6/6 SHA hợp lệ, SCOREBOARD tái tạo khớp | — | IMPLEMENTED · 0 (chỉ 6 dòng VERIFIED, điểm cuối chưa chốt) |
+
+#### Phát hiện
+
+Mức độ: critical > high > medium > low. Mọi phát hiện có trong `react/scripts/gates/baseline.json` cùng mã và lý do. Thêm mới hoặc tăng số thì cổng đỏ.
+
+| Mã | Mức | Vị trí | Mô tả | Hành động |
+|---|---|---|---|---|
+| RULE-1-F1 | low | react/packages/pos-core/src/promo/engine.ts:381 | `unitKey` riêng, cùng logic `units.ts` | Dùng chung khi sửa engine |
+| RULE-1-F2 | medium | 11 tệp (cartLogic.ts:156, pricing.ts:196, promoTable.ts:148, QrDialog.tsx:163, khoKetoan.ts:20…) | `Math.round` ở module tiền ngoài core | Rà từng chỗ. Đường bán thì PR riêng (I-0) |
+| RULE-1-F3 | medium | functions/class-tgs-pos-price-list.php ↔ pos-core/src/units.ts | Giá theo ĐVT có ở PHP và TS, chưa có fixture đối chiếu chéo | Sinh kết quả từ PHP như `scripts/spike-thue`, assert trong Vitest |
+| RULE-2-F1 | medium | api/auth.ts:36, customerGateway.ts:70 (2), einvoice.ts:82 (4), qrGateway.ts:36, application/fallbackStore.ts:86 | `fetch` trực tiếp, bỏ qua client chuẩn | Đường bán, không sửa ở đây. Gom về `wpRest()` bằng PR riêng |
+| RULE-3-F1 | low | features/online/OnlineOrdersPage.tsx:358 | `Card` cục bộ trùng components/ui/card | Dùng card chung |
+| RULE-3-F2 | low | features/stock/StockOthersDialog.tsx:33 | `<table>` thô | Dùng bảng chung |
+| RULE-4-F1 | high | app/router.tsx:7 (`/dev/api`), main.tsx:24 (MSW) | Bản hybrid đóng gói MSW và trang dev | Chủ quyết: ẩn route dev, bỏ MSW khi đủ nhóm thật |
+| RULE-4-F2 | low | 7 tệp ở einvoice, khoChuyen, khoTonXuat, online, quy | Import `features/sale/legacy/pageTabs` | Chuyển pageTabs ra shared |
+| RULE-5-F1 | medium | assets/js/alpine.min.js, data-table*.js, owl.carousel.min.js | Framework cũ đi cùng trang PHP | Gỡ cùng các trang MIGRATE |
+| RULE-7-F1 | medium | templates/front/partials/pos-compact-account.php, pos-compact-menu.php | Không còn nơi nạp | Chuyển REMOVE sau khi xác nhận |
+| RULE-7-F2 | high | includes/class-tgs-pos-site-permission.php:345 | Trang quản trị mạng include `admin-views/network-pos-permissions.php`, tệp đã xoá ở 8c358923 (cảnh báo PHP, trang trống) | Khôi phục view hoặc gỡ menu mạng. Không thuộc đường bán |
+| RULE-7-F3 | medium | include/class-tmdpos-init.php:1184–1328 (20 chỗ) | Bộ lọc `page_template` vẫn trả 20 template đã xoá. Vỏ React ở `template_include:99` thường thắng | Gỡ nhánh cũ, giữ test chuyển hướng |
+| RULE-8-F1 | low–medium | 18 tệp assets/js (14 MIGRATE, 4 UNKNOWN). `pos-order-detail-modal.js` trùng tên `formatDateTime` với TS | JS viết tay còn phát hành | Gỡ theo MIGRATION.md |
+| RULE-9-F1 | low | api/einvoice.ts (api.vietqr.io), payments/transactions.ts (map.vietinbank.vn, liên kết), backoffice/TrainingPage.tsx (youtube) | Host bên thứ ba công khai, không gửi khoá | Giữ, hoặc proxy VietQR qua WP |
+| RULE-10-F1 | high | api/einvoice.ts:82 (`ajax`), api/hooks/online.ts:84 (`useCreateOnline`), api/khoChuyen.ts:80 (`deleteAllRequests`), api/thietLap.ts:74 (`nwDeleteItem`), features/promotions/corePromotions.ts:168 (`useCoreEvaluate`) | Thao tác ghi tài chính chưa có test tham chiếu | Thêm Vitest với transport giả (mẫu: einvoiceThaoTac.test.ts) |
+| GATE-1-F1 | critical | docs/view-framework/REGRESSIONS.md:8 | BRANCH_CHANGED (P0) chưa có test tái hiện | Thêm test `client.ts` refresh 401 khi đổi chi nhánh với khoá idempotency |
+| GATE-2-F1 | medium | backofficeWp.ts:37, cashFund.ts:31/33/43, deNghi.ts:35, einvoiceThaoTac.ts:52, khoChuyen.ts:65/80… | 9 POST tạo chứng từ không gửi Idempotency-Key | Thêm khoá hoặc ràng buộc duy nhất phía server |
+| GATE-4-F1 | high | quy-rest.php:41–82 (sổ quỹ, chuyển quỹ), qr-gateway.php:51–60, fallback.php:39/44, einvoice-gateway.php:35/42, qr-config-gateway.php:38 | 21 endpoint chỉ kiểm `is_user_logged_in`. Trên multisite, mọi tài khoản mạng đều qua, kể cả shop khác | Thêm `TGS_POS_Permission::current_user_can_use_pos()` như các route khác. QR/fallback thuộc đường bán thì PR riêng |
+| GATE-4-F2 | medium | 93 action AJAX cũ (functions/ajax/*, stock-max, qr-config…) | Có nonce + đăng nhập, không kiểm quyền/shop | Thêm kiểm quyền khi còn giữ, gỡ khi đã có REST |
+| GATE-4-F3 | low | include/class-tmdpos-init.php:622 | `tgs_pos_log_logout_reason` công khai, không nonce, log giới hạn 1 MB | Giữ có lý do, theo dõi |
+| GATE-4-F4 | low | includes/class-tgs-pos-activity-hook.php:38–54 | 9 hook log cho action không còn handler trong plugin | Gỡ hook mồ côi |
+| GATE-4-F5 | low | functions/ajax/class-tgs-pos-vietinbank-transactions.php:23 | Hook `nopriv` thừa (handler đã từ chối khách) | Gỡ hook nopriv |
+| GATE-4 (đã sửa) | high | tests/pos-site-test.php, tests/ms0-census-test.php | Hai tệp vào ZIP, chạy khi gọi qua HTTP (một tệp `exec` PHP_BINARY) | Đã thêm chặn CLI ở eb3de322, test vẫn đạt |
+| GATE-5-F1 | medium | docs/tailieuviettel.text:274…751 (8 chỗ, có trong ZIP) | Tài liệu mẫu Viettel chứa JWT đã ký, hết hạn 2022–2025, kèm mã số thuế | Che token hoặc bỏ `docs/` khỏi gói. Chủ quyết |
+| GATE-5-F2/F3 | — | react/.env.hybrid, backoffice.test.ts:127 | Báo nhầm: tệp chế độ build, token giả của test | Giữ trong baseline |
+| GATE-8-F1 | medium | Vitest báo cáo (`DailySalesPage.test.tsx:61`…) | Timeout 5 s khi máy tải | Tăng `testTimeout` cho bộ báo cáo hoặc giảm render nặng |
+
+#### Giới hạn của các cổng
+
+- Phân tích tĩnh. Include PHP động được khai tay ở `config.json` (`dynamicIncludes`). RULE-7 đối chiếu thêm với `runtime.json`.
+- RULE-10 ghép theo tham chiếu (import + tên hàm, hoặc route bị chặn trong e2e), chưa phải coverage. Test chỉ mock module vẫn có thể được tính.
+- GATE-4 đi theo chuỗi gọi hàm tới độ sâu 4 trong plugin. Lớp ngoài plugin (TGS_POS_Permission nằm trong plugin nên được tính) không theo được.
+- GATE-7 chỉ phát hiện việc gỡ kể từ ảnh chụp 22/12.
+- Khi chạy từ `git archive` (Invoke-PosLocalChecks) không có `.git`: cổng duyệt cây thư mục và GATE-11 bỏ kiểm tổ tiên SHA.
+
+### Bằng chứng nhánh · Lô JS legacy và PH-3 (nhánh feat/pos-legacy-js-retire)
+
+Chép nguyên từ pending/legacy.md lúc tích hợp. Số liệu dưới là của nhánh trước khi gộp; trạng thái "đề xuất" đã được xét lại trên bản tích hợp (ACCEPTANCE-CHECKLIST.md).
+
+Branch feat/pos-legacy-js-retire, based on feat/pos-dong-bo-main-vao-dev at 733c68b3. Not pushed. Owner decision 22/12: remove the 14 MIGRATE scripts that have no loader left, keep the 4 UNKNOWN files. Each file needs its own proof.
+
+#### Result
+
+The premise that all 14 scripts have no loader holds for only 2 files. The other 12 are still loaded by a live PHP page, so they are kept.
+
+- Removed: assets/js/pos-order-recon.js and assets/js/pos-shift-close.js.
+- Kept: 12 scripts, because the "Pos Expiring" page (templates/front/pos-expiring.php) has no React route and still renders partials/pos-layout-common.php.
+- Untouched: the 4 UNKNOWN files.
+- Comment edit: one stale comment in templates/front/partials/pos-compact-account.php, which no code includes, no longer names the removed script.
+
+Legacy count, denominator 91:
+- Before: 64 REMOVE + 23 MIGRATE + 4 UNKNOWN, with 27 remaining.
+- After: 66 REMOVE + 21 MIGRATE + 4 UNKNOWN, with 25 remaining (72.5% removed).
+
+#### Method per file
+
+- Static: git grep over the repo except docs, covering PHP enqueue/register, wp_add_inline_script, templates, other JS, CSS, JSON and react/dist.
+- Dynamic: searched for the global each file exports (TGSOrderRecon, TGSShiftClose, TGSReturnModal and others) and for its handle (tmdpos-*).
+- Sibling plugins and themes: ripgrep over wp-content/plugins/* except the tgs_pos and open-ketoan worktrees, plus themes/*. The only hits are documentation in tgs_shop_management/docs. bizcity-platform, open-silk and bizcity-open-ketoan have no hits. In open-ketoan, modules/pos/api/actions/shift-close.js is an unrelated server file.
+- Release: build-release.ps1 copies assets/ whole. Test-PosRelease.ps1 verifies the ZIP.
+- Git history: 8c358923 removed the last loaders of both retired files: pos-orders.php for order-recon, and pos-layout-tailwind.php plus the shift-close AJAX handler for shift-close.
+
+#### Evidence matrix
+
+| File | Classification | Runtime consumer | Replacement | Test evidence | Decision |
+|---|---|---|---|---|---|
+| assets/js/pos-order-recon.js | REMOVE | None. Its last loader, pos-orders.php, was removed in 8c358923. TGSOrderRecon has no caller. | React OrdersPage (route orders). The HTsoft reconciliation tool was not carried over. | route-parity: no file, no shipped reference. loader test lists it as retired (6/6). e2e:wp: /pos/orders does not request it. | Removed |
+| assets/js/pos-shift-close.js | REMOVE | None. Its last loader, pos-layout-tailwind.php, was removed in 8c358923. The only caller is a guarded onclick in pos-compact-account.php, and no code includes that partial. | React ShiftPage (route shift), opened from the PosHeader "Chốt ca cuối ngày" button | route-parity: no file, no shipped reference. loader test lists it as retired. e2e:wp: /pos/shift renders "Két phải có" and does not request it. | Removed |
+| assets/js/pos-ui-system.js | MIGRATE | pos-layout-common.php:70, loaded by pos-expiring.php | None for Pos Expiring | route-parity: still loaded by the layout | Keep |
+| assets/js/pos-pagination.js | MIGRATE | pos-layout-common.php:71. Pos Expiring does not call TGSPosPagination (it uses its own #tgs-pagination-summary). | None | route-parity | Keep (proposal P2) |
+| assets/js/pos-order-detail-modal.js | MIGRATE | pos-layout-common.php:72. Pos Expiring does not call TGSOrderDetailModal. | React orders detail | route-parity | Keep (proposal P2) |
+| assets/js/pos-return-modal.js | MIGRATE | pos-layout-common.php:75. Pos Expiring does not call TGSReturnModal. | React returns | route-parity | Keep (proposal P2) |
+| assets/js/pos-return-tax-preview.js | MIGRATE | pos-layout-common.php:107. Only pos-return-modal.js calls it. | React einvoice | route-parity | Keep (proposal P2) |
+| assets/js/pos-tab-sync.js | MIGRATE | pos-layout-common.php:79. Pos Expiring does not call TGSPosTabSync. Side effects at load time are not yet checked in a browser. | React page tabs | route-parity | Keep (proposal P2) |
+| assets/js/pos-table-excel-tools.js | MIGRATE | pos-layout-common.php:76. It auto-enhances tables on the page. | ExcelExportButton (React) | route-parity | Keep |
+| assets/js/pos-column-resizer.js | MIGRATE | pos-layout-common.php:77. It auto-enhances tables. | React DataGrid | route-parity | Keep |
+| assets/js/pos-smart-grid.js | MIGRATE | pos-layout-common.php:78. pos-ui-components.php marks tables data-pos-smart-grid. | shared/table/DataGrid | route-parity | Keep |
+| assets/js/pos-mobile-subpage.js | MIGRATE | pos-layout-common.php:91. It labels cells for the phone layout. | React responsive views | route-parity | Keep |
+| assets/js/pos-font-scale.js | MIGRATE | Tmdpos_Init::front_style_script enqueues it on POS slugs, including pos-expiring, whose layout calls wp_head(). /pos/ exits before wp_head, so the React shell never loads it. | None for Pos Expiring | loader test: pos and pos-expiring enqueue it (6/6). route-parity. | Keep |
+| assets/js/pos-auto-reload.js | MIGRATE | Same enqueue. Filter tgs_pos_auto_reload_minutes. | None for Pos Expiring (React shell has its own stale-chunk reload, app/staleChunk.ts) | loader test: stock-card, stock-max-existing, vietinbank (6/6) | Keep |
+| assets/js/ajax.js | UNKNOWN | See LEGACY-TRACE.md | — | loader test: not enqueued. e2e:wp: not requested. | Keep, untouched |
+| assets/js/gift-product-functions.js | UNKNOWN | See LEGACY-TRACE.md | — | same | Keep, untouched |
+| assets/js/tgs-barcode-scanner.js | UNKNOWN | See LEGACY-TRACE.md. The sibling plugin enqueues its own copy. | — | same | Keep, untouched |
+| assets/js/tgs-pos-lot-handler.js | UNKNOWN | See LEGACY-TRACE.md | — | same | Keep, untouched |
+| assets/css/pos-ui-system.css, pos-column-resizer.css, pos-mobile-subpage.css | (shared CSS) | Loaded by pos-layout-common.php | — | route-parity | Keep. No CSS of their own belonged to the 2 removed scripts. |
+
+#### Review of the 9 MIGRATE templates (proposals only, nothing deleted)
+
+| File | Runtime consumer | Proposal |
+|---|---|---|
+| templates/front/pos-expiring.php | The live "Pos Expiring" page, with no React route | P1: build a React "Theo dõi sản phẩm" route on wp_ajax tgs_pos_get_expiring_products and add pos-expiring.php to LEGACY_ROUTES. Then retire the whole cluster in one PR: this file, pos-layout-common.php, dat-ti-le-man.php, pos-ui-components.php, pos-change-password-modal.php, the 12 JS and the 3 CSS. This is the only route to zero for this batch. It is not on the sale path. |
+| templates/front/partials/pos-compact-account.php | No include anywhere; only comments mention it. React PosHeader renders from BOOT.header. | P3: REMOVE candidate. It is trivially unused and not on the sale path. Shop-theme CSS uses only its class names. |
+| templates/front/partials/pos-compact-menu.php | No runtime include. tests/test-header-menu.php uses it as the golden source for menu parity. | P4: remove after rewriting the test's golden source to a fixture. |
+| templates/front/partials/pos-theme-accent.php | include_once in TGS_POS_React_Shell::legacy_chrome and pos-layout-common | Reclassify to KEEP: it is in active service in the React shell. |
+| templates/front/partials/pos-qr-modal.php | Required by TGS_POS_Qr_Frontend on PHP POS pages, including pos-expiring | Keep until P1 |
+| templates/front/partials/pos-ui-components.php, dat-ti-le-man.php, pos-change-password-modal.php | Included by pos-layout-common (Pos Expiring) | Keep until P1 |
+| templates/front/pos-recon-gate.php | Included by TGS_POS_Recon_Gate::render_gate_page (live gate) | Keep, or reclassify to KEEP |
+
+P2: five scripts (pagination, order-detail-modal, return-modal, return-tax-preview, tab-sync) have no caller on Pos Expiring, the only page that loads them. Removing their script tags from pos-layout-common.php would also mean editing a live template. That needs a browser check of load-time side effects and owner approval, so it was not done here.
+
+#### PH-3: separating the fallback and promotion ports from features
+
+The hooks no longer import features/fallback or features/promotions. Earlier commits 8fa2f8dc, debe748f, 563eb8d1 and b1f9ba83 did this work:
+
+- The fallback queue lives in application/fallbackStore.ts.
+- IndexedDB lives in infrastructure/posDb.ts and bootSnapshot.ts.
+- The promotion limit port lives in api/promoLimits.ts.
+- The old path features/promotions/promoLimits.ts still re-exports normalizeLimits and PromoLimit.
+- IndexedDB keys and scope are unchanged (fallbackQueue:v2:<scope>, legacy key fallbackQueue).
+
+At 733c68b3, src/api, src/application, src/infrastructure and src/core contain no runtime or type import of src/features. FRAMEWORK.md line 7 ("Hiện hooks vẫn phụ thuộc features/fallback và features/promotions") is out of date. That file is outside this agent's area, so it was not edited.
+
+This branch makes no source move and changes no sale-path file. It locks the boundary in place:
+
+- scripts/check-architecture.mjs now forbids api, application, infrastructure, core, shared, components and lib from importing anything under src/features. This includes type-only and dynamic imports. src/lib and the non-ui part of src/components were not covered before.
+- scripts/check-architecture.test.mjs is a new canary that runs 5 cases. First, the clean tree must pass. Then it plants 4 forbidden imports one at a time, each in a temporary file removed afterwards: api/hooks → features/fallback/localOrder, application type-only → features/promotions/pricing, lib dynamic → features/fallback/FallbackBanner, and infrastructure → features/promotions/promoLimits. The gate must reject each one.
+- npm run architecture runs the gate followed by the canary.
+
+#### Test results (worktree D:\wt-pos-legacy, HEAD after commits)
+
+| Gate | Result |
+|---|---|
+| npm ci | ok |
+| npm run check | tsc, ESLint pass. Architecture: 324 modules, 0 cycles, 124 API operations. Canary 5/5. Contract fingerprint matches (43 call sites). Vitest 1309/1309 in 153 files. |
+| node --test (contract, reconcile-pos, reconcile-fallback, trace-legacy) | 17/17 |
+| check-wp-rest-contract.mjs (PHP 8.2.29) | 88 documented operations match 92 registrations |
+| E2E_PORT=5282 npx playwright test --workers=3 (Edge) | 68/68 |
+| E2E_WP_PORT=5283 npm run e2e:wp | 3/3 (new: shift + orders routes, no batch scripts requested) |
+| npm run build:hybrid | pass, 142 manifest entries. dist byte-identical to the committed dist (git status clean). |
+| php -l (PHP 8.2.29), all tracked PHP | 186/186 |
+| php -n tests/test-price-rules.php · test-legacy-route-parity.php | all pass · 56/56 (was 38) |
+| test-legacy-script-loader.php on disposable WP (read-only, temporary copy at WP root, removed afterwards; installed class-tmdpos-init.php identical to branch) | 6/6 |
+| build-release.ps1 from git archive + Test-PosRelease.Tests.ps1 + Test-PosRelease.ps1 -PreviousArchive (733c68b3) | 3/3. 142 Vite entries. Rollback restored 553 files. ZIP 593 entries (base 595), 35 JS in assets/js (base 37). Both retired files absent; all 12 kept and 4 UNKNOWN present. SHA-256 1CD1C721DCA3470903678EE3AEFAB4E0B4C78A359693AD104F2BFDC5CF9D7A8D |
+| Disposable multisite REST suite | not run (out of scope) |
+| test-header-menu.php, test-mac-dinh-react.php | not run. They need a WP install of this branch, and test-mac-dinh-react writes a blog option. The code they cover is unchanged. |
+
+#### Proposed scores (no change to ACCEPTANCE-CHECKLIST, PROGRESS, CHANGELOG or VALIDATION)
+
+| Item | Current | Proposed | Evidence |
+|---|---|---|---|
+| ARCH-4 Legacy PHP/JS elimination | 6.2/10 | 6.4/10 | 66/91 removed (was 64/91). Keep decisions for 12 files are now executable tests. The remaining batch is blocked by one live PHP page, with a concrete path in P1. |
+| PH-1 Classification | ?/1 | 0.8/1 | All 14 batch scripts and 9 templates have per-file evidence. The 4 UNKNOWN still lack HAR and device evidence. |
+| PH-3 Target architecture | ?/1 | 1/1 | No lower layer imports any feature. The gate is extended to lib and components, with a canary in npm run check. Old paths still re-export. FRAMEWORK.md line 7 needs a text update by its owner. |
+
+### Bằng chứng nhánh · Bảo mật WordPress và local-staging (nhánh feat/pos-security-local-staging)
+
+Chép nguyên từ pending/security-staging.md lúc tích hợp. Số liệu dưới là của nhánh trước khi gộp; trạng thái "đề xuất" đã được xét lại trên bản tích hợp (ACCEPTANCE-CHECKLIST.md).
+
+Tài liệu chờ duyệt. Chưa cập nhật ACCEPTANCE-CHECKLIST, PROGRESS, CHANGELOG hay VALIDATION. Trạng thái ở mục 6 chỉ là đề xuất.
+
+Nhánh `feat/pos-security-local-staging`, gốc 733c68b3 (`feat/pos-dong-bo-main-vao-dev`). Thử trên máy local:
+
+- WordPress 7.1.5 multisite tạm, 3 site (/, /shop2, /shop3), MariaDB 10.11 tạm, cài từ ZIP phát hành của nhánh.
+- Kế toán: một stack docker riêng (`possec`, Postgres 16 và API `ketoan-api:latest`, cổng 8188), CSDL riêng, tenant mẫu `mau`.
+- Không đụng CSDL site thật, cũng không đụng CSDL kế toán docker đang chạy.
+
+| ZIP | Commit | SHA-256 | Số mục |
+|---|---|---|---|
+| Bản trước (để kiểm cập nhật) | 733c68b3 | `B7678075…6EBB` | 595 |
+| Bản nhánh | b821434e | `D1889D8A1BD48AE147C57133255FD8FFB3C8EC6D5B351BDB879469C092011F2D` | 599 |
+
+#### 1. Ma trận vai trò × site × endpoint
+
+Test: `tests/test-security-matrix.php`. Router cho `php -S`: `tests/security-matrix-router.php`.
+
+Cách chạy:
+
+- Test liệt kê route `tgs-pos/v1` và action AJAX ngay lúc chạy, nên route mới tự vào ma trận.
+- ID đường dẫn là 999999999, tham số bắt buộc điền giá trị giả. Lệnh ghi vì vậy không sửa dữ liệu có thật.
+- Test chỉ chạy khi có `POS_SECURITY_DISPOSABLE=1`.
+
+Liệt kê lúc chạy được 109 thao tác REST, 139 action AJAX của POS và 3 action nopriv: `tgs_pos_vtb_list_transactions`, `tgs_pos_check_session`, `tgs_pos_log_logout_reason`.
+
+Vai trò thử:
+
+| Vai trò | Ai |
+|---|---|
+| anonymous | ẩn danh |
+| subscriber2 | subscriber của site 2 |
+| staff2 | `tmd_pos_user` của site 2 |
+| staff3_on_site2 | `tmd_pos_user` của site 3, gọi vào site 2 |
+| admin2 | administrator site 2 |
+| admin2_on_site3 | admin2 gọi vào site 3 |
+| nobody | có tài khoản mạng, không có vai trò ở site nào |
+| network_admin | quản trị mạng |
+
+##### REST · chế độ phân quyền site tắt (mặc định)
+
+Kết quả từ `matrix-final.json`, đếm theo route:
+
+| Vai trò | 401/403 | 2xx | 4xx khác | 503 | Bỏ qua |
+|---|---|---|---|---|---|
+| anonymous | 108 | 0 | 0 | 1 | 0 |
+| subscriber2 | 5 | 42 | 33 | 25 | 0 |
+| nobody | 5 | 42 | 33 | 25 | 0 |
+| staff3_on_site2 | 5 | 42 | 33 | 25 | 0 |
+| admin2_on_site3 | 5 | 42 | 33 | 25 | 0 |
+| staff2 | 4 | 37 | 24 | 24 | 16 |
+| admin2 | 4 | 37 | 24 | 24 | 16 |
+| network_admin | 4 | 37 | 24 | 24 | 16 |
+
+Ghi chú về các con số:
+
+- **anonymous 503**: `POST /ketoan-events` là route ký HMAC, chưa khai khoá thì trả 503. Đây là hành vi đúng.
+- **503 của người đã đăng nhập**: QR, `/payments/transactions` và `/einvoice/*` gọi tiếp ra kế toán (`accounting.invalid`) hoặc cần plugin Viettel chưa cài. Các lệnh này đã qua bước kiểm quyền.
+- **4xx khác**: 400 do kiểm tham số, hoặc 404 vì ID giả. Các lệnh này đã qua bước kiểm quyền.
+- **Bỏ qua**: lệnh tạo mới trên tập hợp, không chạy bằng tài khoản có quyền để khỏi tạo dữ liệu.
+
+Mọi cách xác thực sai đều bị chặn trên 105 route cần đăng nhập:
+
+- cookie không kèm nonce;
+- nonce của người khác;
+- cookie hết hạn;
+- phiên đã huỷ.
+
+##### REST · chế độ phân quyền site bật
+
+Bật `tgs_pos_permission_enabled` ở site 2, chỉ cấp quyền cho staff2. Kiểm 20 GET của màn sau bán, cùng `POST /cash-fund/entries`, `POST /settings` và `POST /cash-transfers`:
+
+- staff3 và subscriber2: **bị chặn 403 ở mọi lệnh** (sau khi sửa SEC-06);
+- staff2: qua.
+
+Kết thúc ca, test trả chế độ và quyền về như cũ.
+
+##### AJAX (`admin-ajax.php`)
+
+Mỗi vai trò gọi 139 action, có và không có nonce:
+
+| Vai trò | Không nonce | Có nonce |
+|---|---|---|
+| anonymous | 120 lỗi 400 `0`, 16 lỗi 409 `moved_to_api`, 1 lỗi 401, 1 lỗi 403, 1 trả 200 (`check_session`) | — |
+| subscriber2, staff3_on_site2, nobody | 113 bị chặn, 16 đã chuyển sang API, 10 cho qua (SEC-04) | 24 bị chặn, 16 đã chuyển sang API, 99 cho qua (81×200, 13×400, 5×404) |
+
+12 action chỉ dành cho quản trị mạng trả 403 với admin2, staff2 và subscriber2.
+
+##### Thăm dò SQLi, XSS và SLEEP
+
+- 19 route REST đọc × 4 mẫu (`'`, `UNION`, `SLEEP(3)`, `<svg onload>`): không 500, không lộ lỗi SQL, không trễ, không phản chiếu HTML.
+- 11 action AJAX tìm kiếm × 4 mẫu: cũng không 500, không lộ lỗi SQL, không trễ.
+
+Rà mã thấy câu `IN()` chỉ ghép số đã `intval` hoặc placeholder của `$wpdb->prepare`.
+
+#### 2. Phát hiện
+
+| ID | Mức | Vị trí | Bằng chứng | Xử lý |
+|---|---|---|---|---|
+| SEC-01 | Cao | `includes/class-tgs-pos-permission.php:154` | Chế độ phân quyền site tắt là mặc định. Khi đó `current_user_can_use_pos()` trả true cho mọi người đã đăng nhập. Subscriber gọi được 199 endpoint (REST và AJAX có nonce). Trong đó có lệnh ghi: `POST /settings` (tên shop và logo in trên hoá đơn), `shop-theme`, cài đặt sổ quỹ, `stock-max` và `cash-transfers`. | Chỉ báo cáo. Hàm này nằm trên đường bán (ajax-order, ajax-return), luật I-0. Cần chủ sản phẩm chốt: bật mặc định chế độ phân quyền, hoặc đòi capability riêng cho lệnh ghi. |
+| SEC-02 | Cao | như SEC-01 | Nhân viên site 3 gọi site 2 được 199 endpoint, tức đọc và ghi dữ liệu shop khác. | Như SEC-01. |
+| SEC-03 | Cao | như SEC-01 | Tài khoản mạng không có vai trò ở site nào vẫn gọi được 199 endpoint. | Như SEC-01. |
+| SEC-06 | Cao | `includes/class-tgs-pos-permission.php:175-185` (dự phòng theo `read` của mọi blog) | Bật chế độ phân quyền nhưng REST màn sau bán vẫn cho người chưa được cấp quyền qua. Trên ZIP gốc, staff3 `POST /settings` site 2 → 200. Ma trận ZIP gốc có 43 lỗi thuộc nhóm này. | **Đã sửa** ở 78466ef2 cho REST màn sau bán. Lớp mới `TGS_POS_Rest_Guard::site_denied()` được gọi trong `can_use()` của 10 lớp REST. Hồi quy nằm ở mục 3 của ma trận. Phần chưa sửa: 71 action AJAX có nonce vẫn mở, và REST đường bán (QR, fallback, customer, einvoice-gateway) không sửa theo I-0. |
+| SEC-07 | Cao, đường bán | `includes/class-tgs-pos-fallback.php:32-46` (`/ticket`), `includes/class-tgs-pos-react-shell.php:680` | Mọi người đã đăng nhập xin được vé SSO mang `pos:sell`. Kế toán tự tạo tài khoản `viewer` với các quyền trong vé. **Chạy local-staging thấy subscriber site 2 bán được đơn MAU01BT10009, đã ghi sổ.** | Chỉ báo cáo (I-0). Đề xuất: chỉ cấp vé khi `current_user_can_use_pos()` đúng, hoặc khi người dùng được cấp quyền site. |
+| SEC-08 | Cao, phía kế toán | module `pos` của open-ketoan | Vé của nhân viên shop 3 (`branch_code` MAU02) đọc được đơn MAU01 (200) và **bán được trên MAU01** (201, ghi sổ). Tài khoản này chưa mở ca, chưa bán, chưa được gán MAU01. | Ngoài phạm vi tgs_pos. Báo chủ repo kế toán. |
+| SEC-04 | Thấp | `includes/class-tgs-pos-activity-hook.php:28-43` | Hook ghi nhật ký ưu tiên 1 nhận yêu cầu không nonce, không capability (ví dụ `tgs_pos_save_transfer`, `save_po_request`, `save_internal_transfer`, `update_*`, `stock_max_export`). Có thể giả dòng nhật ký hoặc bị CSRF. `check_payment_status` không có nonce (đường bán). | Chỉ báo cáo. |
+| SEC-05 | Trung bình | `include/class-tmdpos-init.php:57-58, 622` | Action nopriv `tgs_pos_log_logout_reason` cho người ẩn danh ghi vào tệp công khai `uploads/.../tgs-pos-logout.log`. Tệp có trần 1 MB, quá trần thì bị xoá. `check_session` đúng thiết kế, `vtb_list` có nonce. | Chỉ báo cáo. Đề xuất: bỏ nopriv hoặc ghi ra ngoài thư mục công khai. |
+
+Không thấy SQLi hay XSS phản chiếu.
+
+##### Đề xuất ghi REGRESSIONS.md
+
+| Mã | Thao tác và mức độ | Thông báo an toàn | Nguyên nhân, cách xử lý và kiểm thử |
+|---|---|---|---|
+| POS-SEC-06 | REST màn sau bán, phân quyền site, P0 | Tài khoản chưa được cấp quyền POS ở cửa hàng này. | `TGS_POS_Permission` dự phòng theo `read` của mọi blog nên vượt bảng cấp quyền site. `TGS_POS_Rest_Guard::site_denied()` chặn 403 trong `can_use()` khi chế độ bật. Test: `tests/test-security-matrix.php` mục 3. |
+| POS-SEC-07 | Vé SSO, P0, đường bán | — | `/ticket` và `/pos/` cấp `pos:sell` cho mọi người đã đăng nhập. Chờ chốt (I-0). Tái hiện: `staging.mjs` bước 10. |
+
+#### 3. Kết quả kiểm thử
+
+Mọi test chạy trên WordPress tạm cài ZIP b821434e, `WP_HOST=localhost`.
+
+| Lệnh | Kết quả |
+|---|---|
+| `POS_SECURITY_DISPOSABLE=1 POS_HTTP_BASE=http://127.0.0.1:8765,…,8770 php tests/test-security-matrix.php` (ZIP gốc 733c68b3) | 1069 đạt, 73 lỗi: 43 thuộc SEC-06, còn lại là lỗi của chính test, đã sửa |
+| như trên, ZIP b821434e | **1142 đạt, 0 lỗi**. KNOWN: SEC-01/02/03 mỗi mục 199 endpoint, SEC-04 10, SEC-05 3 |
+| `php tests/test-plugin-lifecycle.php snapshot` (ZIP 733c68b3), cài đè ZIP b821434e, rồi chạy `compare` | 7/7. 139 bảng, giữ số dòng, không đổi cột, 0 tuỳ chọn mới |
+| `php tests/test-plugin-lifecycle.php cycle` (tắt toàn mạng, kiểm, bật toàn mạng) | 17/17 |
+| `Test-PosRelease.ps1 -Archive <nhánh> -PreviousArchive <gốc>` | Archive verified: 142 Vite entries. Rollback verified: 553 restored files |
+| `Test-PosRelease.Tests.ps1` | 3/3 |
+| 9 bộ REST: thiết lập 41, quỹ 46, backoffice 23, đề nghị 51, einvoice-thao-tác 2, ketoan-orders 21, kho-chuyển 34, kho-tồn-xuất 32, react-backoffice 18 | **268/268** |
+| bridge-trace-rest 8, legacy-script-loader 5, hiệu-ứng-dịp-lễ 20, phiếu-chuyển-tiền-theo-shop 10, hàng-rào-cầu-join 14 | 57/57 |
+| `node scripts/check-wp-rest-contract.mjs <php>` (trong react/) | 88 thao tác có tài liệu khớp 92 lần đăng ký |
+| `node scripts/check-api-contract.mjs` | OpenAPI khớp, 43 lời gọi POS trực tiếp có tài liệu |
+| `npm run build:hybrid` | dist trùng từng byte với dist đã commit |
+
+#### 4. Local-staging: WordPress → kế toán cô lập
+
+Môi trường:
+
+- WordPress tạm trỏ `TGS_POS_API_BASE=http://127.0.0.1:8188/api/v1/m`, dùng khoá SSO riêng của stack possec.
+- `tgs_pos_branch_code`: site 2 = MAU01, site 3 = MAU02.
+- Không cài cầu nối open-ketoan-bridge, nên **chưa có trace qua bridge**.
+- Đã tự thêm vào CSDL cô lập: bảng giá `POSSEC` cho 5 SKU mẫu, gán cho MAU01 và MAU02, kèm `product_units`.
+
+`staging.mjs` và `acc-export.mjs` là tập lệnh tạm, nằm ngoài repo vì gắn với đường dẫn của máy thử. Lệnh: `node staging.mjs`, rồi `node acc-export.mjs`, rồi `node tools/reconcile-pos.mjs out/pos-export.json out/acc-export.json`. Lần chạy cuối có mã `possec-mxyhm985`: **19 đạt, 0 lỗi**.
+
+| Ca | Kết quả |
+|---|---|
+| WP cấp vé SSO (cookie và nonce `wp_rest`) | 200, X-Request-Id được trả lại |
+| Xin vé thiếu nonce | 401 |
+| Kế toán nhận vé | 200, X-Request-Id được trả lại |
+| Dùng lại vé | 401 (vé chỉ dùng một lần) |
+| Bootstrap MAU01 | 200 |
+| Đơn A (2 SKU, 96.000 đ, có VAT 5% và 8%) | 201, completed, ghi sổ |
+| Gửi lại A cùng khoá | trả đúng đơn A, không có sự kiện thứ hai |
+| Cùng khoá, nội dung khác | 409 |
+| Hai lần gửi song song cùng khoá (B) | đều trả cùng đơn B, sổ chỉ có 1 sự kiện |
+| Mất phản hồi (C): đóng socket ngay sau khi gửi, tra đơn rồi gửi lại cùng khoá | đúng một đơn C, completed |
+| Trả hàng 1 chai từ A, gửi trùng | 1 phiếu trả, refundTotal 21.000 |
+| Huỷ đơn đã hoàn tất | bị từ chối, `POS_CANCEL_COMPLETED` |
+| Nhân viên shop 3 (MAU02) đọc và bán trên MAU01 | 200 / 201 (SEC-08) |
+| Subscriber site 2 xin vé và bán | 200 / 201 (SEC-07) |
+
+Tồn kho MAU01, đọc qua API trước và sau lần chạy:
+
+| SKU | Trước | Sau | Giải thích |
+|---|---|---|---|
+| MAU-SP-06 | 86 | 84 | −2 bán, +1 trả, −1 bán liên chi nhánh |
+| MAU-SP-16 | 148 | 147 | −1 |
+| MAU-SP-31 | 138 | 137 | −1, gửi song song chỉ trừ một lần |
+
+Sổ, mỗi chứng từ có 3 bút toán:
+
+- **Đơn bán**:
+  - Nợ 1111 / Có 1311 theo tổng tiền.
+  - Nợ 1311 / Có 51111 doanh thu chưa thuế, Nợ 1311 / Có 33311 thuế. Ghi theo từng SKU.
+  - Nợ 6321 / Có 1561 giá vốn.
+- **Phiếu trả**: Nợ 52131 và 33311, Có 1111. Hoàn giá vốn: Nợ 1561 / Có 6321.
+
+##### Đối soát
+
+Hai bản xuất lấy độc lập:
+
+- **POS**: thân đơn đã gửi và biên nhận của máy bán.
+- **Kế toán**: `ledger_lines` và `inventory_movements` của CSDL cô lập, chỉ đọc.
+
+Cả hai chuẩn hoá `docRef` về `pos.<loại>:<chi nhánh>:<id>`. Kho rỗng ở kế toán lấy theo mã chi nhánh. `gross` là doanh thu chưa thuế.
+
+| Đầu vào | Mã thoát | Báo cáo |
+|---|---|---|
+| Thật: 6 chứng từ (5 bán, 1 trả) | **0** | `issues: []` |
+| Thêm một dòng trùng (phát lại) | 2 | `duplicate document version` |
+| Sửa `paid` và một dòng tồn | 1 | `mismatch paid`, `inventory-mismatch` |
+| Bỏ một chứng từ | 1 | `missing-document` |
+| `node --test tools/reconcile-pos.test.mjs` | 0 | 5/5 |
+
+Trace:
+
+- 25/25 lời gọi được trả lại đúng X-Request-Id.
+- Log API kế toán ghi `reqId` của bên gọi và `traceId` lấy từ `traceparent`. Ví dụ: `possec-mxyhm985.sale-A`, trace `016028bc…`, route `/api/v1/m/pos/orders`, 201.
+- `event_outbox` mang mã yêu cầu (12 dòng). `accounting_events` không lưu mã này.
+
+Chưa kiểm:
+
+- trace qua open-ketoan-bridge (chưa cài);
+- huỷ đơn chưa hoàn tất (đơn POS hoàn tất ngay khi tạo);
+- nhiều kho trong một chứng từ;
+- thanh toán không phải tiền mặt.
+
+#### 5. Dọn dẹp
+
+- `docker compose -p possec down -v`: chỉ xoá stack và volume do lần chạy này tạo.
+- Trả lại thư mục plugin và dump CSDL của WordPress tạm như trước lần chạy, tắt các máy chủ `php -S` và MariaDB tạm.
+- Stack kế toán docker đang chạy (cổng 8088) và CSDL của nó: không kết nối, không ghi.
+
+#### 6. Đề xuất trạng thái
+
+| Mục | Đề xuất | Lý do |
+|---|---|---|
+| POS-03 | IN_PROGRESS → IMPLEMENTED | Đã kiểm thật: thiếu nonce, nonce người khác, cookie hết hạn, phiên huỷ, vé dùng một lần. Còn SEC-07. |
+| POS-04 | giữ IN_PROGRESS | Ma trận đã chạy. SEC-01/02/03/07 chờ chủ sản phẩm chốt. |
+| POS-05 | giữ IN_PROGRESS | WordPress chặn được khi bật phân quyền (SEC-06 đã sửa), nhưng SEC-08 phía kế toán cho bán chéo chi nhánh. |
+| POS-17 | giữ IMPLEMENTED | Mất phản hồi và gửi lại cùng khoá đúng trên local-staging. Chưa phải staging thật. |
+| POS-18 | BLOCKED → IN_PROGRESS (**không VERIFIED**) | Đối soát local-staging khớp 6/6, idempotency đúng. Vẫn thiếu staging thật được phép ghi và bridge. |
+| POS-27 | giữ IN_PROGRESS | X-Request-Id và traceparent xuyên WP → kế toán đã thấy trong log. Chưa có bridge. |
+| ARCH-8 | giữ IN_PROGRESS | Có ma trận tenant × vai trò. Còn các phát hiện mở. |
+| PH-6 | BLOCKED → IN_PROGRESS | Đã đối soát tiền, thuế và tồn trên local-staging. |
+| PH-7 | giữ IN_PROGRESS | Ma trận và kiểm vòng đời xong. SEC-01/02/03/07 chưa đóng. |
+| PH-8 | giữ IN_PROGRESS | Chưa kiểm trace qua bridge. |
+| GATE-4 | NOT_STARTED → FAILED (đã chạy, chưa đạt) | Còn vượt quyền: SEC-01/02/03/07/08. |
+
+### Bằng chứng nhánh · Vòng đời giao diện, trạng thái, khổ màn (nhánh feat/pos-ui-lifecycle-views)
+
+Chép nguyên từ pending/ui-lifecycle.md lúc tích hợp. Số liệu dưới là của nhánh trước khi gộp; trạng thái "đề xuất" đã được xét lại trên bản tích hợp (ACCEPTANCE-CHECKLIST.md).
+
+Nhánh feat/pos-ui-lifecycle-views, gốc feat/pos-dong-bo-main-vao-dev (733c68b3). Chưa đẩy, chưa mở PR. Tài liệu này đề xuất trạng thái. ACCEPTANCE-CHECKLIST, PROGRESS, CHANGELOG và VALIDATION chưa sửa.
+
+#### 1. Mức dùng chung theo route (ARCH-2 / PH-4)
+
+Đo bằng cách đọc mã từng màn và chạy test, không đếm import. Tiêu chí và bảng đầy đủ ở VIEWS.md.
+
+- Route áp dụng: 35 route ngoài luồng bán. Không tính /, sale, dev/api, *.
+- Route đạt: 33.
+- **Mức dùng chung: 33 / 35 = 94,3 %.**
+- Chưa đạt: stock-max-existing và stock-max-new (cùng MaxRequestScreen).
+  - Chuyển tab khi đang sửa phiếu làm editor unmount, mất nháp mà không hỏi.
+  - Tab "Phiếu cũ (website)" (LegacyStockMax) còn dùng ExportButton với cờ state, không qua ExcelExportButton.
+- Màn bán (/) không tính, theo luật I-0. Chỉ thêm test Playwright ở đây, không sửa mã.
+
+#### 2. Thay đổi
+
+##### Thành phần dùng chung (mở rộng tối thiểu, không thêm khung mới)
+
+| Tệp | Thay đổi |
+|---|---|
+| components/ui/restore-focus.tsx (mới) | FocusOrigin và useRestoreFocus. Trả focus về nút mở khi hộp điều khiển bằng state đóng |
+| components/ui/dialog.tsx, alert-dialog.tsx | Prop restoreFocus, mặc định tắt |
+| shared/overlay/useDirtyGuard.tsx (mới) | Esc, X, Huỷ và rời trang đi qua một hàm. Còn nháp thì hỏi lại, đang gửi thì chặn đóng. beforeunload chỉ gắn khi còn nháp |
+| shared/overlay/ConfirmDialog.tsx | Prop cancelLabel và restoreFocus |
+| shared/ui/ExcelExportButton.tsx | Prop children để đổi chữ nút |
+
+##### Màn ngoài luồng bán
+
+- **restoreFocus** bật ở 30 hộp trong backoffice, einvoice, khoChuyen, khoTonXuat, orders, quy, returns và thietLap.
+- **useDirtyGuard** dùng ở:
+  - Sổ quỹ: hộp ghi thu chi và hộp cài đặt.
+  - Phiếu chuyển tiền: hộp, và trang tạo (beforeunload).
+  - Xuất điều chỉnh: hộp tạo phiếu.
+  - Đề nghị chuyển kho: hộp.
+  - Cài đặt và Cấu hình QR: beforeunload.
+- **useSubmitGuard thay isPending hoặc thêm khoá mới** ở:
+  - Cài đặt, Cấu hình QR, Tra cứu khách.
+  - Hộp thao tác thuế, gửi email, gửi lại, điều chỉnh hoá đơn.
+  - Đăng ký max, Sắp kệ.
+  - Đổi giao diện bán, Lưu ghi chú phiếu chuyển kho.
+- **ExcelExportButton thay nút tự viết** ở 10 nút: CskhLog, SellingPolicies, TaxStatus, ChuyenKho, Overview, CashFund, StockReport ("Xuất đầy đủ"), AdjustmentExport (danh sách và chi tiết), và MaxRequestScreen (danh sách và chi tiết).
+- **Trạng thái:**
+  - CustomerLookup hiện ErrorState kèm câu của máy chủ và nút thử lại, thay vì nuốt lỗi thành "Không tra được".
+  - ShiftPage báo khi làm mới lỗi mà số ca cũ vẫn đang hiện.
+
+##### Lỗi thật đã sửa (có test đỏ trên mã cũ)
+
+| Lỗi | Bằng chứng mã cũ |
+|---|---|
+| Hộp thao tác hoá đơn thuế (lập lại) bấm đôi gửi hai lần | TaxStatusThaoTac.test.tsx đỏ |
+| Gửi email hoá đơn bấm đôi gửi hai lần | TaxStatusThaoTac.test.tsx đỏ |
+| Đổi giao diện bán bấm đôi gửi hai lần | ShopThemePage.test.tsx đỏ: 2 POST |
+| Lưu ghi chú phiếu chuyển kho không khoá ngay khi bấm | TransferDetail.test.tsx đỏ: nút chưa khoá |
+| Hộp điều khiển bằng state không trả focus về nút mở | restore-focus.test.tsx, keyboard.spec.ts |
+| Esc trong ô tìm của hộp Xuất điều chỉnh đóng cả hộp, mất phiếu | khoTonXuat/dialogLifecycle.test.tsx, keyboard.spec.ts |
+| Tra cứu khách nuốt lỗi máy chủ | CustomerLookupPage.test.tsx, ma trận |
+| Ca làm việc im lặng khi làm mới lỗi | ma trận (stale) |
+
+Với Cài đặt và Cấu hình QR, chưa tách được ca bấm đôi đỏ trên mã cũ. Mã cũ chỉ đỏ ở phần beforeunload mới thêm. Chuyển sang useSubmitGuard để đúng chuẩn.
+
+#### 3. Hộp thoại (POS-24 / PH-5)
+
+| Hành vi | Cách làm | Test |
+|---|---|---|
+| Escape | Radix. Có nháp thì đi qua useDirtyGuard | useDirtyGuard.test.tsx, quy/khoTonXuat/khoChuyen dialogLifecycle.test.tsx |
+| Giữ focus trong hộp và trả focus khi đóng | Radix FocusScope và restoreFocus | restore-focus.test.tsx, keyboard.spec.ts (Sổ quỹ, Xuất điều chỉnh) |
+| Hỏi lại khi đóng còn nháp | useDirtyGuard: "Bỏ thay đổi" hoặc "Tiếp tục sửa" | như trên |
+| Hộp lồng | Esc chỉ đóng hộp hỏi, giữ nháp, focus về ô nhập | useDirtyGuard.test.tsx, keyboard.spec.ts |
+| Khoá gửi | useSubmitGuard (ref), đang gửi thì chặn đóng | test bấm đôi từng màn |
+| Lỗi rồi thử lại | Giữ nháp, hiện câu máy chủ | SettingsPage.test.tsx (403 giữ nháp), test quỹ và kho |
+| Xung đột phiên bản 409 | **Không hỗ trợ**: API không có If-Match hay số phiên bản. ShelfLayout trả updated_at nhưng không kiểm điều kiện. 409 hiện có là xung đột nghiệp vụ (đổi chi nhánh, trùng số điện thoại, ca đã mở): hiện câu máy chủ, giữ nháp | Không dựng giả ở giao diện |
+
+Ngoại lệ đề xuất duyệt:
+
+- CollectOrderDebtDialog không hỏi lại khi đóng. Đây là hộp thu nợ nhanh ở quầy, có "Huỷ (Esc)" và chỉ một ô số tiền.
+- Hộp ở luồng bán (sale, checkout, customer, stock, EinvoiceDialog) giữ restoreFocus tắt, theo I-0.
+
+#### 4. Ma trận trạng thái (POS-25)
+
+app/stateMatrix/stateMatrix.test.tsx chạy 34 trang route (component). transfer-requests dùng chung phần tử với internal-transfers.
+
+| Trạng thái | Phủ |
+|---|---|
+| Đang tải | 34 / 34 |
+| Lỗi 500 | 34 / 34 |
+| Không có quyền 403 | 34 / 34 |
+| Dữ liệu cũ khi làm mới lỗi | 34 / 34 |
+| Rỗng | 5 màn: money-transfer, payments, stock-report, stock-ledger, cskh-log. Các màn khác có test rỗng riêng trong file test của màn, hoặc rỗng qua PageState |
+
+Tổng cộng 141 test. excelLock.test.tsx có thêm 8 test (8 màn): bấm đôi chỉ tải một tệp, màn rỗng thì báo.
+
+#### 5. Khổ màn và bàn phím (POS-26)
+
+- **e2e/responsive.spec.ts:** 3 khổ (390×844, 768×1024, 1366×768) × (màn bán + 35 route) = 108 test.
+  - Kiểm không tràn ngang cả trang.
+  - Mọi nút, ô nhập, liên kết đang hiện đều nằm trong khổ hoặc trong khung cuộn ngang của riêng nó.
+- **e2e/keyboard.spec.ts** (4 test ở 1366):
+  - Màn bán: Tab có vòng focus, Shift+Tab lùi.
+  - Sổ quỹ: giữ focus trong hộp, Esc hỏi lại, Enter = Tiếp tục sửa, Tab tới Bỏ thay đổi, focus về nút mở.
+  - Xuất điều chỉnh: Enter trên dòng mở chi tiết, Esc trả focus về dòng, Esc trong ô tìm chỉ xoá chữ.
+  - Cài đặt: Enter gửi đúng 1 POST.
+
+#### 6. Kết quả cổng (máy local, 22/12/2026)
+
+| Cổng | Kết quả |
+|---|---|
+| npm run check: typecheck, lint, architecture, contract:check | Xanh. 326 module, 0 vòng lặp. 124 thao tác API. Fingerprint OpenAPI khớp |
+| npm run check: vitest | 164 file / 1487 test. Chạy 4 lần trên HEAD: 2 lần xanh hết, 2 lần có 4 test hết giờ 5 giây (PaymentTransactionsPage, CategorySalesPage, DailySalesPage). Chạy riêng các file đó thì xanh (1,2–1,4 giây mỗi test, giống gốc). Xem mục 7 |
+| E2E_PORT=5281 playwright test --workers=3 | 180 / 180 qua: 68 cũ + 108 khổ màn + 4 bàn phím |
+| npm run e2e:wp | 2 / 2 qua |
+| npm run build:hybrid | Xanh, dist dựng lại và commit cuối |
+
+Gốc 733c68b3 trước khi sửa: check xanh với 153 file / 1309 test. E2E 68 / 68.
+
+#### 7. Phát hiện còn mở
+
+1. Bốn test màn báo cáo và thanh toán (không sửa trong nhánh này) chạy khoảng 1,1–1,4 giây khi chạy riêng, nhưng lên 2,5–3,8 giây khi cả bộ chạy song song. Lúc máy bận, chúng chạm mốc 5 giây. Gốc 733c68b3 chạy 2 lần đều xanh. Nhánh thêm 11 file test (thời gian bộ 33 → 40 giây), nên dễ chạm mốc hơn. Đã thử cho ma trận chạy sau (Vitest projects, groupOrder) nhưng vẫn còn hết giờ trong nhóm thường, nên đã bỏ cách đó. Đề xuất một việc riêng: làm nhẹ dữ liệu giả của ba màn, hoặc nâng testTimeout có chủ đích. Việc này cần chủ repo chốt, vì không được làm yếu test.
+2. MaxRequestScreen: chuyển tab làm mất nháp mà không hỏi lại. Tab phiếu cũ chưa dùng ExcelExportButton.
+3. OnlineOrdersPage có mã nhưng chưa có route. Không đo.
+4. ApiCheckPage là màn dev. Không đo.
+5. StockOthersDialog (features/stock, luồng bán) còn `<table>` thô. MaxSearchDropdown và OnlineOrders còn `<button>` thô làm tuỳ chọn combobox. Không sửa (I-0, và đây là tuỳ chọn danh sách).
+6. Không có xung đột phiên bản ở API (mục 3).
+
+#### 8. Đề xuất trạng thái
+
+| Mục | Đề xuất | Lý do |
+|---|---|---|
+| ARCH-2 | Tăng, chưa đủ | 33 / 35 route đạt, có test. Còn MaxRequestScreen và màn bán (I-0) |
+| PH-4 | Đạt phần đo | Đã có bảng đo theo route, có bằng chứng |
+| PH-5 | Đạt ngoài luồng bán | Esc, giữ focus, trả focus, hỏi lại khi còn nháp, hộp lồng, khoá gửi, lỗi giữ nháp đều có test. 409 phiên bản ghi là không hỗ trợ |
+| POS-24 | Đạt có ngoại lệ | Ngoại lệ: hộp thu nợ, hộp luồng bán, không có xung đột phiên bản |
+| POS-25 | Đạt | Ma trận 4 trạng thái × 34 trang. Rỗng phủ 5 màn trong ma trận |
+| POS-26 | Đạt | 108 test khổ màn + 4 test bàn phím xanh |
+
+### Bằng chứng nhánh · Sửa nhỏ đợt 2 (feat/pos-sua-nho-dot2, từ 52973b95)
+
+Chủ duyệt 22/12 (đợt 2). Mỗi việc một commit: 56afc9ab (RULE-7-F2/F3), d1027ca0 (SEC-04/05), 3813d489 (gói phát hành, /dev/api), 922bd0cc (MaxRequestScreen), f947e3e1 (baseline GATE-1 POS-SEC-08, ngoại lệ duy nhất chủ duyệt), ad00a5a4 (Test-PosRelease đọc bản rollback cũ chỉ theo cấu trúc; gỡ mục baseline GATE-5 jwt:zip đã hết khớp). dist build:hybrid commit cuối.
+
+| Lệnh | Kết quả |
+|---|---|
+| npm run check | xanh: tsc, ESLint, architecture 326 module 0 vòng, contract 43 call site, Vitest 165 tệp 1497/1497 |
+| npm run gates (PHP 8.2.29) · gates:test | 18/18 · 24/24. RULE-7 bỏ 21 mục baseline F2/F3; GATE-4 bỏ 10 mục (ajax-no-nonce log đăng xuất + 9 hook mồ côi); GATE-1 thêm đúng 1 mục p0-without-test:POS-SEC-08 |
+| run-gates --only GATE-5 --zip (ZIP mới) | PASS, 473 mục quét, 0 mới, 0 baseline cũ |
+| node --test check-api-contract, reconcile-pos, reconcile-fallback, trace-legacy-scripts · check-architecture | 17/17 · 5/5 |
+| check-wp-rest-contract.mjs | 88 thao tác có tài liệu khớp 92 đăng ký |
+| php -l toàn bộ PHP tracked | 194/194 không lỗi |
+| PHP chạy độc lập | test-legacy-route-parity 129 PASS (thêm 73 ca: trang cũ khớp bảng được đánh dấu chuyển về React, trang khác giữ template) · test-network-pos-permissions 17 · test-sec-log-hooks 102 · test-price-rules, test-promo-migrate, test-de-nghi-uu-tien-ton đạt · test-qr-relay 3/3 |
+| Vitest thietLap (maxRequest vòng đời 7 ca) | 29/29 nhiều lượt liền |
+| Playwright đầy đủ E2E_PORT=5282 --workers=3, 5 lượt liền (lượt 1 xoá node_modules/.vite) | 183/183 × 5 = 915/915, 0 trang trắng (gồm stock-max-lifecycle 3 test mới) |
+| npm run e2e:wp | 3/3 |
+| build:hybrid hai lần | trùng byte (băm cả cây dist de4e5456…), 149 tệp, manifest 136 mục, 137 tham chiếu, 0 thiếu; không còn chunk ApiCheckPage, 0 tệp chứa "dev/api" |
+| git archive (cây có dist mới) → thư mục tgs_pos → build-release.ps1 | ZIP 506 mục (bản trước 598), 0 mục docs/, SHA-256 EF4CDF1AC792E10D801B1153FE6C0B7A27B095688B29E15A65DD3F3772CE6BFE |
+| Test-PosRelease.Tests.ps1 · Test-PosRelease.ps1 -PreviousArchive (ZIP của 52973b95) | 7/7 · Archive verified 136 Vite entries (không JWT, không docs/, không màn dev) · Rollback verified 556 tệp |
+
+Chưa chạy (cần WordPress, không dùng WP multisite tạm vì agent khác đang dùng) — chạy lúc tích hợp: tests/test-security-matrix.php (xác nhận KNOWN SEC-04/05 về 0), mở trang quản trị mạng "Phân quyền POS" trên multisite thật, test-legacy-script-loader, test-mac-dinh-react, test-header-menu, test-plugin-lifecycle, các bộ REST (*-rest.php), test-*-wp.php.
+
+Phát hiện, chưa sửa (cần chủ quyết):
+- MSW còn trong bản hybrid: GET /pos/customers/check (nút "Tạo khách" ở LegacyCustomerSearch, màn bán) không có trong POS_MODULE_ROUTES nên bản hybrid đang trả bằng MSW. Gỡ MSW sẽ đổi hành vi màn bán (I-0). Giữ baseline RULE-4-F1.
+- check_payment_status (đường bán D002-6): nhận nonce cũ khi đã đăng nhập, có nhánh force_commit, không thấy nơi gọi. Ghi POS-SEC-09.
+- Nhật ký jsonl dựa vào .htaccess + index.html; nginx không đọc .htaccess. Dữ liệu ghi đã bỏ PII ngoài user id.
+- POS-TEST-05: không tái hiện được, chưa có nguyên nhân (xem REGRESSIONS.md).
+

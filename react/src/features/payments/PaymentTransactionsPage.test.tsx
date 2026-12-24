@@ -12,6 +12,10 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 afterEach(() => server.resetHandlers())
 
+// Đếm dòng / liên kết bằng truy vấn DOM trong bảng thay vì getAllByRole trên cả trang: ByRole tính lại vai trò + khả kiến của
+// ~700 ô mỗi lần gọi (và mỗi vòng waitFor), cả bộ test chạy song song có lúc chạm mốc 5 giây. Ý kiểm giữ nguyên.
+const tableRows = () => screen.getByRole('table').querySelectorAll('tr')
+
 const page = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -24,17 +28,18 @@ describe('màn giao dịch thanh toán', () => {
     page()
     expect(await screen.findByText(/Trang 1 \/ 2/)).toBeTruthy()
     expect(screen.getByText('57')).toBeTruthy()
-    const rows = screen.getAllByRole('row')
     // tiêu đề + 50 dòng + chân bảng
-    expect(rows).toHaveLength(52)
+    expect(tableRows()).toHaveLength(52)
     expect(screen.getByText('Tổng trang này')).toBeTruthy()
-    expect(screen.getAllByRole('link', { name: /Chi tiết/ })[0]!.getAttribute('href')).toMatch(/^https:\/\/map\.vietinbank\.vn\//)
+    const detail = [...screen.getByRole('table').querySelectorAll('a')].filter((a) => /Chi tiết/.test(a.textContent ?? ''))
+    expect(detail).toHaveLength(50)
+    expect(detail[0]!.getAttribute('href')).toMatch(/^https:\/\/map\.vietinbank\.vn\//)
     // Mã lỗi khác 00 hiện chính mã
     expect(screen.getAllByText('68').length).toBeGreaterThan(0)
 
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Phân trang' })).getByRole('button', { name: '2' }))
     expect(await screen.findByText(/Trang 2 \/ 2/)).toBeTruthy()
-    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(9))
+    await waitFor(() => expect(tableRows()).toHaveLength(9))
   })
 
   it('đổi số dòng / trang → về trang đầu', async () => {

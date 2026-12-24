@@ -6,7 +6,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-function Read-ReleaseManifest([string]$ZipPath) {
+# -Installed: the archive is the release already installed (rollback target). It was shipped under an older
+# content policy (e.g. it may still carry docs/), so only its structure is checked; the content policy
+# (no signed tokens, no docs/ or react/src, no developer page) applies to the candidate archive.
+function Read-ReleaseManifest([string]$ZipPath, [switch]$Installed) {
     $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $ZipPath).Path)
     try {
         $files = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -16,7 +19,13 @@ function Read-ReleaseManifest([string]$ZipPath) {
                 throw "Unexpected archive entry: $name"
             }
             if (-not $files.Add($name)) { throw "Duplicate archive entry: $name" }
-            if ($name -match '(?:^|/)(?:\.git|node_modules)(?:/|$)|^tgs_pos/(?:docs/view-framework|react/src)(?:/|$)') {
+            # Signed tokens (JWT: header.payload.signature, both JSON parts start with eyJ) must never ship.
+            if (-not $Installed -and $entry.Length -gt 0 -and $entry.Length -lt 20MB -and $name -match '\.(?:php|js|mjs|json|txt|text|md|html|css|ini|env|ya?ml|xml|ps1)$') {
+                $entryReader = [IO.StreamReader]::new($entry.Open())
+                try { $text = $entryReader.ReadToEnd() } finally { $entryReader.Dispose() }
+                if ($text -match 'eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}') { throw "Signed token in archive: $name" }
+            }
+            if ($name -match '(?:^|/)(?:\.git|node_modules)(?:/|$)' -or (-not $Installed -and $name -match '^tgs_pos/(?:docs|react/src)(?:/|$)')) {
                 throw "Development files in archive: $name"
             }
         }
@@ -33,6 +42,9 @@ function Read-ReleaseManifest([string]$ZipPath) {
             $reader.Dispose()
         }
         if (-not $manifest.'index.html'.file) { throw 'Missing Vite entry point' }
+        foreach ($key in $manifest.PSObject.Properties.Name) {
+            if (-not $Installed -and $key -match '^src/features/dev/') { throw "Developer page in release bundle: $key" }
+        }
         foreach ($chunk in $manifest.PSObject.Properties) {
             $info = $chunk.Value
             foreach ($asset in (@($info.file) + @($info.css) + @($info.assets))) {
@@ -60,7 +72,7 @@ $count = Read-ReleaseManifest $Archive
 Write-Output "Archive verified: $count Vite entries"
 
 if ($PreviousArchive) {
-    $null = Read-ReleaseManifest $PreviousArchive
+    $null = Read-ReleaseManifest $PreviousArchive -Installed
     $scratch = Join-Path ([IO.Path]::GetTempPath()) ('pos-rollback-' + [guid]::NewGuid().ToString('N'))
     $null = New-Item -ItemType Directory -Path $scratch
     try {

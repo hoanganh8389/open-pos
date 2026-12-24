@@ -7,7 +7,7 @@ import { resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import CategorySalesPage from './CategorySalesPage'
-import { GROUP_A, GROUP_B, GROUP_PARENT, SKU_A, SKU_B, line, order, renderPage, ret, seed } from './testFixtures'
+import { GROUP_A, GROUP_B, GROUP_PARENT, SKU_A, SKU_B, line, order, renderPage, ret, seed, trimCatalog } from './testFixtures'
 
 // Bán hàng theo danh mục: gom theo mã hàng (trả trừ số lượng, doanh thu âm), lọc nhóm hàng, kiểu hiển thị.
 
@@ -16,6 +16,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 beforeEach(async () => {
   resetDb()
+  trimCatalog()
   setScenarios([])
   setLatency(0)
   await exchangeTicket('test-ticket')
@@ -74,7 +75,7 @@ describe('CategorySalesPage', () => {
     expect(screen.getByRole('checkbox', { name: GROUP_A })).toBeChecked()
     await waitFor(() => expect(t.getByText('2 mặt hàng')).toBeInTheDocument())
     expect(screen.getByTestId('tong-revenue')).toHaveTextContent('250.000')
-  }, 15_000) // nhiều vòng gọi máy chủ giả: chạy cả bộ test máy bận có lúc quá 5 giây mặc định
+  })
 
   it('khoảng ngày quá 92 ngày: báo ở thanh lọc, không hiện bảng', async () => {
     renderPage(<CategorySalesPage />)
