@@ -84,7 +84,22 @@ foreach ($extra as [$name, $got, $want]) {
     $same ? $ok++ : $bad++;
 }
 
+// [2026-12-24 Võ Hoàng] Câu báo thu ngân: PHP (TGS_POS_Order_Rules::message) == pos-core ruleMessage trên tệp cau-bao.json (đóng góp)
+$msg = json_decode((string) file_get_contents(__DIR__ . '/golden-carts/cau-bao.json'), true);
+$msg_bad = [];
+if (!is_array($msg) || empty($msg['samples'])) {
+    $msg_bad[] = 'không đọc được cau-bao.json';
+} else {
+    if ($msg['messages'] !== TGS_POS_Order_Rules::MESSAGES) $msg_bad[] = 'bảng câu báo PHP khác TS (khoá / thứ tự / chữ)';
+    foreach ($msg['samples'] as [$code, $sku, $want]) {
+        $got = TGS_POS_Order_Rules::message($code, $sku);
+        if ($got !== $want) $msg_bad[] = "$code/$sku: PHP \"$got\" ≠ TS \"$want\"";
+    }
+}
+echo ($msg_bad ? '  FAIL ' : '  PASS ') . 'câu báo PHP == TS (' . count($msg['samples'] ?? []) . ' mẫu)' . ($msg_bad ? "\n       " . implode("\n       ", array_slice($msg_bad, 0, 5)) : '') . "\n";
+$msg_bad ? $bad++ : $ok++;
+
 ksort($codes);
 echo "\nMã lỗi gặp: " . json_encode($codes) . "\n";
-echo "Giỏ mẫu TS == PHP: {$ok} đạt, {$bad} lệch (" . count($golden['carts']) . " giỏ + " . count($extra) . " ca cố định)\n";
+echo "Giỏ mẫu TS == PHP: {$ok} đạt, {$bad} lệch (" . count($golden['carts']) . " giỏ + " . count($extra) . " ca cố định + câu báo)\n";
 exit($bad ? 1 : 0);

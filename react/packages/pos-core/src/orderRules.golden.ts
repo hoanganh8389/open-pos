@@ -12,6 +12,8 @@ import { toVnd } from './money'
 
 export const GOLDEN_SEED = 20261224
 export const GOLDEN_COUNT = 1000
+/** [2026-12-24 Võ Hoàng] Giỏ thêm cho quyền giảm tay / quà tay theo vai trò + lý do + hạ quà (chốt 24/12 ý 3), sinh từ hạt giống riêng (đóng góp). */
+export const GOLDEN_MANUAL_COUNT = 200
 
 export type GoldenCart = { id: string; ctx: Omit<RuleContext, 'catalog'>; draft: RuleDraft; expected: RuleResult }
 export type GoldenFile = { version: 1; seed: number; note: string; catalog: Record<string, RuleItem>; carts: GoldenCart[] }
@@ -170,6 +172,7 @@ export function goldenCarts(seed = GOLDEN_SEED, count = GOLDEN_COUNT): GoldenFil
     }
     carts.push({ id: `G${String(i).padStart(4, '0')}`, ctx, draft, expected: checkOrderDraft(draft, { ...ctx, catalog }) })
   }
+  carts.push(...manualCarts(catalog, seed))
   return {
     version: 1,
     seed,
@@ -177,4 +180,62 @@ export function goldenCarts(seed = GOLDEN_SEED, count = GOLDEN_COUNT): GoldenFil
     catalog,
     carts,
   }
+}
+
+// [2026-12-24 Võ Hoàng] G5 — giỏ quyền giảm tay / quà tay (chốt anh Hoàng 24/12 ý 3, theo chốt 04/12 NT-BH-087): có / không quyền, lý do thiếu /
+// toàn khoảng trắng / quá 200 ký tự, giảm 0đ (không phải giảm tay), quà `tay:` mà có chương trình (không phải quà tay), hạ quà chương trình
+// dưới mức có / không lý do. Hạt giống riêng: 1.000 giỏ đầu giữ nguyên (đóng góp)
+const LONG_REASON = 'Lý do rất dài '.repeat(15).slice(0, 201)
+
+function manualCarts(catalog: Record<string, RuleItem>, seed: number): GoldenCart[] {
+  const r = rng(seed + 7)
+  const skus = Object.keys(catalog).filter((k) => catalog[k]!.sellable && catalog[k]!.taxRate !== null && catalog[k]!.units[0]!.price !== null)
+  const reasons = ['Khách quen', 'Hàng móp', '', '   ', LONG_REASON, ' Cận date ']
+  const out: GoldenCart[] = []
+  for (let i = 1; i <= GOLDEN_MANUAL_COUNT; i++) {
+    const lines: RuleLine[] = []
+    const n = r.int(1, 3)
+    for (let k = 1; k <= n; k++) {
+      const sku = r.pick(skus)
+      const unit = catalog[sku]!.units[0]!
+      const qty = r.int(1, 3)
+      const line: RuleLine = { lineId: `M${k}`, sku, unitName: unit.unit, unitQty: qty, clientUnitPrice: unit.price ?? 0 }
+      const kind = r.next()
+      const reason = r.pick(reasons)
+      if (kind < 0.3) {
+        line.manualDiscount = r.chance(0.15) ? { kind: 'amount', value: 0 } : r.chance(0.5) ? { kind: 'percent', value: r.pick([5, 10, 50]) } : { kind: 'amount', value: Math.floor((unit.price ?? 0) * qty * 0.1) }
+        if (reason !== '' || r.chance(0.5)) line.manualReason = reason
+      } else if (kind < 0.6) {
+        line.isGift = true
+        line.clientUnitPrice = 0
+        line.giftKey = `tay:M${k}`
+        if (r.chance(0.2)) line.policyRef = { key: `CT${r.int(1, 9)}`, version: 1, line: 'gift' }
+        else if (r.chance(0.1)) line.promotionId = r.int(1, 99)
+        if (reason !== '' || r.chance(0.5)) line.manualReason = reason
+      } else if (kind < 0.7) {
+        // Dòng thường mang lý do quá dài (khuôn kế toán chặn mọi dòng lý do > 200 ký tự).
+        line.manualReason = r.chance(0.5) ? LONG_REASON : 'Ghi chú'
+      }
+      lines.push(line)
+    }
+    const due = expectedClientTotal(lines, catalog)
+    const draft: RuleDraft = {
+      lines,
+      payment: { mode: 'cash', cashGiven: due + r.pick([0, 1000]) },
+      clientTotal: due,
+      ...(r.chance(0.35)
+        ? {
+            giftEntitlements: Array.from({ length: r.int(1, 2) }, (_, k) => {
+              const entitled = r.int(1, 3)
+              const given = r.chance(0.6) ? r.int(0, entitled - 1) : entitled
+              const reason = r.pick(reasons)
+              return { policyKey: `CT${k + 1}`, sku: r.pick(skus), entitled, given, ...(reason !== '' || r.chance(0.5) ? { reason } : {}) }
+            }),
+          }
+        : {}),
+    }
+    const ctx: GoldenCart['ctx'] = { allowManual: r.chance(0.5), cashMethods: ['TM'], minTotal: 0 }
+    out.push({ id: `Q${String(i).padStart(4, '0')}`, ctx, draft, expected: checkOrderDraft(draft, { ...ctx, catalog }) })
+  }
+  return out
 }

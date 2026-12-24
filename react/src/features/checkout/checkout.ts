@@ -1,6 +1,6 @@
-import { CORE_VERSION, formatVnd, type Vnd } from '@tgs/pos-core'
+import { CORE_VERSION, checkOrderDraft, formatVnd, ruleMessage, type RuleDraft, type RuleItem, type Vnd } from '@tgs/pos-core'
 import { ApiError, LOCAL_VOUCHER_MESSAGE } from '@/api/client'
-import type { OrderDraft, PaymentDraft } from '@/api/types'
+import type { OrderDraft, PaymentDraft, Product } from '@/api/types'
 import { cleanInvoiceDraft, cleanReason, MANUAL_REASON_MAX, shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { draftLines, isManualGiftKey, selectionsOf, type PricedLine, type PricedTab } from '@/features/promotions/pricing'
 import { returnErrorMessage } from '@/features/returns/returnErrors'
@@ -41,6 +41,41 @@ export function localPayBlock(tab: InvoiceTab, payment: PaymentDraft, vouchers: 
   if ((payment.debt ?? 0) > 0) return 'Cửa hàng đang bán độc lập: không ghi nợ — khách trả đủ tiền mặt.'
   if (shipCollectAmount(tab, false) > 0) return 'Cửa hàng đang bán độc lập: không thu tiền ship thu hộ — chọn "Shop trả ship".'
   return null
+}
+
+// [2026-12-24 Võ Hoàng] G5 — kiểm trước bằng CÙNG luật máy chủ WP (pos-core orderRules == TGS_POS_Order_Rules, giỏ mẫu TS == PHP) (đóng góp)
+/** Product của danh mục máy bán → RuleItem (cùng cách TGS_POS_Local_Orders::rule_item). */
+export function ruleItemOf(p: Product): RuleItem {
+  const units = (p.units ?? []).map((u) => ({ unit: u.unit, ratio: u.ratio, price: u.price }))
+  if (!units.length && p.unitName) units.push({ unit: p.unitName, ratio: 1, price: p.price > 0 ? p.price : null })
+  return { sku: p.sku, taxRate: p.taxRate, sellable: true, units }
+}
+
+/**
+ * Shop nguồn `local`: chạy luật kiểm đơn của máy chủ WP ngay trên máy trước khi gửi, để thu ngân thấy lỗi (cùng câu báo RULE_MESSAGES)
+ * mà không tốn một vòng mạng. Danh mục trên máy thiếu mã nào thì KHÔNG đoán (trả null, máy chủ tự kiểm). Máy chủ vẫn kiểm lại tất cả.
+ * `allowManual` = bootstrap.manualPromo (WP tính theo vai trò, chốt 24/12 ý 3); `cashMethods` = mã hình thức tiền mặt của bootstrap.
+ */
+export function localRuleBlock(
+  draft: OrderDraft,
+  items: readonly Product[] | undefined,
+  opts: { allowManual: boolean; cashMethods: readonly string[]; minTotal: Vnd },
+): string | null {
+  if (!items) return null
+  const bySku = new Map(items.map((p) => [p.sku, p]))
+  const catalog: Record<string, RuleItem> = {}
+  for (const l of draft.lines) {
+    const p = bySku.get(l.sku)
+    if (!p) return null
+    catalog[l.sku] = ruleItemOf(p)
+  }
+  // Phần OrderDraft luật đọc — cùng TGS_POS_Local_Orders::rule_draft.
+  const src = draft as unknown as Record<string, unknown>
+  const ruleDraft = { lines: draft.lines, payment: draft.payment, clientTotal: draft.clientTotal } as Record<string, unknown>
+  for (const k of ['reservedCode', 'shipCollect', 'loyalty', 'giftEntitlements']) if (src[k] !== undefined && src[k] !== null) ruleDraft[k] = src[k]
+  const res = checkOrderDraft(ruleDraft as unknown as RuleDraft, { catalog, allowManual: opts.allowManual, cashMethods: opts.cashMethods, minTotal: opts.minTotal })
+  const first = res.issues[0]
+  return res.ok || !first ? null : ruleMessage(first.code, first.sku ?? '')
 }
 
 /** Lý do chưa cho thanh toán (null = được). Server vẫn kiểm lại; đây chỉ để báo sớm, đỡ một vòng mạng. */
