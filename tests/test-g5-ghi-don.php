@@ -148,6 +148,7 @@ $r = TGS_POS_Source_Mode::set($SITE, 'ketoan', $boss);
 check('còn ca mở → quản trị mạng không đổi được nguồn (409, chốt 24/12 ý 5)', is_wp_error($r) && $r->get_error_code() === 'tgs_pos_source_mode_shift_open' && TGS_POS_Source_Mode::get($SITE) === 'local');
 $r = TGS_POS_Source_Mode::set($SITE, 'local', $boss);
 check('đặt lại đúng nguồn đang có (không đổi) → không bị chặn', !is_wp_error($r));
+check('shop local: đường bán độc lập sẵn sàng (trang vỏ mở màn bán khi đã tắt bắt buộc nối kế toán)', TGS_POS_React_Shell::standalone_ready($SITE) === true);
 
 /* ---------------- đơn hợp lệ ---------------- */
 [, $d] = g5_rest('POST', '/pos/sequences/reserve', ['kind' => 'sale', 'deviceId' => 'MAY-1']);
@@ -267,6 +268,7 @@ check('sau chốt: không còn ca (404)', $st === 404);
 check('chốt lại ca đã chốt → 404', $st === 404, "$st");
 $r = TGS_POS_Source_Mode::set($SITE, 'ketoan', $boss);
 check('hết ca mở → quản trị mạng đổi được nguồn về ketoan', !is_wp_error($r) && TGS_POS_Source_Mode::get($SITE) === 'ketoan');
+check('về ketoan → đường bán độc lập không sẵn sàng (như trước G5)', TGS_POS_React_Shell::standalone_ready($SITE) === false);
 wp_set_current_user($staff);
 [$st, $d] = $post($draft());
 check('về ketoan → đường ghi WP đóng (409)', $st === 409 && ($d['code'] ?? '') === 'POS_SOURCE_KETOAN');
