@@ -126,8 +126,12 @@ foreach ($retiredFiles as $asset) {
 }
 expect(!is_file(TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php')
     && ($routes['pos-expiring.php'] ?? '') === 'expiring-products', 'Pos Expiring template is retired and maps to the React route');
-expect(str_contains($loader, "TGS_POS_React_Shell::redirect_retired('pos-expiring.php')")
-    && !str_contains($loader, 'templates/front/pos-expiring.php'), 'page-title router redirects Pos Expiring instead of returning a missing template');
+// Tích hợp đợt 2 (22/12): Pos Expiring goes through the same legacy-page table as every other retired page
+// (mark_retired_page → redirect_legacy_page → redirect_retired), no special case and no literal template path.
+expect(str_contains($loader, "array('', 'Pos Expiring', 'pos-expiring.php')")
+    && str_contains($loader, 'TGS_POS_React_Shell::mark_retired_page($matched)')
+    && !str_contains($loader, "redirect_retired('pos-expiring.php')")
+    && !str_contains($loader, 'templates/front/pos-expiring.php'), 'page-title router marks Pos Expiring like every retired page instead of returning a missing template');
 expect(!preg_match('/wp_enqueue_script\([^;]*(font-scale|auto-reload)/s', $loader), 'front loader no longer enqueues the font-scale or auto-reload script');
 foreach (['pos-theme-accent.php', 'pos-sidebar.php'] as $kept) {
     expect(is_file(TMDPOS_PLUGIN_PATH . "templates/front/partials/$kept"), "partial still used by the React shell is kept: $kept");
@@ -150,10 +154,9 @@ preg_match_all("/(?:TMDPOS_PLUGIN_PATH)\s*\.\s*'templates\/front\/([^'\$]+\.php)
 $missingLiteral = array_values(array_filter($literal[1], fn($f) => !is_file(TMDPOS_PLUGIN_PATH . 'templates/front/' . $f)));
 expect($missingLiteral === [], 'page_template filter hands no removed template path to WordPress' . ($missingLiteral ? ' (' . implode(', ', $missingLiteral) . ')' : ''));
 $real = array_values(array_filter($pages, fn($p) => is_file(TMDPOS_PLUGIN_PATH . 'templates/front/' . $p[3])));
-expect(count($real) === 1 && $real[0][3] === 'pos-expiring.php', 'only Pos Expiring still resolves to a real template');
+expect(count($real) === 0, 'no legacy POS page resolves to a real template any more (Pos Expiring retired 22/12)' . ($real ? ' (' . implode(', ', array_column($real, 3)) . ')' : ''));
 $withoutRoute = [];
 foreach ($pages as [$all, $slug, $title, $file]) {
-    if ($file === 'pos-expiring.php') continue;
     if ($file !== TGS_POS_React_Shell::LEGACY_SALE_TEMPLATE && !isset($routes[$file])) $withoutRoute[] = $file;
     $params = 'from=2026-12-01&to=2026-12-18';
     $before = simulate($file, $params);

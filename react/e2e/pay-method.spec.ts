@@ -28,7 +28,12 @@ test.describe('hình thức thanh toán bắt buộc chọn', () => {
     const method = page.getByLabel('Hình thức TT')
     await expect(method).not.toHaveValue('')
     await expect(method.locator('option:checked')).toHaveText('Tiền mặt (F7)')
+    // POS-TEST-05: F7 đổi ô ngay nhưng hộp tiền mặt chỉ mở sau bước kiểm giỏ (GET /pos/stock). Bấm Esc trước khi hộp mở thì
+    // hộp mở sau đó và che nút "Thêm hoá đơn" (trace w6-1: Esc 94249 ms, hộp xuất hiện 94614 ms). Chờ hộp mở rồi mới đóng.
+    const cash = page.getByRole('dialog', { name: 'Thanh toán tiền mặt' })
+    await expect(cash).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(cash).toBeHidden()
     await page.getByRole('button', { name: 'Thêm hoá đơn' }).click()
     await expect(method).toHaveValue('')
   })
