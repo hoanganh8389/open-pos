@@ -6,7 +6,7 @@ import { uuidv7 } from '@tgs/pos-core'
 import { bootstrapKey, useBootstrap } from '@/application/useBootstrap'
 import { ApiError, LOCAL_SOURCE, api } from '@/api/client'
 import { submitOrder, type SubmitOrderResult } from '@/api/orders'
-import type { Bootstrap, CreateOrderResult, Order, OrderDraft, PaymentDraft, ReturnOrder } from '@/api/types'
+import type { Bootstrap, CatalogSnapshot, CreateOrderResult, Order, OrderDraft, PaymentDraft, ReturnOrder } from '@/api/types'
 import { shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { flushCart, useCart } from '@/features/cart/store'
 import { posBranchScope } from '@/infrastructure/posBranchScope'
@@ -16,7 +16,7 @@ import { isPromoLimitError } from '@/features/promotions/promoLimits'
 import { buildLocalOrder } from '@/features/fallback/localOrder'
 import { canMirrorFallback, currentFallbackScope, saveToWp, useFallback } from '@/application/fallbackStore'
 import { POOL_WARN, useCodePool } from '@/features/fallback/codePool'
-import { buildDraft, classifyFailure, localBusinessDate, localPayBlock, precheck, type CheckoutFailure } from './checkout'
+import { buildDraft, classifyFailure, localBusinessDate, localPayBlock, localRuleBlock, precheck, type CheckoutFailure } from './checkout'
 
 // Điều phối chốt đơn trên màn bán hàng:
 //   pay()    : lần bấm mới → key mới, lưu key + đơn vào tab (khoá tab) rồi gửi.
@@ -105,6 +105,13 @@ export function useCheckout(nameOf: (sku: string) => string) {
     }
   }
 
+  /** Danh mục máy đang dùng (bản lưu của useCatalog, đúng phiên bản bootstrap nếu có). */
+  function cachedCatalog(data: Bootstrap) {
+    const hits = queryClient.getQueriesData<CatalogSnapshot>({ queryKey: ['catalog', 'snapshot', posBranchScope(scope[1])] })
+    const exact = hits.find(([k, v]) => v && k[3] === (data.catalogVersion ?? null))
+    return (exact ?? hits.find(([, v]) => v))?.[1]?.items
+  }
+
   /** `vouchers`: mã voucher TGS / hãng đã áp (NT-BH-026); `priced` đã trừ voucher TGS, khách trả phần còn lại sau voucher hãng. */
   function pay(tab: InvoiceTab, rawPayment: PaymentDraft, priced?: PricedTab, vouchers: readonly string[] = []) {
     if (isPending() || useCart.getState().tabs.find(current => current.id === tab.id)?.checkoutAttempt) return
@@ -149,6 +156,15 @@ export function useCheckout(nameOf: (sku: string) => string) {
       vouchers,
     )
     const scopedDraft = { ...draft, branchCode: data.branch.code }
+    // [2026-12-24 Võ Hoàng] G5 — shop nguồn `local`: cùng luật máy chủ WP chạy trên máy, báo lỗi trước khi gửi (cùng câu báo) (đóng góp)
+    if (LOCAL_SOURCE && !fallback) {
+      const block = localRuleBlock(scopedDraft, cachedCatalog(data), {
+        allowManual: data.manualPromo === true,
+        cashMethods: data.paymentMethods.filter((m) => m.kind === 'cash').map((m) => m.code),
+        minTotal: data.minTotal,
+      })
+      if (block) return void toast.error(block)
+    }
     if (fallback && priced) return void runCheckout(() => sellFallback(tab.id, key, scopedDraft, priced, tab.customer))
     startCheckout(tab.id, key, scopedDraft, priced)
     void runCheckout(() => send(tab.id, key, scopedDraft))

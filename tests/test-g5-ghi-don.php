@@ -12,7 +12,9 @@ if (PHP_SAPI !== 'cli') exit;
  * (phiếu bán / xuất / thu), tồn trừ, dòng đơn, hộp thư đi một dòng mang số WP + offlineCreatedAt; gửi trùng → 200 Idempotent-Replayed, không
  * ghi thêm; luật (tổng lệch 1 đồng, giá đổi, QR, voucher, giảm tay, số BH kế toán, chưa khai thuế) → 422 không ghi gì, không tốn số;
  * thiếu tồn 409; ĐVT thùng trừ đúng tỉ lệ; số của máy khác / dải hết hạn → vẫn bán bằng số mới; kênh lạ 400; bản sao kế toán cùng khoá
- * không ghi đè đơn gốc; bootstrap của shop local đọc ca + số của WP.
+ * không ghi đè đơn gốc; bootstrap của shop local đọc ca + số của WP; quyền giảm tay / quà tay theo vai trò WP (chốt 24/12 ý 3: chưa cấp
+ * 422, cấp 201 + ghi chú dòng, lý do, hạ quà bắt lý do, vai trò shop khác không tính, manualPromoAll của kế toán); BH17 bắt buộc mở ca →
+ * bootstrap openShift null, đơn 409 SHIFT_NOT_OPEN, mở ca rồi bán được.
  */
 require __DIR__ . '/g5-test-lib.php';
 
@@ -266,6 +268,97 @@ check('chốt ca → báo cáo, chênh lệch −2.000', $st === 200 && ($d['dat
 check('sau chốt: không còn ca (404)', $st === 404);
 [$st] = g5_rest('POST', '/pos/shifts/close', ['shiftId' => $shift, 'countedCash' => 1]);
 check('chốt lại ca đã chốt → 404', $st === 404, "$st");
+
+/* ---------------- quyền giảm tay / quà tay theo vai trò WP (chốt 24/12 ý 3) ---------------- */
+$M = 'TGS_POS_Local_Manual';
+$orig_roles = get_site_option($M::OPTION, null);
+$orig_log = get_site_option($M::LOG, null);
+delete_site_option($M::OPTION);
+delete_site_option($M::LOG);
+check('quyền giảm tay: mặc định không vai trò nào → nhân viên không có quyền', $M::roles() === [] && $M::allowed($staff) === false && $M::allowed($boss) === false);
+$r = $M::set_roles(['tmd_pos_user'], $staff);
+check('nhân viên shop tự cấp quyền → từ chối (403), không đổi', is_wp_error($r) && $r->get_error_code() === 'tgs_pos_manual_roles_forbidden' && $M::roles() === []);
+$r = $M::set_roles(['tmd_pos_user', 'vai-tro-khong-co'], $boss);
+check('vai trò lạ → từ chối cả lượt (422), không đổi', is_wp_error($r) && $r->get_error_code() === 'tgs_pos_manual_roles_invalid' && $M::roles() === []);
+$md = $draft(['lines' => [['lineId' => 'm1', 'sku' => 'G5T-SP1', 'unitName' => 'Hộp', 'unitQty' => 1, 'clientUnitPrice' => 108000, 'manualDiscount' => ['kind' => 'amount', 'value' => 8000], 'manualReason' => '  khách quen  ']],
+    'clientTotal' => 100000, 'payment' => ['mode' => 'cash', 'cashGiven' => 100000]]);
+[$st, $d] = $post($md);
+check('chưa cấp: giảm tay → 422 MANUAL_DISCOUNT, câu báo như máy bán (RULE_MESSAGES)', $st === 422 && ($d['code'] ?? '') === 'MANUAL_DISCOUNT' && ($d['error']['message'] ?? '') === TGS_POS_Order_Rules::message('MANUAL_DISCOUNT', 'G5T-SP1'), "$st " . wp_json_encode($d));
+[, $d] = g5_rest('GET', '/pos/bootstrap', null, ['X-Device-Id' => 'MAY-1']);
+check('chưa cấp: bootstrap shop local manualPromo = false', ($d['data']['manualPromo'] ?? null) === false);
+$r = $M::set_roles(['tmd_pos_user'], $boss);
+$log = $M::log();
+check('quản trị mạng cấp vai trò tmd_pos_user → lưu + nhật ký (người, cũ → mới)', !is_wp_error($r) && $M::roles() === ['tmd_pos_user'] && ($log[0]['user'] ?? 0) === $boss && $log[0]['from'] === [] && $log[0]['to'] === ['tmd_pos_user'], wp_json_encode([$r, $log]));
+$M::set_roles(['tmd_pos_user'], $boss);
+check('lưu lại đúng danh sách cũ → không thêm dòng nhật ký', count($M::log()) === 1);
+check('có quyền = vai trò Ở SHOP ĐANG BÁN: nhân viên được, quản trị mạng (administrator, không trong danh sách) không tự có', $M::allowed($staff) === true && $M::allowed($boss) === false);
+switch_to_blog(1);
+check('vai trò ở shop khác không tính: nhân viên không có vai trò ở site 1 → không có quyền ở đó', $M::allowed($staff) === false);
+restore_current_blog();
+[, $d] = g5_rest('GET', '/pos/bootstrap', null, ['X-Device-Id' => 'MAY-1']);
+check('đã cấp: bootstrap shop local manualPromo = true', ($d['data']['manualPromo'] ?? null) === true);
+[$st, $d] = $post($md);
+$ml = $d['data']['order']['lines'][0] ?? [];
+check('đã cấp: giảm tay 8.000 (không trần) → 201, tổng 100.000, ghi chú dòng "Giảm tay: khách quen" như kế toán', $st === 201 && ($d['data']['order']['total'] ?? 0) === 100000 && ($ml['note'] ?? '') === 'Giảm tay: khách quen', "$st " . substr(wp_json_encode($d), 0, 600));
+$ob = $wpdb->get_row($wpdb->prepare('SELECT payload FROM ' . $A::table('outbox') . ' WHERE ref_id = %s', $md['id']), ARRAY_A);
+$pl = $ob ? json_decode($ob['payload'], true) : [];
+check('hộp thư đi mang manualDiscount + lý do (kế toán hạch toán như KM, mã lý do riêng)', ($pl['draft']['lines'][0]['manualDiscount']['value'] ?? 0) === 8000 && trim((string) ($pl['draft']['lines'][0]['manualReason'] ?? '')) === 'khách quen');
+[$st, $d] = $post($draft(['lines' => [['lineId' => 'm1', 'sku' => 'G5T-SP1', 'unitName' => 'Hộp', 'unitQty' => 1, 'clientUnitPrice' => 108000, 'manualDiscount' => ['kind' => 'amount', 'value' => 8000], 'manualReason' => '   ']], 'clientTotal' => 100000]));
+check('đã cấp nhưng lý do toàn khoảng trắng → 422 MANUAL_REASON_REQUIRED', $st === 422 && ($d['code'] ?? '') === 'MANUAL_REASON_REQUIRED', "$st");
+[$st, $d] = $post($draft(['lines' => [['lineId' => 'm1', 'sku' => 'G5T-SP1', 'unitName' => 'Hộp', 'unitQty' => 1, 'clientUnitPrice' => 108000, 'manualDiscount' => ['kind' => 'amount', 'value' => 8000], 'manualReason' => str_repeat('ă', 201)]], 'clientTotal' => 100000]));
+check('lý do 201 ký tự → 422 MANUAL_REASON_TOO_LONG', $st === 422 && ($d['code'] ?? '') === 'MANUAL_REASON_TOO_LONG', "$st");
+$gd = $draft(['lines' => [['lineId' => 'm1', 'sku' => 'G5T-SP1', 'unitName' => 'Hộp', 'unitQty' => 1, 'clientUnitPrice' => 108000],
+    ['lineId' => 'q1', 'sku' => 'G5T-SP1', 'unitName' => 'Hộp', 'unitQty' => 1, 'clientUnitPrice' => 0, 'isGift' => true, 'giftKey' => 'tay:1', 'manualReason' => 'đền hàng móp']],
+    'clientTotal' => 108000, 'payment' => ['mode' => 'cash', 'cashGiven' => 108000]]);
+[$st, $d] = $post($gd);
+$gl = $d['data']['order']['lines'][1] ?? [];
+check('đã cấp: quà tay (giftKey tay:…) → 201, dòng quà 0đ, ghi chú "Quà ngoài CTKM: đền hàng móp"', $st === 201 && ($gl['amount'] ?? -1) === 0 && ($gl['note'] ?? '') === 'Quà ngoài CTKM: đền hàng móp', "$st " . substr(wp_json_encode($d), 0, 600));
+[$st, $d] = $post($draft(['giftEntitlements' => [['policyKey' => 'BH18-1', 'sku' => 'G5T-SP2', 'given' => 0, 'entitled' => 1]]]));
+check('hạ quà chương trình (given < entitled) không lý do → 422 GIFT_SHORT_REASON_REQUIRED', $st === 422 && ($d['code'] ?? '') === 'GIFT_SHORT_REASON_REQUIRED', "$st " . wp_json_encode($d));
+$M::set_roles([], $boss);
+[$st, $d] = $post($draft(['giftEntitlements' => [['policyKey' => 'BH18-1', 'sku' => 'G5T-SP2', 'given' => 0, 'entitled' => 1, 'reason' => 'khách không lấy']]]));
+check('hạ quà có lý do → 201 kể cả khi không có quyền giảm tay (như kế toán)', $st === 201, "$st " . substr(wp_json_encode($d), 0, 300));
+[$st, $d] = $post(array_merge($gd, ['id' => sprintf('a5e%05d-0000-4000-8000-000000000000', 90001)]));
+check('thu lại quyền → quà tay bị chặn lại (422 MANUAL_DISCOUNT)', $st === 422 && ($d['code'] ?? '') === 'MANUAL_DISCOUNT', "$st");
+
+/* ---------------- bắt buộc mở ca (BH17 requireOpenShift) + "mọi người" giảm tay từ kế toán ---------------- */
+$sst = $wpdb->base_prefix . 'tgs_acc_md_sale_setting';
+$sst_bak = $sst . '_g5bak';
+$had_sst = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $sst));
+if ($had_sst) $wpdb->query("RENAME TABLE `{$sst}` TO `{$sst_bak}`");
+$wpdb->query("CREATE TABLE `{$sst}` (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, source VARCHAR(16) NOT NULL DEFAULT 'ketoan', source_code VARCHAR(191) NOT NULL,
+        version INT UNSIGNED NOT NULL DEFAULT 1, content_hash CHAR(64) NOT NULL DEFAULT '', tenant_ref VARCHAR(64) NOT NULL DEFAULT '',
+        scope_type VARCHAR(8) NOT NULL DEFAULT '', branch_code VARCHAR(32) NOT NULL DEFAULT '', setting_group VARCHAR(32) NOT NULL DEFAULT '',
+        return_days INT NULL, return_cross_shop TINYINT(1) NULL, features TEXT NULL, sale_warehouse VARCHAR(32) NULL, gift_warehouse VARCHAR(32) NULL,
+        gift_issue VARCHAR(255) NULL, payload LONGTEXT NULL, is_deleted TINYINT(1) NOT NULL DEFAULT 0, deleted_at DATETIME NULL, created_at DATETIME NULL,
+        updated_at DATETIME NULL, pulled_at DATETIME NULL, PRIMARY KEY (id), UNIQUE KEY source_code (source, source_code), KEY is_deleted (is_deleted)
+    ) " . $wpdb->get_charset_collate());
+$feat = ['customerEdit' => false, 'stockOthers' => false, 'manualPromoAll' => false, 'sellOnCredit' => false, 'onlineOrders' => false, 'invoiceHold' => false, 'shipCollect' => false];
+$wpdb->insert($sst, ['source_code' => 'G5TT|pos', 'tenant_ref' => 'G5TT', 'scope_type' => 'tenant', 'setting_group' => 'pos', 'features' => wp_json_encode($feat),
+    'payload' => wp_json_encode(['tenant' => 'G5TT', 'scope' => 'tenant', 'values' => ['requireOpenShift' => true]])]);
+[$st, $d] = g5_rest('GET', '/pos/bootstrap', null, ['X-Device-Id' => 'MAY-1']);
+check('BH17 bắt buộc mở ca, chưa có ca WP → bootstrap requireOpenShift true, openShift null', ($d['data']['requireOpenShift'] ?? null) === true && array_key_exists('openShift', $d['data'] ?? []) && $d['data']['openShift'] === null, "$st " . substr(wp_json_encode($d['data'] ?? $d), 0, 300));
+$before = [$count('local_orders'), $count('outbox')];
+[$st, $d] = $post($draft());
+check('bắt buộc mở ca, chưa mở → 409 SHIFT_NOT_OPEN, không ghi đơn / hộp thư', $st === 409 && ($d['code'] ?? '') === 'SHIFT_NOT_OPEN' && [$count('local_orders'), $count('outbox')] === $before, "$st " . wp_json_encode($d));
+[$st, $d] = g5_rest('POST', '/pos/shifts/open', ['openingCash' => 0]);
+$shift2 = $d['data']['id'] ?? '';
+$d5 = $draft(['lines' => [['lineId' => 'l1', 'sku' => 'G5T-SP1', 'unitName' => 'Hộp', 'unitQty' => 1, 'clientUnitPrice' => 108000]], 'clientTotal' => 108000, 'payment' => ['mode' => 'cash', 'cashGiven' => 108000]]);
+[$st5, $d] = $post($d5);
+check("mở ca rồi bán → 201, đơn thuộc ca mới", $st5 === 201 && ($d["data"]["order"]["shiftId"] ?? "") === $shift2 && $shift2 !== "", "$st5 $shift2 " . wp_json_encode($d));
+$wpdb->update($sst, ['features' => wp_json_encode(['manualPromoAll' => true] + $feat)], ['source_code' => 'G5TT|pos']);
+[, $d] = g5_rest('GET', '/pos/bootstrap', null, ['X-Device-Id' => 'MAY-1']);
+check('kế toán bật "mọi người được giảm tay" (manualPromoAll) → shop local manualPromo = true dù vai trò chưa được chọn', ($d['data']['manualPromo'] ?? null) === true && $M::roles() === []);
+[$st, $d] = $post(array_merge($gd, ['id' => sprintf('a5e%05d-0000-4000-8000-000000000000', 90002)]));
+check('manualPromoAll → quà tay ghi được (201)', $st === 201, "$st");
+[, $d] = g5_rest('GET', '/pos/shifts/current');
+[$st] = g5_rest('POST', '/pos/shifts/close', ['shiftId' => $shift2, 'countedCash' => (int) ($d['data']['expectedCash'] ?? 0)]);
+check('chốt ca thứ hai', $st === 200, "$st");
+$wpdb->query("DROP TABLE `{$sst}`");
+if ($had_sst) $wpdb->query("RENAME TABLE `{$sst_bak}` TO `{$sst}`");
+if ($orig_roles === null) delete_site_option($M::OPTION); else update_site_option($M::OPTION, $orig_roles);
+if ($orig_log === null) delete_site_option($M::LOG); else update_site_option($M::LOG, $orig_log);
 $r = TGS_POS_Source_Mode::set($SITE, 'ketoan', $boss);
 check('hết ca mở → quản trị mạng đổi được nguồn về ketoan', !is_wp_error($r) && TGS_POS_Source_Mode::get($SITE) === 'ketoan');
 check('về ketoan → đường bán độc lập không sẵn sàng (như trước G5)', TGS_POS_React_Shell::standalone_ready($SITE) === false);

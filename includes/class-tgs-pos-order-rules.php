@@ -21,6 +21,77 @@ final class TGS_POS_Order_Rules
     const MAX_QTY = 100000;
     /** Số phiếu kế toán (BH10 BH + yyMM + 6 số, BH11 TL…): đường POS không nhận (ADR G0 §5). */
     const KETOAN_CODE_PATTERN = '/^(BH|TL)\d{10}$/';
+    /** Lý do giảm tay / quà tay / hạ quà: tối đa 200 ký tự (UTF-16 như JS) sau khi bỏ khoảng trắng hai đầu — như kế toán schema.ts. */
+    const REASON_MAX = 200;
+    const MANUAL_GIFT_PREFIX = 'tay:';
+
+    // [2026-12-24 Võ Hoàng] G5 — câu báo theo mã luật, CÙNG bảng RULE_MESSAGES của pos-core (tests/golden-carts/cau-bao.json giữ khớp) (đóng góp)
+    const MESSAGES = [
+        'EMPTY_ORDER' => 'Đơn chưa có hàng.',
+        'QTY_INVALID' => 'Số lượng không hợp lệ',
+        'NOT_SELLABLE' => 'Mã không bán được ở cửa hàng',
+        'TAX_NOT_DECLARED' => 'Mã chưa khai thuế suất',
+        'UNIT_UNKNOWN' => 'Đơn vị tính không có trong danh mục',
+        'NO_PRICE' => 'Mã chưa có giá bán',
+        'PRICE_CHANGED' => 'Giá đã đổi — tải lại danh mục',
+        'GIFT_WITHOUT_POLICY' => 'Quà không thuộc chương trình',
+        'MANUAL_DISCOUNT' => 'Tài khoản này chưa được giảm tay / tặng quà ngoài chương trình khuyến mại — nhờ người có quyền, hoặc bỏ dòng đó',
+        'MANUAL_REASON_REQUIRED' => 'Giảm tay / quà tay cần lý do',
+        'MANUAL_REASON_TOO_LONG' => 'Lý do tối đa 200 ký tự',
+        'GIFT_SHORT_REASON_REQUIRED' => 'Hạ quà dưới mức chương trình cần lý do',
+        'DISCOUNT_INVALID' => 'Tiền giảm không hợp lệ',
+        'PROMO_QTY_INVALID' => 'Số lượng khuyến mãi không hợp lệ',
+        'TOTAL_MISMATCH' => 'Tổng tiền máy tính khác tổng cửa hàng tính lại — tải lại danh mục.',
+        'BELOW_MIN_TOTAL' => 'Đơn dưới giá trị tối thiểu.',
+        'PAYMENT_METHOD_NOT_ALLOWED' => 'Chế độ bán độc lập hiện chỉ nhận tiền mặt.',
+        'CASH_INSUFFICIENT' => 'Tiền khách đưa chưa đủ.',
+        'PAYMENT_MISMATCH' => 'Các phần thanh toán không khớp tổng đơn.',
+        'DEBT_NOT_ALLOWED' => 'Không bán nợ.',
+        'VOUCHER_NOT_AVAILABLE' => 'Voucher / đổi điểm tạm chưa dùng được ở chế độ bán độc lập.',
+        'SHIP_COLLECT_NOT_ALLOWED' => 'Chưa thu hộ tiền ship ở chế độ bán độc lập.',
+        'CODE_FROM_KETOAN' => 'Số phiếu của phần mềm kế toán không dùng ở đây.',
+    ];
+
+    /** Câu báo cho một lỗi luật (cùng cách ghép với pos-core ruleMessage). */
+    public static function message($code, $sku = '')
+    {
+        $text = self::MESSAGES[$code] ?? 'Đơn không hợp lệ.';
+        $sku = (string) $sku;
+        if ($sku !== '' && substr($text, -1) !== '.') return $text . ': ' . $sku . '.';
+        return substr($text, -1) === '.' ? $text : $text . '.';
+    }
+
+    /** Quà tay (như kế toán isManualGift): quà giftKey `tay:…`, không policyRef / promotionId. */
+    public static function is_manual_gift(array $l)
+    {
+        return ($l['isGift'] ?? null) === true && isset($l['giftKey']) && is_string($l['giftKey']) && strpos($l['giftKey'], self::MANUAL_GIFT_PREFIX) === 0
+            && !isset($l['policyRef']) && !isset($l['promotionId']);
+    }
+
+    /** Giảm tay (như kế toán isManualDiscount): dòng hàng có tiền / % giảm nhập tay > 0. */
+    public static function is_manual_discount(array $l)
+    {
+        return ($l['isGift'] ?? null) !== true && isset($l['manualDiscount']) && is_array($l['manualDiscount'])
+            && self::num($l['manualDiscount']['value'] ?? null) && $l['manualDiscount']['value'] > 0;
+    }
+
+    /** Lý do bỏ khoảng trắng hai đầu như String.prototype.trim của JS ('' = chưa có). */
+    public static function reason_of($v)
+    {
+        if (!is_string($v)) return '';
+        $ws = '[\t\n\x0B\f\r \x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]';
+        $t = preg_replace('/^' . $ws . '+|' . $ws . '+$/u', '', $v);
+        return $t === null ? trim($v) : $t;
+    }
+
+    /** Độ dài chuỗi UTF-8 theo đơn vị UTF-16 (String.length của JS) — chạy được cả khi không có mbstring (php -n). */
+    public static function js_length($s)
+    {
+        $s = (string) $s;
+        $cp = preg_match_all('/./su', $s);
+        if ($cp === false) return strlen($s);
+        return $cp + (int) preg_match_all('/[\x{10000}-\x{10FFFF}]/u', $s);
+    }
 
     /**
      * @param array $draft phần OrderDraft: lines, payment, clientTotal, reservedCode?, shipCollect?, loyalty?
@@ -44,6 +115,15 @@ final class TGS_POS_Order_Rules
         if (isset($draft['reservedCode']) && is_string($draft['reservedCode']) && preg_match(self::KETOAN_CODE_PATTERN, strtoupper(trim($draft['reservedCode'])))) $add('CODE_FROM_KETOAN');
         if (isset($draft['loyalty']) && is_array($draft['loyalty']) && isset($draft['loyalty']['redeem']) && is_array($draft['loyalty']['redeem']) && count($draft['loyalty']['redeem']) > 0) $add('VOUCHER_NOT_AVAILABLE');
         if (isset($draft['shipCollect']) && is_array($draft['shipCollect']) && self::num($draft['shipCollect']['amount'] ?? null) && $draft['shipCollect']['amount'] > 0) $add('SHIP_COLLECT_NOT_ALLOWED');
+        // Hạ quà chương trình dưới mức: bắt lý do, KHÔNG cần quyền (NT-BH-087 C6, chốt 04/12).
+        $ents = isset($draft['giftEntitlements']) && is_array($draft['giftEntitlements']) && array_values($draft['giftEntitlements']) === $draft['giftEntitlements'] ? $draft['giftEntitlements'] : [];
+        foreach ($ents as $g) {
+            if (!is_array($g) || !self::num($g['given'] ?? null) || !self::num($g['entitled'] ?? null) || $g['given'] >= $g['entitled']) continue;
+            $r = self::reason_of($g['reason'] ?? null);
+            $sku = isset($g['sku']) && is_string($g['sku']) ? $g['sku'] : '';
+            if ($r === '') $issues[] = ['code' => 'GIFT_SHORT_REASON_REQUIRED', 'sku' => $sku];
+            elseif (self::js_length($r) > self::REASON_MAX) $issues[] = ['code' => 'MANUAL_REASON_TOO_LONG', 'sku' => $sku];
+        }
 
         foreach (array_slice($lines, 0, self::MAX_LINES) as $l) {
             if (!is_array($l)) {
@@ -74,10 +154,11 @@ final class TGS_POS_Order_Rules
                 continue;
             }
             $gift = ($l['isGift'] ?? null) === true;
-            $manual_gift = $gift && isset($l['giftKey']) && is_string($l['giftKey']) && strpos($l['giftKey'], 'tay:') === 0;
-            $has_manual = isset($l['manualDiscount']) || $manual_gift;
+            $manual_gift = self::is_manual_gift($l);
+            $has_manual = $manual_gift || self::is_manual_discount($l);
             if ($has_manual && !$allow_manual) $add('MANUAL_DISCOUNT', $l);
-            if ($has_manual && !(isset($l['manualReason']) && is_string($l['manualReason']) && trim($l['manualReason']) !== '')) $add('MANUAL_REASON_REQUIRED', $l);
+            if ($has_manual && self::reason_of($l['manualReason'] ?? null) === '') $add('MANUAL_REASON_REQUIRED', $l);
+            if (self::js_length(self::reason_of($l['manualReason'] ?? null)) > self::REASON_MAX) $add('MANUAL_REASON_TOO_LONG', $l);
 
             $tax_rate = array_key_exists('taxRate', $item) ? $item['taxRate'] : null;
             if ($gift) {
@@ -222,7 +303,7 @@ final class TGS_POS_Order_Rules
         $seen = [];
         $out = [];
         foreach ($issues as $i) {
-            $k = $i['code'] . '|' . (isset($i['lineId']) && is_scalar($i['lineId']) ? (string) $i['lineId'] : '');
+            $k = $i['code'] . '|' . (isset($i['lineId']) && is_scalar($i['lineId']) ? (string) $i['lineId'] : '') . '|' . (isset($i['sku']) && is_scalar($i['sku']) ? (string) $i['sku'] : '');
             if (isset($seen[$k])) continue;
             $seen[$k] = true;
             $out[] = $i;
