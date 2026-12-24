@@ -176,7 +176,7 @@ export function LegacyCustomerSearch({ ref }: { ref?: Ref<HTMLInputElement> }) {
                 onClick={() => choose(x)}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="pos-compact-customer-dropdown__name">{x.name || 'Khách hàng'}</span>
+                  <span className="pos-compact-customer-dropdown__name" title={x.name || undefined}>{x.name || 'Khách hàng'}</span>
                   {x.orderCount > 0 && <span className="pos-compact-customer-dropdown__count">{x.orderCount} đơn</span>}
                 </div>
                 <div className="pos-compact-customer-dropdown__meta">

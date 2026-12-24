@@ -2537,6 +2537,10 @@
     .pos-compact-customer-search__input {
         padding-left: 30px !important;
         height: 50px !important;
+        /* [2026-12-24 Võ Hoàng] tên / SĐT khách dài: cắt có dấu … thay vì cụt chữ (nghiệm thu G5) (đóng góp) */
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        overflow: hidden;
     }
 
     .pos-compact-customer-search__clear,
@@ -2654,6 +2658,10 @@
         font-size: 11px;
         font-weight: 600;
         color: #111827;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .pos-compact-customer-dropdown__meta {
