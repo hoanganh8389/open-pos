@@ -93,6 +93,15 @@ function bankMatch(p: FakeQrPayment): 'match' | 'mismatch' | null {
 export const qrGatewayHandlers = [
   // Cổng QR dùng được (đặt trước '/:orderId' để không bị nhận nhầm là mã đơn).
   http.get(qrGatewayUrl('/ready'), () => HttpResponse.json({ ready: true })),
+  // [2026-12-24 04:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-137: QR trên bill đơn ship ghi nợ (bản WP dựng bằng TTCK_Banks::vietqr_payload) (đóng góp)
+  http.get(qrGatewayUrl('/bill'), ({ request }) => {
+    const u = new URL(request.url)
+    const code = (u.searchParams.get('code') ?? '').replace(/[^A-Za-z0-9-]/g, '').toUpperCase()
+    const amount = Number(u.searchParams.get('amount') ?? 0)
+    if (!code || !(amount > 0)) return wpError(422, 'invalid', 'Thiếu mã đơn hoặc số tiền.')
+    const content = `TT ${code}`
+    return HttpResponse.json({ payload: `000201010212FAKE${amount}${content.replace(/ /g, '')}6304ABCD`, content, amount, ...BANK })
+  }),
   http.post(qrGatewayUrl('/__bank'), async ({ request }) => {
     const b = (await request.json()) as { description: string; amount: number }
     db.bankTxns.unshift({ id: `FT${Date.now()}`, description: b.description, amount: b.amount, time: new Date().toISOString() })

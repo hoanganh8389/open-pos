@@ -198,4 +198,14 @@ describe('đơn QR chuyển khoản', () => {
     await api.post(`/pos/orders/${other.order.id}/cancel`, {}, { idempotencyKey: uuidv7() })
     expect(await codeOf(api.post('/pos/payments/qr/notify', { orderId: other.order.id, paymentRef: other.session.paymentId, amount: other.order.total, paidAt: new Date().toISOString() }))).toBe('CONFLICT')
   })
+
+  // [2026-12-24 04:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-137: QR trên bill đơn ship ghi nợ — chỉ đọc, không tạo thanh toán ở cổng (đóng góp)
+  it('NT-BH-137: GET /qr/bill trả chuỗi VietQR + nội dung "TT <mã đơn>" + số tiền; không tạo bản ghi thanh toán; thiếu tiền → 422', async () => {
+    const before = db.qrPayments.size
+    const b = await qrGateway.bill('HD-CH01-000123', 330000)
+    expect(b).toMatchObject({ content: 'TT HD-CH01-000123', amount: 330000, accountNo: expect.any(String) })
+    expect(b.payload.startsWith('000201')).toBe(true)
+    expect(db.qrPayments.size).toBe(before)
+    await expect(qrGateway.bill('HD1', 0)).rejects.toMatchObject({ status: 422 })
+  })
 })

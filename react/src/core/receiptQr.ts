@@ -18,8 +18,9 @@ export function einvoiceLookupLink(pageUrl: string | undefined, orderId: string)
   return `${pageUrl}${pageUrl.includes('?') ? '&' : '?'}d=${code}`
 }
 
-/** SVG của mã QR (mức sửa lỗi M, lề 2 ô), co giãn theo khung chứa. Ô đen vẽ một path cho nhẹ. */
-export function qrSvg(text: string): string {
+/** SVG của mã QR (mức sửa lỗi M, lề 2 ô), co giãn theo khung chứa. Ô đen vẽ một path cho nhẹ. `label`: chữ cho trình đọc màn hình. */
+// [2026-12-24 04:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-137: thêm nhãn để dùng cho QR chuyển khoản trên bill (đóng góp)
+export function qrSvg(text: string, label = 'Mã QR xem hoá đơn điện tử'): string {
   const qr = qrcode(0, 'M')
   qr.addData(text, 'Byte')
   qr.make()
@@ -32,5 +33,5 @@ export function qrSvg(text: string): string {
       if (qr.isDark(r, c)) d += `M${c + margin} ${r + margin}h1v1h-1z`
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="Mã QR xem hoá đơn điện tử"><rect width="${size}" height="${size}" fill="white"/><path d="${d}" fill="black"/></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="${label.replace(/[&<>"]/g, '')}"><rect width="${size}" height="${size}" fill="white"/><path d="${d}" fill="black"/></svg>`
 }

@@ -25,6 +25,7 @@ import { needsPromoReview, rowsSignature } from '@/features/promotions/promoTabl
 import { usePromoTableRows } from '@/features/promotions/usePromoTableRows'
 import { useTabPromotions } from '@/features/promotions/usePromotions'
 import { printReceipt } from '@/features/receipt/printReceipt'
+import { useBillQr } from '@/features/receipt/useBillQr'
 import { useAutoPrint } from '@/features/checkout/autoPrint'
 import { PAY_METHOD_REQUIRED, chosenPayOption, isPayKey, payModeOf, payOptionForKey, type PayKey, type PayMode } from './payMethod'
 import { applyShopVouchers, voucherCodes } from '@/features/voucher/shopVoucher'
@@ -316,11 +317,14 @@ export default function SaleScreen() {
 
   // NT-BH-113: tên shop + SĐT (màn Cài đặt máy bán), logo + website (BH17); bill không in QR hoá đơn.
   const receiptShop = useReceiptStore()
+  // [2026-12-24 04:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-137: đơn ship ghi nợ — bill in QR chuyển khoản số còn nợ của đơn; tự in chờ có kết quả QR (đóng góp)
+  const billQr = useBillQr(checkout.result?.order, ORDERS_ARE_FAKE)
   const receiptCtx = boot.data && receiptShop && {
     store: receiptShop,
     cashier: boot.data.user.name,
     test: ORDERS_ARE_FAKE,
     methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
+    billQr: billQr.qr,
   }
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).
@@ -333,7 +337,7 @@ export default function SaleScreen() {
   // In lỗi / quá giờ → màn kết quả ở lại để bấm In bill. (đóng góp)
   const autoPrint = useAutoPrint({
     orderId: checkout.result?.order.id,
-    ready: !!checkout.result && !afterPayEinvoice && !!receipt,
+    ready: !!checkout.result && !afterPayEinvoice && !!receipt && billQr.settled,
     print: printBill,
     onDone: () => {
       checkout.clearResult()

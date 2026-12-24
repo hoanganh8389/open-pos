@@ -20,6 +20,7 @@ import { STATUS_LABEL } from './status'
 import { cn } from '@/lib/utils'
 import { methodLabel, orderActions, paidAmount } from './orderRows'
 import { printReceipt } from '@/features/receipt/printReceipt'
+import { fetchBillQr } from '@/features/receipt/useBillQr'
 import { ReturnDialog } from '@/features/returns/ReturnDialog'
 import { QrDialog } from '@/features/checkout/QrDialog'
 import { EinvoiceDialog } from '@/features/einvoice/EinvoiceDialog'
@@ -35,7 +36,8 @@ import { debtCustomerId, orderDebtRemaining } from './orderDebt'
 export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: string | null; preset?: Order; onClose: () => void }) {
   const order = useOrder(preset ? undefined : (orderId ?? undefined))
   const boot = useBootstrap()
-  const { invoiceHold } = useFeatures()
+  const features = useFeatures()
+  const { invoiceHold } = features
   const queryClient = useQueryClient()
   const [returning, setReturning] = useState<string | null>(null)
   const [moving, setMoving] = useState<OrderLine | null>(null)
@@ -52,10 +54,12 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
   const methodName = (code: string) => methodLabel(code, boot.data?.paymentMethods ?? [])
   const receiptShop = useReceiptStore()
 
-  function print() {
+  async function print() {
     if (!o || !boot.data || !receiptShop) return
     // NT-BH-113: cửa hàng trên bill như lúc bán (tên + SĐT shop, logo + website BH17); không in QR hoá đơn.
-    const ctx = { store: receiptShop, cashier: boot.data.user.name, test: ORDERS_ARE_FAKE, methodName }
+    // [2026-12-24 04:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-137: in lại đơn ship ghi nợ — QR theo số còn nợ mới nhất của đơn (đóng góp)
+    const billQr = await fetchBillQr(o, features, ORDERS_ARE_FAKE)
+    const ctx = { store: receiptShop, cashier: boot.data.user.name, test: ORDERS_ARE_FAKE, methodName, billQr }
     const z = buildZReceipt(o, ctx)
     void printReceipt(z ? [buildReceipt(o, ctx), z] : buildReceipt(o, ctx))
   }
@@ -222,7 +226,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
           <DialogFooter className="flex-wrap gap-2">
             {can?.viewOnly ? null : (
               <>
-                <Button variant="outline" disabled={!o} onClick={print}>
+                <Button variant="outline" disabled={!o} onClick={() => void print()}>
                   <Printer /> In lại
                 </Button>
                 {can?.qr && o?.qr && (

@@ -1,5 +1,7 @@
 import { formatQty, formatVnd } from '@tgs/pos-core'
 import type { Order } from '@/api/types'
+import type { BillQr } from '@/api/qrGateway'
+import { qrSvg } from './receiptQr'
 import { issuedVoucherLines, type IssuedVoucher, type VoucherUse } from '@/features/voucher/shopVoucher'
 
 // Bill bán hàng (docs 07 §2 core/receipt.ts): MỘT nguồn dựng nội dung cho cả xem trước lẫn in, nên hai bản
@@ -24,6 +26,8 @@ export type ReceiptModel = {
   /** Điểm thành viên của đơn (khách có hồ sơ điểm): tích, dùng, còn lại, voucher phát hành. Rỗng = không in. */
   loyalty: ReceiptRow[]
   footer: string[][]
+  /** NT-BH-137: QR chuyển khoản không hạn dưới khối thanh toán (đơn ship ghi nợ). Không có = không in. */
+  payQr?: { svg: string; lines: string[] }
   /** Có = bản in thử từ dữ liệu giả, in đậm trên đầu và cuối bill. */
   testMark?: string
 }
@@ -46,6 +50,17 @@ export type ReceiptCtx = {
   test?: boolean
   /** Tên hình thức thanh toán theo mã (bootstrap.paymentMethods). */
   methodName?: (code: string) => string
+  /** NT-BH-137: QR website trả cho đơn ship ghi nợ (GET tgs-pos/v1/qr/bill). Bill thử không in. */
+  billQr?: BillQr | null
+}
+
+// [2026-12-24 04:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-137: khối QR chuyển khoản trên bill đơn ship ghi nợ (đóng góp)
+function payQrOf(q: BillQr | null | undefined, test?: boolean): ReceiptModel['payQr'] {
+  if (!q?.payload || test) return undefined
+  return {
+    svg: qrSvg(q.payload, 'Mã QR chuyển khoản'),
+    lines: [`Quét để chuyển khoản · ${formatVnd(q.amount)}`, [q.bankName, q.accountNo].filter(Boolean).join(' · '), q.accountName, `Nội dung: ${q.content}`].filter(Boolean),
+  }
 }
 
 export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
@@ -117,6 +132,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
 
   // NT-BH-113: đầu bill = logo (BH17) + tên shop + "SĐT | website" (dòng nào trống thì bỏ) + địa chỉ + giờ mở cửa; cuối bill không lặp lại.
   const contact = [phone, website].filter(Boolean).join('  |  ')
+  const payQr = payQrOf(ctx.billQr, ctx.test) // NT-BH-137
   return {
     store: {
       name: ctx.store.name,
@@ -147,6 +163,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
       ['Quý khách vui lòng không đổi / trả.', 'Cảm ơn Quý khách và Hẹn gặp lại!'],
       // [2026-12-23 10:55 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 5: bỏ dòng "Hoá đơn: kế toán phát hành sau" trên bill (đóng góp)
     ],
+    ...(payQr ? { payQr } : {}),
     ...(ctx.test ? { testMark: 'BẢN THỬ — DỮ LIỆU GIẢ, KHÔNG CÓ GIÁ TRỊ' } : {}),
   }
 }
@@ -158,7 +175,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
 export function buildZReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel | null {
   const z = order.zBill
   if (!z?.lines.length) return null
-  const main = buildReceipt({ ...order, code: z.code, lines: z.lines, subtotal: 0, taxTotal: 0, total: 0, payment: { mode: 'credit' }, usedVouchers: [] }, ctx)
+  const main = buildReceipt({ ...order, code: z.code, lines: z.lines, subtotal: 0, taxTotal: 0, total: 0, payment: { mode: 'credit' }, usedVouchers: [] }, { ...ctx, billQr: null })
   return {
     ...main,
     loyalty: [],
@@ -195,6 +212,8 @@ export const RECEIPT_CSS = `
 .receipt .r-foot { text-align: center; font-size: 10px; margin-top: 4px; }
 .receipt .r-foot div + div { margin-top: 1px; }
 .receipt .r-foot > div { margin-bottom: 4px; }
+.receipt .r-payqr { text-align: center; margin-top: 4px; }
+.receipt .r-payqr svg { display: block; width: 36mm; height: 36mm; margin: 0 auto 2px; }
 .receipt .r-logo { display: block; max-width: 48mm; max-height: 18mm; margin: 0 auto 3px; object-fit: contain; }
 `
 
@@ -217,6 +236,7 @@ ${m.meta.map(row).join('')}
 ${m.summary.map(row).join('')}
 <div class="r-div"></div>
 ${m.payment.map(row).join('')}
+${m.payQr ? `<div class="r-payqr">${m.payQr.svg}${m.payQr.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
 <div class="r-div"></div>
 ${m.loyalty.length ? `${m.loyalty.map(row).join('')}<div class="r-div"></div>` : ''}
 <div class="r-foot">${m.footer.map((g) => `<div>${g.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`).join('')}</div>

@@ -22,7 +22,8 @@
  *   POST   /qr/{orderId}/confirm    {note, relayed?}  relayed = máy bán đã xác nhận với kế toán
  *   POST   /qr/{orderId}/regenerate {expiresAt}
  *   DELETE /qr/{orderId}
- * Trả về QrSession (tgs_pos_react/src/api/qrGateway.ts).
+ *   GET    /qr/bill?code=&amount=    NT-BH-137: chuỗi VietQR in trên bill đơn ship ghi nợ (chỉ đọc, không hạn, không tạo thanh toán TTCK)
+ * Trả về QrSession (tgs_pos_react/src/api/qrGateway.ts); /qr/bill trả BillQr.
  */
 
 if (!defined('ABSPATH')) {
@@ -58,6 +59,8 @@ final class TGS_POS_Qr_Gateway
         ]);
         register_rest_route(self::NS, '/qr/' . $id . '/confirm', ['methods' => 'POST', 'callback' => [__CLASS__, 'confirm'], 'permission_callback' => $perm]);
         register_rest_route(self::NS, '/qr/' . $id . '/regenerate', ['methods' => 'POST', 'callback' => [__CLASS__, 'regenerate'], 'permission_callback' => $perm]);
+        // [2026-12-24 04:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-137: QR chuyển khoản trên bill đơn ship ghi nợ — chỉ đọc (đóng góp)
+        register_rest_route(self::NS, '/qr/bill', ['methods' => 'GET', 'callback' => [__CLASS__, 'bill'], 'permission_callback' => $perm]);
     }
 
     public static function can_use()
@@ -76,6 +79,40 @@ final class TGS_POS_Qr_Gateway
         $gateway = self::gateway();
         if (is_wp_error($gateway)) return rest_ensure_response(['ready' => false, 'message' => $gateway->get_error_message()]);
         return rest_ensure_response(['ready' => true]);
+    }
+
+    /**
+     * GET /qr/bill?code=<mã đơn>&amount=<số còn nợ của đơn> — NT-BH-137 (chốt 23/12 1b-A, 1c-A; 24/12 2a): chuỗi VietQR (EMVCo) để máy bán
+     * vẽ trên bill đơn ship ghi nợ. Nội dung "TT <mã đơn>" (khác "TT QR … TGS<SHOP>" của QR chờ tiền). Không hạn, không tạo bản ghi thanh toán
+     * TTCK, không kiểm sao kê: tiền về thì thu ngân bấm Thu nợ. Tài khoản = tài khoản nhận QR đầu tiên của shop có BIN (cùng nguồn QR chờ tiền).
+     * Dựng chuỗi bằng TTCK_Banks::vietqr_payload (một nguồn EMVCo); plugin thiếu / bản cũ chưa có hàm → 409, bill in như cũ không QR.
+     *
+     * @param WP_REST_Request $r
+     */
+    public static function bill($r)
+    {
+        $code = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string) $r->get_param('code')));
+        $amount = (int) $r->get_param('amount');
+        if ($code === '' || strlen($code) > 32 || $amount <= 0) return self::err(422, 'invalid', 'Thiếu mã đơn hoặc số tiền.');
+        if (!class_exists('TTCK_Banks') || !method_exists('TTCK_Banks', 'vietqr_payload')) {
+            return self::err(409, 'no_account', 'Plugin thanh toán QR chưa có bộ dựng VietQR.');
+        }
+        $bank = null;
+        foreach (TTCK_API::get_banks() as $b) {
+            if (!empty($b['supports_qr']) && (string) ($b['bin'] ?? '') !== '') { $bank = $b; break; }
+        }
+        if (!$bank) return self::err(409, 'no_account', 'Shop chưa khai tài khoản nhận QR.');
+        $content = 'TT ' . $code;
+        $payload = (string) TTCK_Banks::vietqr_payload($bank['bin'], (string) $bank['account_number'], $amount, $content);
+        if ($payload === '') return self::err(409, 'no_account', 'Shop chưa khai tài khoản nhận QR.');
+        return rest_ensure_response([
+            'payload' => $payload,
+            'content' => $content,
+            'amount' => $amount,
+            'bankName' => (string) ($bank['name'] ?? ''),
+            'accountNo' => (string) $bank['account_number'],
+            'accountName' => (string) ($bank['account_name'] ?? ''),
+        ]);
     }
 
     /** @param WP_REST_Request $r */

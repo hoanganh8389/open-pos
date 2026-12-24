@@ -2701,7 +2701,7 @@ components:
         shipCollect:
           type: object
           required: [amount]
-          description: 'NT-BH-111 (công tắc shipCollect): tiền ship thu hộ khách trả — không vào tổng đơn / hoá đơn / khuyến mại / điểm; phần thu (cashGiven hoặc tổng các phần) phải gồm cả khoản này, thu ngay (không nợ, không QR chờ). Shop trả ship thì không gửi. Đổi hàng không có'
+          description: 'NT-BH-111 (công tắc shipCollect): tiền ship thu hộ khách trả — không vào tổng đơn / hoá đơn / khuyến mại / điểm; phần thu (cashGiven hoặc tổng các phần) + ghi nợ phải gồm cả khoản này; không QR chờ. NT-BH-137: công tắc sellOnCredit bật thì phần thu trả ship trước, ship còn thiếu được ghi nợ (debt); tắt thì ship thu ngay. Shop trả ship thì không gửi. Đổi hàng không có'
           properties:
             amount: { $ref: '#/components/schemas/Vnd' }
         # [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087 quà tay / giảm tay: lý do hạ quà chương trình (đóng góp)
@@ -2887,6 +2887,9 @@ components:
             amount: { $ref: '#/components/schemas/Vnd' }
             collected: { $ref: '#/components/schemas/Vnd', description: 'Đã thu nợ tại quầy, đối trừ vào đơn (danh sách / chi tiết đơn)' }
             remaining: { $ref: '#/components/schemas/Vnd', description: 'Còn nợ = amount − collected (màn Đơn hàng: cột Nợ)' }
+            # [2026-12-24 04:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-137: phần nợ là tiền ship (đóng góp)
+            ship: { $ref: '#/components/schemas/Vnd', description: 'NT-BH-137: phần nợ là tiền ship thu hộ (nằm trong amount) — thu nợ trả phần này trước' }
+            shipRemaining: { $ref: '#/components/schemas/Vnd', description: 'NT-BH-137: nợ ship còn lại = ship − collected (không âm)' }
         # [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110, NT-BH-111: hoá đơn chờ kế toán + tiền ship thu hộ (đóng góp)
         einvoiceHold:
           type: object
@@ -2900,6 +2903,7 @@ components:
           description: 'NT-BH-111: tiền ship thu hộ của đơn (không nằm trong total)'
           properties:
             amount: { $ref: '#/components/schemas/Vnd' }
+            debt: { $ref: '#/components/schemas/Vnd', description: 'NT-BH-137: phần tiền ship khách nợ (công tắc sellOnCredit) — amount = đã thu + nợ' }
             payments: { type: array, items: { type: object, required: [methodCode, amount], properties: { methodCode: { type: string }, amount: { $ref: '#/components/schemas/Vnd' } } } }
         invoiceBuyer: { $ref: '#/components/schemas/InvoiceBuyer' }
         branch: { $ref: '#/components/schemas/OrderBranch' }

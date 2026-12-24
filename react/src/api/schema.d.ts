@@ -5324,7 +5324,7 @@ export interface components {
                 email?: string;
                 phone?: string;
             };
-            /** @description NT-BH-111 (công tắc shipCollect): tiền ship thu hộ khách trả — không vào tổng đơn / hoá đơn / khuyến mại / điểm; phần thu (cashGiven hoặc tổng các phần) phải gồm cả khoản này, thu ngay (không nợ, không QR chờ). Shop trả ship thì không gửi. Đổi hàng không có */
+            /** @description NT-BH-111 (công tắc shipCollect): tiền ship thu hộ khách trả — không vào tổng đơn / hoá đơn / khuyến mại / điểm; phần thu (cashGiven hoặc tổng các phần) + ghi nợ phải gồm cả khoản này; không QR chờ. NT-BH-137: công tắc sellOnCredit bật thì phần thu trả ship trước, ship còn thiếu được ghi nợ (debt); tắt thì ship thu ngay. Shop trả ship thì không gửi. Đổi hàng không có */
             shipCollect?: {
                 amount: components["schemas"]["Vnd"];
             };
@@ -5495,6 +5495,10 @@ export interface components {
                 collected?: components["schemas"]["Vnd"];
                 /** @description Còn nợ = amount − collected (màn Đơn hàng: cột Nợ) */
                 remaining?: components["schemas"]["Vnd"];
+                /** @description NT-BH-137: phần nợ là tiền ship thu hộ (nằm trong amount) — thu nợ trả phần này trước */
+                ship?: components["schemas"]["Vnd"];
+                /** @description NT-BH-137: nợ ship còn lại = ship − collected (không âm) */
+                shipRemaining?: components["schemas"]["Vnd"];
             };
             /** @description NT-BH-110: hoá đơn điện tử của đơn chờ kế toán phát hành (công tắc invoiceHold) — máy bán không phát hành */
             einvoiceHold?: {
@@ -5503,6 +5507,8 @@ export interface components {
             /** @description NT-BH-111: tiền ship thu hộ của đơn (không nằm trong total) */
             shipCollect?: {
                 amount: components["schemas"]["Vnd"];
+                /** @description NT-BH-137: phần tiền ship khách nợ (công tắc sellOnCredit) — amount = đã thu + nợ */
+                debt?: components["schemas"]["Vnd"];
                 payments?: {
                     methodCode: string;
                     amount: components["schemas"]["Vnd"];

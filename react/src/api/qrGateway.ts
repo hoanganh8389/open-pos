@@ -53,6 +53,10 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 /** Cổng QR của shop có dùng được không (đã bật plugin, đã khai tài khoản nhận QR) — hỏi trước khi tạo đơn chờ chuyển khoản. */
 export type QrReady = { ready: boolean; message?: string }
 
+// [2026-12-24 04:40 PM Võ Hoàng] NGHIEM-THU — NT-BH-137: QR chuyển khoản in trên bill đơn ship ghi nợ — website dựng chuỗi VietQR (TTCK_Banks::vietqr_payload), máy vẽ bằng qrSvg (đóng góp)
+/** QR in trên bill đơn ship ghi nợ: chuỗi VietQR (EMVCo) không hạn, số tiền = số còn nợ của đơn, nội dung "TT <mã đơn>". */
+export type BillQr = { payload: string; content: string; amount: number; bankName: string; accountNo: string; accountName: string }
+
 export const qrGateway = {
   ready: () => call<QrReady>('GET', '/ready'),
   /** Tạo (hoặc lấy lại) mã QR cho đơn chờ chuyển khoản; hạn theo hạn giữ tồn của module pos. */
@@ -63,4 +67,6 @@ export const qrGateway = {
     call<QrSession>('POST', `/${encodeURIComponent(orderId)}/confirm`, relayed ? { note, relayed: true } : { note }),
   regenerate: (orderId: string, expiresAt: string) => call<QrSession>('POST', `/${encodeURIComponent(orderId)}/regenerate`, { expiresAt }),
   cancel: (orderId: string) => call<QrSession>('DELETE', `/${encodeURIComponent(orderId)}`),
+  /** NT-BH-137: chỉ đọc, không tạo thanh toán ở cổng; shop chưa khai tài khoản QR → 409 no_account. */
+  bill: (code: string, amount: number) => call<BillQr>('GET', `/bill?code=${encodeURIComponent(code)}&amount=${Math.round(amount)}`),
 }
