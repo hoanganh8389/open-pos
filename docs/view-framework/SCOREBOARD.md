@@ -1,9 +1,9 @@
 # Scoreboard
 2026-12-22 · Phase 9 · b830d719ca642efd8d7a09334b0c8d2a7941291b · hybrid · tích hợp đợt 1 (feat/pos-tich-hop-framework-dot1) · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
-- Triển khai · 44.4% · 32/72
+- Triển khai · 48.6% · 35/72
 - Nghiệm thu · 11.1% · 8/72
-- Kiến trúc · 90.4/100
+- Kiến trúc · 92.9/100
 - Điểm POS · 117/150
 - POS xác minh · 10.0% · 3/30
 - Cổng bắt buộc · 18.2% · 2/11
@@ -30,6 +30,6 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 6 | POS BUSINESS INTEGRITY | 69.2% · 9/13 | 0.0% · 0/13 |
 | 7 | WORDPRESS SECURITY | 40.0% · 2/5 | 0.0% · 0/5 |
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
-| 9 | TESTING AND CI/CD | 29.6% · 8/27 | 18.5% · 5/27 |
+| 9 | TESTING AND CI/CD | 40.7% · 11/27 | 18.5% · 5/27 |
 
 Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot1 rồi PR vào dev; PR đường bán sửa SEC-01/02/03/07; màn React Theo dõi sản phẩm; sửa trang phân quyền mạng; dọn ZIP phát hành; đóng SEC-04/05.
