@@ -186,6 +186,7 @@ describe('NT-DM-033 — bill số lượng lẻ', () => {
 
   it('in 0,3 / 0,155 / 0,333 Kg, không in "0"; tiền dòng như máy chủ (làm tròn đồng)', () => {
     expect(m.items.map((i) => [i.qty, i.unit, i.total, i.discount])).toEqual([['0,3', 'Kg', '7.500', '0'], ['0,155', 'Kg', '18.600', '0'], ['0,333', 'Kg', '11.100', '0']])
-    expect(m.summary).toContainEqual({ label: 'Số lượng mặt hàng', value: '0,788' })
+    // ot-chuong: bill không có dòng "Số lượng mặt hàng" — kiểm tổng tiền hàng cộng từ tiền dòng đã làm tròn
+    expect(m.summary).toContainEqual({ label: 'Tổng tiền hàng', value: '37.200' })
   })
 })
