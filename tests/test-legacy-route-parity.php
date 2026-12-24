@@ -27,6 +27,13 @@ if (($argv[1] ?? '') === '--request') {
     $_SERVER['QUERY_STRING'] = $argv[3];
     parse_str($_SERVER['QUERY_STRING'], $_GET);
     if (($argv[4] ?? '') === 'iframe') $_SERVER['HTTP_SEC_FETCH_DEST'] = 'iframe';
+    if (($argv[5] ?? '') === 'marked') {
+        // RULE-7-F3: page_template only marks the retired page; WordPress hands the theme template to template_include.
+        TGS_POS_React_Shell::mark_retired_page($argv[2]);
+        $kept = TGS_POS_React_Shell::redirect_legacy_page('/theme/page.php');
+        echo "kept=$kept\n";
+        exit;
+    }
     TGS_POS_React_Shell::redirect_legacy_page(TMDPOS_PLUGIN_PATH . 'templates/front/' . $argv[2]);
     exit;
 }
@@ -39,8 +46,8 @@ function expect($ok, $label) {
     echo "PASS $label\n";
 }
 
-function simulate($file, $query, $destination = '') {
-    $cmd = array_map('escapeshellarg', [PHP_BINARY, __FILE__, '--request', $file, $query, $destination]);
+function simulate($file, $query, $destination = '', $marked = '') {
+    $cmd = array_map('escapeshellarg', [PHP_BINARY, __FILE__, '--request', $file, $query, $destination, $marked]);
     $process = proc_open(implode(' ', $cmd), [1 => ['pipe', 'w']], $pipes);
     if (!is_resource($process)) throw new RuntimeException('Could not start redirect scenario');
     $out = stream_get_contents($pipes[1]);
@@ -66,6 +73,7 @@ foreach ([
     ['pos-sales-collection-report.php', 'from=2026-12-01&to=2026-12-18', 'sales-collection'],
     ['pos-category-sales-report.php', 'from=2026-12-01&to=2026-12-18', 'category-sales'],
     ['pos-daily-sales-report.php', 'from=2026-12-01&to=2026-12-18', 'daily-sales'],
+    ['pos-expiring.php', 'hsd_filter=has_hsd', 'expiring-products'],
 ] as [$file, $params, $route]) {
     $target = $base . $route . '/?' . $params;
     expect(simulate($file, $params) === "status=302\n$target\n", "$route direct redirect preserves query");
@@ -101,29 +109,31 @@ function shipped_sources() {
     return $out;
 }
 $sources = shipped_sources();
-foreach (['assets/js/pos-order-recon.js', 'assets/js/pos-shift-close.js'] as $asset) {
+// Theo dõi sản phẩm 22/12: Pos Expiring moved to React, so the shared PHP layout, its partials and the
+// 12 remaining scripts + 3 stylesheets of the batch lost their last loader and were removed.
+$retiredFiles = ['assets/js/pos-order-recon.js', 'assets/js/pos-shift-close.js'];
+foreach (['pos-ui-system', 'pos-pagination', 'pos-order-detail-modal', 'pos-return-modal', 'pos-table-excel-tools',
+    'pos-column-resizer', 'pos-smart-grid', 'pos-tab-sync', 'pos-mobile-subpage', 'pos-return-tax-preview',
+    'pos-font-scale', 'pos-auto-reload'] as $js) $retiredFiles[] = "assets/js/$js.js";
+foreach (['pos-ui-system', 'pos-column-resizer', 'pos-mobile-subpage'] as $css) $retiredFiles[] = "assets/css/$css.css";
+foreach (['pos-layout-common', 'pos-ui-components', 'dat-ti-le-man', 'pos-change-password-modal'] as $partial)
+    $retiredFiles[] = "templates/front/partials/$partial.php";
+foreach ($retiredFiles as $asset) {
     $name = basename($asset);
     $hits = array_keys(array_filter($sources, fn($code) => str_contains($code, $name)));
     expect(!is_file(TMDPOS_PLUGIN_PATH . $asset) && $hits === [],
-        "retired legacy script has no file and no shipped reference: $asset" . ($hits ? ' (' . implode(', ', $hits) . ')' : ''));
+        "retired legacy file has no file and no shipped reference: $asset" . ($hits ? ' (' . implode(', ', $hits) . ')' : ''));
 }
-// The remaining scripts of the batch still have a live loader: the Pos Expiring page renders the shared
-// PHP layout (no React route), and the front enqueue hook adds the font-scale and auto-reload scripts.
-$layout = file_get_contents(TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php');
-expect(str_contains(file_get_contents(TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php'), 'partials/pos-layout-common.php')
-    && !isset($routes['pos-expiring.php']), 'Pos Expiring stays a PHP page that renders the shared legacy layout');
-foreach (['pos-ui-system', 'pos-pagination', 'pos-order-detail-modal', 'pos-return-modal', 'pos-table-excel-tools',
-    'pos-column-resizer', 'pos-smart-grid', 'pos-tab-sync', 'pos-mobile-subpage', 'pos-return-tax-preview'] as $kept) {
-    expect(is_file(TMDPOS_PLUGIN_PATH . "assets/js/$kept.js") && str_contains($layout, "assets/js/$kept.js"),
-        "kept legacy script is still loaded by the shared layout: $kept.js");
+expect(!is_file(TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php')
+    && ($routes['pos-expiring.php'] ?? '') === 'expiring-products', 'Pos Expiring template is retired and maps to the React route');
+expect(str_contains($loader, "TGS_POS_React_Shell::redirect_retired('pos-expiring.php')")
+    && !str_contains($loader, 'templates/front/pos-expiring.php'), 'page-title router redirects Pos Expiring instead of returning a missing template');
+expect(!preg_match('/wp_enqueue_script\([^;]*(font-scale|auto-reload)/s', $loader), 'front loader no longer enqueues the font-scale or auto-reload script');
+foreach (['pos-theme-accent.php', 'pos-sidebar.php'] as $kept) {
+    expect(is_file(TMDPOS_PLUGIN_PATH . "templates/front/partials/$kept"), "partial still used by the React shell is kept: $kept");
 }
-foreach (['pos-font-scale', 'pos-auto-reload'] as $kept) {
-    expect(is_file(TMDPOS_PLUGIN_PATH . "assets/js/$kept.js") && str_contains($loader, "assets/js/$kept.js"),
-        "kept legacy script is still enqueued on POS pages: $kept.js");
-}
-foreach (['pos-ui-system.css', 'pos-column-resizer.css', 'pos-mobile-subpage.css'] as $css) {
-    expect(is_file(TMDPOS_PLUGIN_PATH . "assets/css/$css") && str_contains($layout, "assets/css/$css"),
-        "shared legacy stylesheet is still loaded by the shared layout: $css");
+foreach (['ajax.js', 'gift-product-functions.js', 'tgs-barcode-scanner.js', 'tgs-pos-lot-handler.js'] as $unknown) {
+    expect(is_file(TMDPOS_PLUGIN_PATH . "assets/js/$unknown"), "UNKNOWN legacy script left untouched: $unknown");
 }
 $sale = simulate('pos-layout-tailwind.php', '');
 expect(trim($sale) === "status=302\n" . rtrim($base, '/') . '/', 'old checkout layout opens the React entry point');
@@ -131,4 +141,29 @@ $embedded = simulate('pos-layout-tailwind.php', '', 'iframe');
 expect(str_starts_with($embedded, "status=410\n") && str_contains($embedded, 'href="' . esc_url($base) . '" target="_top"'),
     'embedded old checkout layout links to the top-level React entry point');
 expect(!is_dir(TMDPOS_PLUGIN_PATH . 'templates/front/partials/mobile-v2'), 'retired checkout templates are absent from release source');
+// RULE-7-F3 (22/12): the page_template filter no longer hands removed template paths to WordPress. It marks the retired
+// page by its old template name and the React shell redirects exactly as it did for the missing file.
+preg_match('/function tmdpos_legacy_pages\(\)(.*?)\n\s*\}/s', $loader, $block);
+preg_match_all("/array\('([^']*)', '([^']+)', '([^']+\.php)'\)/u", $block[1] ?? '', $pages, PREG_SET_ORDER);
+expect(count($pages) === 35, count($pages) . ' legacy POS pages listed in Tmdpos_Init::tmdpos_legacy_pages (35 expected)');
+preg_match_all("/(?:TMDPOS_PLUGIN_PATH)\s*\.\s*'templates\/front\/([^'\$]+\.php)'/", $loader, $literal);
+$missingLiteral = array_values(array_filter($literal[1], fn($f) => !is_file(TMDPOS_PLUGIN_PATH . 'templates/front/' . $f)));
+expect($missingLiteral === [], 'page_template filter hands no removed template path to WordPress' . ($missingLiteral ? ' (' . implode(', ', $missingLiteral) . ')' : ''));
+$real = array_values(array_filter($pages, fn($p) => is_file(TMDPOS_PLUGIN_PATH . 'templates/front/' . $p[3])));
+expect(count($real) === 1 && $real[0][3] === 'pos-expiring.php', 'only Pos Expiring still resolves to a real template');
+$withoutRoute = [];
+foreach ($pages as [$all, $slug, $title, $file]) {
+    if ($file === 'pos-expiring.php') continue;
+    if ($file !== TGS_POS_React_Shell::LEGACY_SALE_TEMPLATE && !isset($routes[$file])) $withoutRoute[] = $file;
+    $params = 'from=2026-12-01&to=2026-12-18';
+    $before = simulate($file, $params);
+    $after = simulate($file, $params, '', 'marked');
+    expect($after === $before && str_starts_with($after, "status=302\n"), "$title: marked page redirects like the removed template ($file)");
+    $beforeFrame = simulate($file, $params, 'iframe');
+    $afterFrame = simulate($file, $params, 'iframe', 'marked');
+    expect($afterFrame === $beforeFrame && str_starts_with($afterFrame, "status=410\n"), "$title: marked page inside the tab frame links to the top window");
+}
+expect($withoutRoute === [], 'every retired page has a React route' . ($withoutRoute ? ' (' . implode(', ', $withoutRoute) . ' fall back to /pos/)' : ''));
+$plain = simulate('', '', '', 'marked');
+expect($plain === "kept=/theme/page.php\n", 'pages that are not marked keep their template');
 echo "$passes PASS, 0 FAIL\n";

@@ -4,7 +4,10 @@ import { ROUTER_BASENAME as basename } from '@/infrastructure/posBoot'
 import { NotFound, RootLayout } from './shell/RootLayout'
 import { RouteError } from './shell/RouteError'
 
-const ApiCheckPage = lazy(() => import('@/features/dev/ApiCheckPage'))
+// [2026-12-22] RULE-4-F1: màn dev /dev/api (chạy thử chuỗi client → API, có chốt đơn) chỉ có ở bản dev / mock. Bản hybrid / real
+// (vỏ WP, API thật) không có route lẫn chunk: Vite thay import.meta.env lúc build nên nhánh import bị bỏ hẳn.
+const DEV_API_ROUTE = import.meta.env.VITE_API_MODE !== 'hybrid' && import.meta.env.VITE_API_MODE !== 'real'
+const ApiCheckPage = DEV_API_ROUTE ? lazy(() => import('@/features/dev/ApiCheckPage')) : null
 // Màn bán hàng (nối kế toán) — trang chính /pos/.
 const SaleScreen = lazy(() => import('@/features/sale/SaleScreen'))
 // Màn sau bán. Đường dẫn khớp bảng chuyển trang cũ → React ở tgs_pos (TGS_POS_React_Shell::LEGACY_ROUTES).
@@ -45,6 +48,8 @@ const StockReportPage = lazy(() => import('@/features/khoTonXuat/StockReportPage
 const StockLedgerPage = lazy(() => import('@/features/khoTonXuat/StockLedgerPage'))
 const StockCardPage = lazy(() => import('@/features/khoTonXuat/StockCardPage'))
 const AdjustmentExportPage = lazy(() => import('@/features/khoTonXuat/AdjustmentExportPage'))
+// [2026-12-22] Theo dõi sản phẩm theo hạn dùng (thay trang PHP "Pos Expiring" — pos-expiring.php)
+const ExpiringProductsPage = lazy(() => import('@/features/khoTonXuat/ExpiringProductsPage'))
 // [2026-11-25 Võ Hoàng] Thiết lập: đăng ký max hàng có sẵn / hàng mới, sắp xếp kệ kiểm kho (đóng góp)
 const StockMaxExistingPage = lazy(() => import('@/features/thietLap/StockMaxExistingPage'))
 const StockMaxNewPage = lazy(() => import('@/features/thietLap/StockMaxNewPage'))
@@ -94,11 +99,12 @@ export const router = createBrowserRouter(
         { path: 'stock-ledger', element: <StockLedgerPage /> },
         { path: 'stock-card', element: <StockCardPage /> },
         { path: 'adjustment-export', element: <AdjustmentExportPage /> },
+        { path: 'expiring-products', element: <ExpiringProductsPage /> },
         { path: 'stock-max-existing', element: <StockMaxExistingPage /> },
         { path: 'stock-max-new', element: <StockMaxNewPage /> },
         { path: 'shelf-layout', element: <ShelfLayoutPage /> },
         { path: 'transfer-request-form', element: <TransferRequestFormPage /> },
-        { path: 'dev/api', element: <ApiCheckPage /> },
+        ...(ApiCheckPage ? [{ path: 'dev/api', element: <ApiCheckPage /> }] : []),
         { path: '*', element: <NotFound /> },
       ],
     },

@@ -107,4 +107,17 @@ Esc của Radix nghe ở document pha capture nên ô nhập không chặn đư�
 
 Không có kiểm phiên bản lạc quan: API ghi không nhận If-Match hay số phiên bản. 409 hiện có là xung đột nghiệp vụ (đổi chi nhánh, trùng số điện thoại, ca đã mở). Màn hiện thông báo máy chủ và giữ nháp. Không tự dựng xung đột phiên bản ở giao diện.
 
-Bằng chứng: VIEWS.md (33/35 route đạt) và VALIDATION.md (mục "Bằng chứng nhánh · Vòng đời giao diện").
+Trình soạn nằm trong tab của trang (không phải hộp), như Đăng ký max: giữ trình soạn luôn gắn và chỉ ẩn khi sang tab khác (`hidden`), để chuyển tab không xoá nháp; Đóng / mở phiếu khác đi qua useDirtyGuard với beforeUnload (MaxRequestScreen.tsx).
+
+Màn chỉ dành cho nhà phát triển (dev/api) chỉ đăng ký route khi chạy dữ liệu giả; bản hybrid và real không có route lẫn chunk.
+
+Bằng chứng: VIEWS.md (36/36 route đạt ở tích hợp đợt 2; 35/35 ở nhánh sửa nhỏ) và VALIDATION.md (mục "Bằng chứng nhánh · Vòng đời giao diện", "Sửa nhỏ đợt 2").
+
+## Theo dõi sản phẩm sang React · 22/12/2026
+
+Màn expiring-products chỉ ghép thành phần sẵn có, không thêm thành phần chung mới: PageShell (FilterBar qua filters), ReportSplitLayout + GroupSidebar (thay chip nhóm chiến lược), DataTable + GridSortHeader + ColumnFilterInput (thay pos-smart-grid), PageState (đang tải / rỗng / lỗi có Thử lại), ExcelExportButton + downloadXlsx (thay pos-table-excel-tools), Dialog với restoreFocus (hộp chi tiết HSD). Dữ liệu qua wpRest.get('/expiring-products') trong api/expiringProducts.ts và hook useExpiringProducts ở api/hooks/khoTonXuat.ts; logic thuần ở features/khoTonXuat/expiringRows.ts. Ngày tên tệp Excel lấy từ core/businessDate (localBusinessDate), hiển thị dd/mm/yyyy.
+
+REST mới GET /tgs-pos/v1/expiring-products (hsd_filter all|has_hsd) dùng cùng permission_callback can_use như các route kho khác (đăng nhập → TGS_POS_Rest_Guard::site_denied → TGS_POS_Permission::current_user_can_use_pos), nên bản vá SEC-01 tập trung sẽ áp luôn cho route này. Không gọi tsm. Handler AJAX cũ tgs_pos_get_expiring_products giữ lại và nay kiểm thêm quyền POS (403).
+
+Gỡ theo: trang PHP Pos Expiring đổi hướng qua TGS_POS_React_Shell::redirect_retired (302 về /pos/expiring-products/ giữ query; trong iframe hoặc compact_embed trả 410 kèm link mở ở cửa sổ trên). Lớp layout PHP chung (pos-layout-common + 3 partial, 12 JS, 3 CSS) hết chỗ dùng và đã gỡ; các hành vi chung của layout cũ (cỡ chữ, tự tải lại, đồng bộ tab, đổi mật khẩu, bảng thẻ trên điện thoại) do vỏ React đảm nhận.
+

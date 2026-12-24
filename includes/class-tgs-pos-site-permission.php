@@ -237,6 +237,25 @@ class TGS_POS_Site_Permission
     }
 
     /**
+     * Số người được cấp quyền POS theo từng site: [site_id => số người]. Dùng cho trang tổng quan của quản trị mạng.
+     */
+    public function count_allowed_users_by_site()
+    {
+        global $wpdb;
+
+        $rows = $wpdb->get_results(
+            "SELECT site_id, COUNT(*) AS total FROM {$this->table_name} GROUP BY site_id",
+            ARRAY_A
+        );
+
+        $counts = [];
+        foreach ((array) $rows as $row) {
+            $counts[(int) $row['site_id']] = (int) $row['total'];
+        }
+        return $counts;
+    }
+
+    /**
      * Render trang "Không có quyền truy cập"
      */
     private function render_access_denied()
@@ -317,7 +336,7 @@ class TGS_POS_Site_Permission
             'settings.php',
             'POS Site Permissions',
             'POS Site Permissions',
-            'manage_network',
+            'manage_network_options', // [2026-12-22] RULE-7-F2: cùng quyền với trang mạng POS React
             'tgs-pos-site-permissions',
             [$this, 'render_network_admin_page']
         );
@@ -348,8 +367,8 @@ class TGS_POS_Site_Permission
      */
     public function render_network_admin_page()
     {
-        if (!current_user_can('manage_network')) {
-            wp_die('Bạn không có quyền truy cập trang này.');
+        if (!current_user_can('manage_network_options')) {
+            wp_die(esc_html('Bạn không có quyền truy cập trang này.'), '', ['response' => 403]);
         }
 
         include TMDPOS_PLUGIN_PATH . 'includes/admin-views/network-pos-permissions.php';

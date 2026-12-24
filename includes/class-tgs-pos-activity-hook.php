@@ -34,24 +34,10 @@ class TGS_POS_Activity_Hook
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'log_receipt_settings'], 1);
         add_action('wp_ajax_tgs_pos_save_theme_color', [__CLASS__, 'log_theme_color'], 1);
 
-        // Return handlers
-        add_action('wp_ajax_tgs_pos_save_return', [__CLASS__, 'log_return_create'], 1);
-        add_action('wp_ajax_tgs_pos_update_return', [__CLASS__, 'log_return_update'], 1);
-
-        // Transfer handlers
-        add_action('wp_ajax_tgs_pos_save_transfer', [__CLASS__, 'log_transfer_create'], 1);
-        add_action('wp_ajax_tgs_pos_update_transfer', [__CLASS__, 'log_transfer_update'], 1);
-
-        // PO Request handlers
-        add_action('wp_ajax_tgs_pos_save_po_request', [__CLASS__, 'log_po_request_create'], 1);
-        add_action('wp_ajax_tgs_pos_update_po_request', [__CLASS__, 'log_po_request_update'], 1);
-
-        // Internal Transfer handlers
-        add_action('wp_ajax_tgs_pos_save_internal_transfer', [__CLASS__, 'log_internal_transfer_create'], 1);
-        add_action('wp_ajax_tgs_pos_update_internal_transfer', [__CLASS__, 'log_internal_transfer_update'], 1);
-
-        // Stock Max handlers
-        add_action('wp_ajax_tgs_pos_stock_max_export', [__CLASS__, 'log_stock_max_export'], 1);
+        // [2026-12-22] SEC-04: gỡ 9 hook ghi nhật ký của action không còn handler (save/update return, transfer,
+        // po_request, internal_transfer, stock_max_export — màn PHP cũ đã gỡ): WordPress vẫn nhận các action này chỉ để
+        // ghi một dòng nhật ký giả, không nonce, không quyền. Các hook còn lại chỉ ghi khi yêu cầu qua đúng nonce
+        // (và quyền, nếu handler có kiểm) mà handler chính kiểm — xem request_passes().
 
         // Product search
         /*
@@ -68,6 +54,35 @@ class TGS_POS_Activity_Hook
 
         // Mở lại đơn cũ để xem bill — chạy sẵn qua server nên hook thẳng, không tốn thêm gì
         add_action('wp_ajax_tgs_pos_get_order_detail', [__CLASS__, 'log_order_reopen'], 1);
+    }
+
+    /**
+     * [2026-12-22] SEC-04: hook ghi nhật ký chạy ở ưu tiên 1, TRƯỚC handler chính. Chỉ ghi khi yêu cầu qua đúng kiểm tra
+     * của handler đó (đăng nhập, nonce đúng loại ở đúng trường, quyền nếu handler có kiểm) — không thì yêu cầu giả / CSRF
+     * vẫn để lại dòng nhật ký dù handler từ chối. Không chặn, không đổi gì của handler: chỉ quyết định có ghi hay không.
+     *
+     * @param string   $nonce_action Loại nonce handler kiểm (tmd_pos_nonce / tgs_pos_nonce).
+     * @param string   $field        Trường POST chứa nonce.
+     * @param string[] $any_caps     Quyền handler đòi (chỉ cần một), rỗng = handler không kiểm quyền.
+     */
+    public static function request_passes($nonce_action, $field = 'nonce', array $any_caps = [])
+    {
+        if (!is_user_logged_in()) {
+            return false;
+        }
+        $nonce = isset($_POST[$field]) ? sanitize_text_field(wp_unslash($_POST[$field])) : '';
+        if ($nonce === '' || !wp_verify_nonce($nonce, $nonce_action)) {
+            return false;
+        }
+        if ($any_caps) {
+            foreach ($any_caps as $cap) {
+                if (current_user_can($cap)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -97,6 +112,10 @@ class TGS_POS_Activity_Hook
      */
     public static function log_save_order()
     {
+        if (!self::request_passes('tmd_pos_nonce')) {
+            return;
+        }
+
         $logger = TGS_POS_Activity_Logger::instance();
 
         $order_data = [
@@ -114,6 +133,10 @@ class TGS_POS_Activity_Hook
      */
     public static function log_save_customer()
     {
+        if (!self::request_passes('tmd_pos_nonce')) {
+            return;
+        }
+
         $logger = TGS_POS_Activity_Logger::instance();
 
         $customer_data = [
@@ -129,6 +152,10 @@ class TGS_POS_Activity_Hook
      */
     public static function log_search_customer()
     {
+        if (!self::request_passes('tmd_pos_nonce')) {
+            return;
+        }
+
         $logger = TGS_POS_Activity_Logger::instance();
 
         $search_data = [
@@ -143,6 +170,10 @@ class TGS_POS_Activity_Hook
      */
     public static function log_mark_order_printed()
     {
+        if (!self::request_passes('tmd_pos_nonce')) {
+            return;
+        }
+
         $logger = TGS_POS_Activity_Logger::instance();
 
         $print_data = [
@@ -157,6 +188,10 @@ class TGS_POS_Activity_Hook
      */
     public static function log_dashboard_view()
     {
+        if (!self::request_passes('tmd_pos_nonce')) {
+            return;
+        }
+
         $logger = TGS_POS_Activity_Logger::instance();
 
         $dashboard_data = [
@@ -172,6 +207,10 @@ class TGS_POS_Activity_Hook
      */
     public static function log_export_orders()
     {
+        if (!self::request_passes('tmd_pos_nonce')) {
+            return;
+        }
+
         $logger = TGS_POS_Activity_Logger::instance();
 
         $export_data = [
@@ -188,6 +227,10 @@ class TGS_POS_Activity_Hook
      */
     public static function log_receipt_settings()
     {
+        if (!self::request_passes('tgs_pos_nonce', 'tgs_nonce')) {
+            return;
+        }
+
         $logger = TGS_POS_Activity_Logger::instance();
         $logger->log('receipt_settings_update', []);
     }
@@ -197,6 +240,10 @@ class TGS_POS_Activity_Hook
      */
     public static function log_theme_color()
     {
+        if (!self::request_passes('tgs_pos_nonce', 'tgs_nonce', ['manage_options', 'edit_posts'])) {
+            return;
+        }
+
         $logger = TGS_POS_Activity_Logger::instance();
 
         $color_data = [
@@ -207,128 +254,6 @@ class TGS_POS_Activity_Hook
     }
 
     /**
-     * Log return create
-     */
-    public static function log_return_create()
-    {
-        $logger = TGS_POS_Activity_Logger::instance();
-
-        $return_data = [
-            'order_id' => isset($_POST['order_id']) ? intval($_POST['order_id']) : 0,
-            'items_count' => isset($_POST['items']) ? count(json_decode(stripslashes($_POST['items']), true)) : 0,
-        ];
-
-        $logger->log('return_create', $return_data);
-    }
-
-    /**
-     * Log return update
-     */
-    public static function log_return_update()
-    {
-        $logger = TGS_POS_Activity_Logger::instance();
-
-        $return_data = [
-            'return_id' => isset($_POST['return_id']) ? intval($_POST['return_id']) : 0,
-        ];
-
-        $logger->log('return_update', $return_data);
-    }
-
-    /**
-     * Log transfer create
-     */
-    public static function log_transfer_create()
-    {
-        $logger = TGS_POS_Activity_Logger::instance();
-
-        $transfer_data = [
-            'items_count' => isset($_POST['items']) ? count(json_decode(stripslashes($_POST['items']), true)) : 0,
-        ];
-
-        $logger->log('transfer_create', $transfer_data);
-    }
-
-    /**
-     * Log transfer update
-     */
-    public static function log_transfer_update()
-    {
-        $logger = TGS_POS_Activity_Logger::instance();
-
-        $transfer_data = [
-            'transfer_id' => isset($_POST['transfer_id']) ? intval($_POST['transfer_id']) : 0,
-        ];
-
-        $logger->log('transfer_update', $transfer_data);
-    }
-
-    /**
-     * Log PO request create
-     */
-    public static function log_po_request_create()
-    {
-        $logger = TGS_POS_Activity_Logger::instance();
-
-        $po_data = [
-            'items_count' => isset($_POST['items']) ? count(json_decode(stripslashes($_POST['items']), true)) : 0,
-        ];
-
-        $logger->log('po_request_create', $po_data);
-    }
-
-    /**
-     * Log PO request update
-     */
-    public static function log_po_request_update()
-    {
-        $logger = TGS_POS_Activity_Logger::instance();
-
-        $po_data = [
-            'po_id' => isset($_POST['po_id']) ? intval($_POST['po_id']) : 0,
-        ];
-
-        $logger->log('po_request_update', $po_data);
-    }
-
-    /**
-     * Log internal transfer create
-     */
-    public static function log_internal_transfer_create()
-    {
-        $logger = TGS_POS_Activity_Logger::instance();
-
-        $transfer_data = [
-            'items_count' => isset($_POST['items']) ? count(json_decode(stripslashes($_POST['items']), true)) : 0,
-        ];
-
-        $logger->log('internal_transfer_create', $transfer_data);
-    }
-
-    /**
-     * Log internal transfer update
-     */
-    public static function log_internal_transfer_update()
-    {
-        $logger = TGS_POS_Activity_Logger::instance();
-
-        $transfer_data = [
-            'transfer_id' => isset($_POST['transfer_id']) ? intval($_POST['transfer_id']) : 0,
-        ];
-
-        $logger->log('internal_transfer_update', $transfer_data);
-    }
-
-    /**
-     * Log stock max export
-     */
-    public static function log_stock_max_export()
-    {
-        $logger = TGS_POS_Activity_Logger::instance();
-        $logger->log('stock_max_export', []);
-    }
-
-    /**
      * Nhân viên bấm lại vào một đơn cũ để xem bill.
      *
      * Hook thẳng vào AJAX lấy chi tiết đơn: đường này vốn đã phải gọi server,
@@ -336,6 +261,10 @@ class TGS_POS_Activity_Hook
      */
     public static function log_order_reopen()
     {
+        if (!self::request_passes('tmd_pos_nonce')) {
+            return;
+        }
+
         $logger = TGS_POS_Activity_Logger::instance();
 
         $logger->log('order_reopen', [

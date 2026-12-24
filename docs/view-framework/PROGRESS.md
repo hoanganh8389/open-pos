@@ -4,13 +4,13 @@
 - Mốc: b830d719ca642efd8d7a09334b0c8d2a7941291b
 - Pha: 9
 - Bản kiểm tra: hybrid · tích hợp đợt 1 (feat/pos-tich-hop-framework-dot1) · kiểm thử cục bộ
-- View dùng chung: 33/35
+- View dùng chung: 34/36
 - Bảng báo cáo dùng chung: 5/5
-- Legacy đã bỏ: 66/91
+- Legacy đã bỏ: 82/91
 - API đã xác minh: ?
-- Vitest: 1490/1490
+- Vitest: 1513/1513
 - REST multisite: 268/268
-- E2E React: 180/180
+- E2E React: 189/189
 - E2E WP giả lập: 3/3
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
 - Tiếp theo: Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot1 rồi PR vào dev; PR đường bán sửa SEC-01/02/03/07; màn React Theo dõi sản phẩm; sửa trang phân quyền mạng; dọn ZIP phát hành; đóng SEC-04/05.
@@ -69,3 +69,10 @@ Nhóm B · được phép còn BLOCKED vì lý do bên ngoài, vì main hiện t
 Nhóm C · được phép còn IN_PROGRESS (không chặn gộp, đã có cổng chặn tăng thêm): RULE-1/2/4 phần đường bán (I-0), RULE-10 (5 điểm ghi chưa có test tham chiếu), GATE-2 (9 POST màn sau bán chưa có Idempotency-Key), 12 JS + cụm Pos Expiring (sau màn React Theo dõi sản phẩm), MaxRequestScreen (2/35 route).
 
 Hiện tại (b830d719): nhóm A còn thiếu mục 1 (độ ổn định Playwright), 3, 4, 5, 6, 7. Chưa đủ điều kiện lên main.
+
+## Theo dõi sản phẩm · 22/12 · feat/pos-react-theo-doi-san-pham
+
+- Màn React expiring-products thay trang PHP Pos Expiring; REST GET /tgs-pos/v1/expiring-products (can_use); AJAX cũ thêm kiểm quyền POS.
+- Gỡ 20 tệp: pos-expiring.php, pos-layout-common.php + 3 partial, 12 JS, 3 CSS. Mẫu số 91: 82 REMOVE + 5 MIGRATE + 4 UNKNOWN, còn 9.
+- Kiểm cục bộ: route parity 71/71, Vitest 1513, Playwright 189/189, gates 17/18 (GATE-1 POS-SEC-08 có sẵn). Test cần WP chưa chạy (mặc định React, loader script, e2e:wp, REST multisite).
+

@@ -1732,6 +1732,24 @@ paths:
           description: Phiếu
           content: { application/json: { schema: { $ref: '#/components/schemas/KhoStockDoc' } } }
         '404': { $ref: '#/components/responses/WpError' }
+  # [2026-12-22] Theo dõi sản phẩm theo hạn dùng (TGS_POS_Kho_Ton_Xuat_Rest::expiring_products) — thay trang pos-expiring.php và AJAX
+  # tgs_pos_get_expiring_products (days = 0). Sản phẩm cha có tồn, lô / HSD, số ngày còn lại theo múi giờ cửa hàng, nhóm chiến lược, tồn max.
+  /tgs-pos/v1/expiring-products:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — kho]
+      summary: Theo dõi sản phẩm theo hạn dùng (TGS_POS_Expiring_Products::payload, như AJAX tgs_pos_get_expiring_products)
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: hsd_filter, in: query, schema: { type: string, enum: [all, has_hsd], default: all } }
+      responses:
+        '200':
+          description: Sản phẩm và các mốc hạn dùng
+          content: { application/json: { schema: { $ref: '#/components/schemas/ExpiringProducts' } } }
+        '400': { $ref: '#/components/responses/WpError' }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '503': { $ref: '#/components/responses/WpError' }
   /tgs-pos/v1/stock-card/search:
     servers: [{ url: /wp-json }]
     get:
@@ -4777,6 +4795,70 @@ components:
       properties:
         rows: { type: array, items: { $ref: '#/components/schemas/KhoStockRow' } }
         shop: { type: string }
+    ExpiringEntry:
+      type: object
+      required: [entry_type, quantity, exp_date, exp_date_formatted, days_remaining]
+      properties:
+        entry_type: { type: string, enum: [lot, hsd] }
+        entry_id: { oneOf: [{ type: integer }, { type: string }] }
+        lot_id: { oneOf: [{ type: integer }, { type: string }] }
+        label: { type: string }
+        barcode: { type: string }
+        lot_code: { type: string }
+        quantity: { type: number }
+        exp_date: { type: string, description: 'yyyy-mm-dd, hoặc __NO_HSD__ khi không có hạn dùng' }
+        exp_date_formatted: { type: string, description: 'dd/mm/yyyy, hoặc "Không HSD"' }
+        mfg_date: { type: string }
+        days_remaining: { type: [integer, 'null'], description: 'Số ngày còn lại theo múi giờ cửa hàng; âm = quá hạn; null = không HSD' }
+        child_count: { type: integer }
+        child_skus: { type: array, items: { type: string } }
+    ExpiringProduct:
+      type: object
+      required: [product_id, product_name, sku, sale_price, is_tracking, total_qty, max_qty, earliest_exp_date_formatted, min_days_remaining, expiry_entries]
+      properties:
+        product_id: { type: integer }
+        product_name: { type: string }
+        barcode_main: { type: string }
+        sku: { type: string }
+        image: { type: string }
+        sale_price: { type: number }
+        is_tracking: { type: integer, enum: [0, 1] }
+        category_path: { type: string }
+        product_tag: { type: integer }
+        strategic_group_id: { type: integer }
+        strategic_group_code: { type: string }
+        strategic_group_name: { type: string }
+        strategic_group_path: { type: string }
+        strategic_group_label: { type: string }
+        strategic_sort_order: { type: number, description: 'Thứ tự nhóm chiến lược; không có nhóm = PHP_INT_MAX' }
+        strategic_groups: { type: array, items: { type: string } }
+        primary_strategic_group: { type: string }
+        is_strategic_group: { type: boolean }
+        total_qty: { type: number }
+        actual_stock: { type: number }
+        max_qty: { type: number }
+        total_entries: { type: integer }
+        total_lots: { type: integer }
+        earliest_exp_date: { type: string }
+        earliest_exp_date_formatted: { type: string }
+        min_days_remaining: { type: [integer, 'null'] }
+        expiry_entries: { type: array, items: { $ref: '#/components/schemas/ExpiringEntry' } }
+    ExpiringProducts:
+      type: object
+      required: [summary, products]
+      properties:
+        days_filter: { type: integer }
+        hsd_filter: { type: string, enum: [all, has_hsd] }
+        summary:
+          type: object
+          required: [total_products, tracking_products, non_tracking_products]
+          properties:
+            total_products: { type: integer }
+            tracking_products: { type: integer }
+            non_tracking_products: { type: integer }
+            total_entries: { type: integer }
+            total_qty: { type: number }
+        products: { type: array, items: { $ref: '#/components/schemas/ExpiringProduct' } }
     KhoMovedItem:
       type: object
       required: [lines, summary]

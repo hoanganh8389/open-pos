@@ -273,6 +273,8 @@ ol { padding-left: 20px; line-height: 1.6; }
         'pos-stock-max-new.php'            => 'stock-max-new',
         'pos-shelf-layout.php'             => 'shelf-layout',
         'pos-transfer-request.php'         => 'transfer-request-form', // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho (?edit_po_id=)
+        // [2026-12-22] Theo dõi sản phẩm theo hạn dùng (trang "Pos Expiring", tạo khi kích hoạt plugin) — template đã gỡ, mở màn React
+        'pos-expiring.php'                 => 'expiring-products',
     ];
 
     public static function legacy_route($template)
@@ -284,10 +286,27 @@ ol { padding-left: 20px; line-height: 1.6; }
     /** Tệp template màn bán PHP cũ (trang "Pos" — POS cũ tìm theo tiêu đề nên slug có thể khác 'pos'). */
     const LEGACY_SALE_TEMPLATE = 'pos-layout-tailwind.php';
 
+    /** [2026-12-22] RULE-7-F3: tên template cũ của trang POS đang mở (Tmdpos_Init::tmdpos_screen_template đánh dấu), null = không. */
+    private static $retired_page = null;
+
+    /**
+     * Trang POS cũ có template đã xoá: page_template không còn trả đường dẫn tệp không có, chỉ đánh dấu tên template cũ
+     * (khoá của LEGACY_ROUTES). redirect_legacy_page() (template_include:99) xử lý y như trước khi nhận đường dẫn đó.
+     */
+    public static function mark_retired_page($legacy_file)
+    {
+        $file = basename((string) $legacy_file);
+        self::$retired_page = $file !== '' ? $file : null;
+    }
+
     public static function redirect_legacy_page($template)
     {
         if (get_query_var(self::QUERY_VAR) !== '') {
             return $template;
+        }
+        if (self::$retired_page !== null) {
+            $template = TMDPOS_PLUGIN_PATH . 'templates/front/' . self::$retired_page;
+            self::$retired_page = null;
         }
         // [2026-11-26 Võ Hoàng] Chỉ còn React: màn bán PHP cũ không mở được nữa, kể cả trong khung tab — trang "Pos" có slug khác
         // 'pos' thì chuyển sang /pos/ (React); mở trong khung (iframe) thì báo, không lồng máy bán trong máy bán.
@@ -312,22 +331,7 @@ ol { padding-left: 20px; line-height: 1.6; }
         // chuyển sang màn React tương ứng (không có thì /pos/); mở trong khung (iframe) thì báo + link mở ở cửa sổ chính (đóng góp)
         if (is_string($template) && $template !== '' && !is_file($template)
             && strpos(wp_normalize_path($template), wp_normalize_path(TMDPOS_PLUGIN_PATH . 'templates/')) === 0) {
-            $route  = self::legacy_route($template);
-            $target = home_url('/pos/' . ($route !== null ? $route . '/' : ''));
-            $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
-            $target .= $query !== '' ? '?' . $query : '';
-            $embedded = isset($_GET['compact_embed']) || (isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'iframe');
-            nocache_headers();
-            if ($embedded) {
-                status_header(410);
-                header('Content-Type: text/html; charset=utf-8');
-                $target = remove_query_arg('compact_embed', $target);
-                echo '<!doctype html><meta charset="utf-8"><p style="font-family:sans-serif;padding:24px">Màn cũ đã bỏ — '
-                    . '<a href="' . esc_url($target) . '" target="_top">mở màn mới</a>.</p>';
-                exit;
-            }
-            wp_safe_redirect($target, 302);
-            exit;
+            self::redirect_retired($template);
         }
         // Trang cũ mở trong tab của máy bán React (khung iframe, ?compact_embed=1 — 16/11/2026, H1): giữ trang cũ, không chuyển
         // sang /pos/<màn> (sẽ thành máy bán lồng trong máy bán). Màn đã có bản React thì máy bán tự mở component, không qua đây.
@@ -346,6 +350,33 @@ ol { padding-left: 20px; line-height: 1.6; }
         // Giữ tham số lọc của trang cũ (?from=…&to=…): màn React đọc được thì dùng, không thì bỏ qua.
         $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
         wp_safe_redirect(home_url('/pos/' . $route . '/') . ($query !== '' ? '?' . $query : ''), 302);
+        exit;
+    }
+
+    /**
+     * Trang POS cũ đã gỡ template → màn React tương ứng (LEGACY_ROUTES; không có thì /pos/), giữ tham số; mở trong khung (iframe)
+     * thì báo 410 + link mở ở cửa sổ chính. Dùng chung cho template_include (tệp template không còn) và cho trang cũ mà
+     * Tmdpos_Init nhận theo tiêu đề nhưng không còn tệp để trả (vd "Pos Expiring", 22/12). Luôn exit.
+     *
+     * @param string $template Đường dẫn hoặc tên tệp template cũ (chỉ lấy basename).
+     */
+    public static function redirect_retired($template)
+    {
+        $route  = self::legacy_route($template);
+        $target = home_url('/pos/' . ($route !== null ? $route . '/' : ''));
+        $query = isset($_SERVER['QUERY_STRING']) ? (string) $_SERVER['QUERY_STRING'] : '';
+        $target .= $query !== '' ? '?' . $query : '';
+        $embedded = isset($_GET['compact_embed']) || (isset($_SERVER['HTTP_SEC_FETCH_DEST']) && $_SERVER['HTTP_SEC_FETCH_DEST'] === 'iframe');
+        nocache_headers();
+        if ($embedded) {
+            status_header(410);
+            header('Content-Type: text/html; charset=utf-8');
+            $target = remove_query_arg('compact_embed', $target);
+            echo '<!doctype html><meta charset="utf-8"><p style="font-family:sans-serif;padding:24px">Màn cũ đã bỏ — '
+                . '<a href="' . esc_url($target) . '" target="_top">mở màn mới</a>.</p>';
+            exit;
+        }
+        wp_safe_redirect($target, 302);
         exit;
     }
 
@@ -603,40 +634,40 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     private static function default_perms()
     {
         $base = defined('TGS_POS_API_BASE') ? (string) TGS_POS_API_BASE : '';
-        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS, self::XDC_QUY_PERMS, self::DE_NGHI_PERMS, self::TRANSFER_RECEIVE_PERMS) : [];
+        return preg_match('#/m/?$#', $base) ? array_merge(['pos:sell', 'pos:return', 'pos:cancel', 'catalog:read', 'loyalty:read', 'voucher:use'] /* voucher:use: xem / kiểm voucher của khách khi bán (module voucher yêu cầu cho vé thu ngân) */, self::MAX_REQUEST_PERMS, self::GIFT_TRANSFER_PERMS, self::STOCK_LEDGER_PERMS, self::XDC_QUY_PERMS, self::DE_NGHI_PERMS, self::TRANSFER_RECEIVE_PERMS, self::LEGACY_PERMS) : [];
     }
 
     /**
      * Quyền MH17 "Phiếu đăng ký tồn max" (phân hệ Mua hàng của kế toán, man-hinh-mua-hang.ts): xem, lập, sửa, huỷ. Core chỉ giữ quyền có
      * trong sổ quyền (isKnownPermission) — phân hệ Mua hàng tắt thì các quyền này tự bị bỏ, màn Đăng ký max báo không có quyền.
      */
-    const MAX_REQUEST_PERMS = ['mua-hang:dang-ky-max-xem', 'mua-hang:dang-ky-max-lap', 'mua-hang:dang-ky-max-sua', 'mua-hang:dang-ky-max-huy'];
+    const MAX_REQUEST_PERMS = ['mua-hang:max-stock-request-read', 'mua-hang:max-stock-request-create', 'mua-hang:max-stock-request-update', 'mua-hang:max-stock-request-cancel'];
 
     /**
      * [2026-11-25 Võ Hoàng] Quyền KHO01 "Phiếu chuyển kho" (phân hệ Kho của kế toán, man-hinh-kho.ts): xem, lập — để máy bán chuyển hàng từ
      * kho bán sang kho quà (KKM) khi quà báo "HẾT TỒN". Cùng chi nhánh nên lập là nhận luôn. Phân hệ Kho tắt thì Core tự bỏ hai quyền này.
      */
-    const GIFT_TRANSFER_PERMS = ['kho:chuyen-kho-xem', 'kho:chuyen-kho-lap'];
+    const GIFT_TRANSFER_PERMS = ['kho:transfer-read', 'kho:transfer-create'];
 
     /**
      * [2026-11-28 Võ Hoàng] Quyền KHO01 nhận / từ chối phiếu chuyển kho — màn "Phiếu chuyển kho" của máy bán đọc phiếu KHO01 (đề nghị KHO04
      * được kế toán duyệt thành phiếu đã xuất) và cho shop nhận bấm Duyệt nhận hàng (số thực nhận) hoặc Từ chối. Không có quyền sửa phiếu,
      * không đọc giá vốn (KHO01 không có đơn giá). Phân hệ Kho tắt thì Core tự bỏ hai quyền này (đóng góp)
      */
-    const TRANSFER_RECEIVE_PERMS = ['kho:chuyen-kho-nhan', 'kho:chuyen-kho-huy'];
+    const TRANSFER_RECEIVE_PERMS = ['kho:transfer-receive', 'kho:transfer-cancel'];
 
     /**
      * [2026-11-28 Võ Hoàng] Quyền XEM báo cáo MH24 "Sổ kho theo mặt hàng" (phân hệ Mua hàng của kế toán) — màn Sổ kho theo mặt hàng của
      * máy bán đọc thẳng sổ kho kế toán (chỉ số lượng, không giá vốn). Phân hệ Mua hàng tắt thì Core tự bỏ quyền này (đóng góp)
      */
-    const STOCK_LEDGER_PERMS = ['mua-hang:so-kho-xem'];
+    const STOCK_LEDGER_PERMS = ['mua-hang:stock-ledger-read'];
 
     /**
      * [2026-11-28 Võ Hoàng] NT-BH-054: phiếu xuất điều chỉnh (module BH06 `xuat-dieu-chinh`: xem + lập / ghi sổ — module bỏ giá vốn cho người
      * không có documents:write) và phiếu chuyển tiền (chứng từ cash_transfer: xem + lập; kế toán xác nhận nhận tiền). Quỹ két đọc
      * /api/v1/cash-fund bằng pos:sell. Không có quyền đọc giá vốn (đóng góp)
      */
-    const XDC_QUY_PERMS = ['xuat-dieu-chinh:phieu-xem', 'xuat-dieu-chinh:phieu-lap', 'quy:chuyen-tien-xem', 'quy:chuyen-tien-lap'];
+    const XDC_QUY_PERMS = ['xuat-dieu-chinh:voucher-read', 'xuat-dieu-chinh:voucher-create', 'quy:fund-transfer-read', 'quy:fund-transfer-create'];
 
     /**
      * [2026-11-28 Võ Hoàng] NT-BH-056: đề nghị điều chuyển lập / xem ở KHO04 của kế toán (module `de-nghi-dieu-chuyen`) — không có quyền
@@ -645,7 +676,20 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
      * về mình ngay trên máy bán (kế toán gác theo chi nhánh nhận; lập KHO01 dùng kho:chuyen-kho-lap đã có). Kế toán chưa có quyền này thì
      * Core tự bỏ, máy bán ẩn nút (đóng góp)
      */
-    const DE_NGHI_PERMS = ['de-nghi-dieu-chuyen:xem', 'de-nghi-dieu-chuyen:lap', 'de-nghi-dieu-chuyen:duyet-nhan'];
+    const DE_NGHI_PERMS = ['de-nghi-dieu-chuyen:request-read', 'de-nghi-dieu-chuyen:request-create', 'de-nghi-dieu-chuyen:request-receiver-approve'];
+
+    /**
+     * [2026-12-23 02:40 PM Võ Hoàng] Kế toán (dev, migration 0264 — BL-25) đổi mã quyền module sang tiếng Anh (bảng modules/phan-quyen/permissions/_renames.json);
+     * các hằng ở trên đã là mã mới. Kế toán chỉ giữ mã có trong sổ quyền (isKnownPermission) nên vé mang mã cũ bị bỏ hết → máy bán báo
+     * "không có quyền" ở chuyển kho, xuất điều chỉnh, chuyển tiền, đăng ký max, sổ kho, đề nghị điều chuyển. Vé mang thêm mã CŨ để kế toán bản
+     * chưa đổi mã (main trước 0264) vẫn nhận; bản nào cũng tự bỏ mã nó không biết. Gỡ khi mọi nơi đã lên bản có 0264 (đóng góp)
+     */
+    const LEGACY_PERMS = [
+        'mua-hang:dang-ky-max-xem', 'mua-hang:dang-ky-max-lap', 'mua-hang:dang-ky-max-sua', 'mua-hang:dang-ky-max-huy',
+        'kho:chuyen-kho-xem', 'kho:chuyen-kho-lap', 'kho:chuyen-kho-nhan', 'kho:chuyen-kho-huy', 'mua-hang:so-kho-xem',
+        'xuat-dieu-chinh:phieu-xem', 'xuat-dieu-chinh:phieu-lap', 'quy:chuyen-tien-xem', 'quy:chuyen-tien-lap',
+        'de-nghi-dieu-chuyen:xem', 'de-nghi-dieu-chuyen:lap', 'de-nghi-dieu-chuyen:duyet-nhan',
+    ];
 
     /**
      * Mã tenant kế toán của blog cho vé SSO.
