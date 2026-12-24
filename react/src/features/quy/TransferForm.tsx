@@ -1,5 +1,5 @@
 // [2026-11-25 Võ Hoàng] Form tạo / sửa phiếu chuyển tiền thay trang pos-money-transfer (đóng góp)
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Save } from 'lucide-react'
 import { useCashTransferForm, useSaveCashTransfer } from '@/api/hooks/wpQuy'
 import { Button } from '@/components/ui/button'
@@ -18,16 +18,17 @@ import { DateInput } from '@/shared/ui/date'
 // Lưu qua REST tgs-pos/v1/cash-transfers — đúng TGS_POS_Cash_Transfer_Service::save_transfer / update_transfer của AJAX cũ.
 
 /** `editId` > 0: sửa phiếu (máy chủ chỉ cho phiếu lập hôm nay, đang chờ, kế toán chưa xác nhận). */
-export function TransferForm({ editId = 0, onSaved, footer, submitGuard }: { editId?: number | string; onSaved: (res: CashTransferSaveResult) => void; footer?: ReactNode; submitGuard: ReturnType<typeof useSubmitGuard> }) {
+/** `onDirtyChange`: báo màn chứa form khi có / hết thay đổi chưa lưu (hộp thoại hỏi lại trước khi đóng, trang cảnh báo khi rời). */
+export function TransferForm({ editId = 0, onSaved, footer, submitGuard, onDirtyChange }: { editId?: number | string; onSaved: (res: CashTransferSaveResult) => void; footer?: ReactNode; submitGuard: ReturnType<typeof useSubmitGuard>; onDirtyChange?: (dirty: boolean) => void }) {
   const q = useCashTransferForm(editId)
   return (
     <PageState ready={!!q.data} error={q.error} errorTitle="Không tải được form phiếu chuyển tiền" onRetry={() => void q.refetch()}>
-      {q.data && <TransferFormBody key={editId} data={q.data} editId={editId} onSaved={onSaved} footer={footer} submitGuard={submitGuard} />}
+      {q.data && <TransferFormBody key={editId} data={q.data} editId={editId} onSaved={onSaved} footer={footer} submitGuard={submitGuard} onDirtyChange={onDirtyChange} />}
     </PageState>
   )
 }
 
-function TransferFormBody({ data, editId, onSaved, footer, submitGuard }: { data: CashTransferForm; editId: number | string; onSaved: (r: CashTransferSaveResult) => void; footer?: ReactNode; submitGuard: ReturnType<typeof useSubmitGuard> }) {
+function TransferFormBody({ data, editId, onSaved, footer, submitGuard, onDirtyChange }: { data: CashTransferForm; editId: number | string; onSaved: (r: CashTransferSaveResult) => void; footer?: ReactNode; submitGuard: ReturnType<typeof useSubmitGuard>; onDirtyChange?: (dirty: boolean) => void }) {
   const f = data.form
   // [2026-11-28 Võ Hoàng] NT-BH-054: phiếu ở kế toán có mã dạng chuỗi (uuid) — khác 0 / rỗng là đang sửa (đóng góp)
   const editing = !!data.edit_ct_id && String(data.edit_ct_id) !== '0'
@@ -45,6 +46,16 @@ function TransferFormBody({ data, editId, onSaved, footer, submitGuard }: { data
   const [autoDesc, setAutoDesc] = useState(!editing)
   const [desc, setDesc] = useState(f.description ?? '')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  // So với giá trị lúc mở form (diễn giải tự điền không tính là người dùng sửa). Lưu xong (msg.ok) thì hết bẩn.
+  const [opened] = useState(() => ({ from, fromBank, to, toBank, amount, shift, reason, recvReason, desc }))
+  const dirty =
+    !msg?.ok &&
+    (from !== opened.from || fromBank !== opened.fromBank || to !== opened.to || toBank !== opened.toBank || amount !== opened.amount ||
+      shift !== opened.shift || reason !== opened.reason || recvReason !== opened.recvReason || (!autoDesc && desc !== opened.desc))
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
   const branchList = `${uid}-branches`
   const bankList = `${uid}-banks`
   const noCatalog = !data.accounting_ready || data.branches.length === 0

@@ -1,7 +1,6 @@
 // [2026-11-25 Võ Hoàng] Màn "Kiểm tra gửi thuế" thay trang pos-viettel-tax (danh sách gửi hoá đơn điện tử Viettel) (đóng góp)
 import { useMemo, useState, type ReactNode } from 'react'
 import { Lock } from 'lucide-react'
-import { toast } from 'sonner'
 import type { EinvoiceStatusRow } from '@/api/backofficeWp'
 import { useBookClose } from '@/api/hooks/einvoiceThaoTac'
 import { useEinvoiceStatuses } from '@/api/hooks/wpBackoffice'
@@ -9,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
@@ -47,18 +47,14 @@ export default function TaxStatusPage() {
   const sum = taxSummary(items)
   const bookClose = useBookClose().data
 
+  // Xuất Excel qua ExcelExportButton: khoá bấm lặp trong lúc tạo tệp, báo khi không có dòng, báo lỗi chung khi hỏng.
   async function exportExcel() {
-    if (!rows.length) return void toast.info('Không có chứng từ nào để xuất.')
-    try {
-      await downloadXlsx(
-        `danh-sach-gui-thue-${range.from}-${range.to}-${fileStamp()}.xlsx`,
-        'Gửi thuế',
-        taxSheetRows(rows),
-        [6, 16, 20, 18, 14, 14, 30, 20, 40],
-      )
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(
+      `danh-sach-gui-thue-${range.from}-${range.to}-${fileStamp()}.xlsx`,
+      'Gửi thuế',
+      taxSheetRows(rows),
+      [6, 16, 20, 18, 14, 14, 30, 20, 40],
+    )
   }
 
   return (
@@ -67,7 +63,7 @@ export default function TaxStatusPage() {
       actions={
         <>
           <RefreshButton fetching={list.isFetching} onClick={() => void list.refetch()} />
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có chứng từ nào để xuất." download={exportExcel} />
         </>
       }
       filters={

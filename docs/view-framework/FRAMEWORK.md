@@ -18,6 +18,9 @@ Chạy npm run architecture trong react. Trình kiểm tra dùng trình phân gi
 | Biểu mẫu chứng từ | shared/ui/DocFormLayout.tsx, LineUnitCells.tsx, NumberCell.tsx | Enter chỉ commit một lần, không chuyển ký tự xuống dòng sang dialog. Esc khôi phục giá trị cũ |
 | Tạo và sửa khách | shared/ui/FormActions.tsx, useSubmitGuard.ts | AddCustomerDialog và EditCustomerDialog đã dùng chung. Hai màn đã kiểm tra trong phạm vi này, chưa có mẫu số toàn hệ thống |
 | Xác nhận | shared/overlay/ConfirmDialog.tsx | Xác nhận trước thao tác nghiệp vụ cần phê duyệt, giữ logic quyền tại server |
+| Đóng hộp khi còn nháp | shared/overlay/useDirtyGuard.tsx | Esc, X, Huỷ và rời trang đi qua một hàm. Còn nháp thì hỏi "Bỏ thay đổi chưa lưu?", đang gửi thì không đóng. Kiểm bằng useDirtyGuard.test.tsx |
+| Trả focus khi đóng hộp | components/ui/restore-focus.tsx, prop restoreFocus của DialogContent và AlertDialogContent | Mặc định tắt. Bật ở hộp ngoài luồng bán. Màn bán tự quản focus (I-0). Kiểm bằng restore-focus.test.tsx |
+| Ma trận trạng thái | app/stateMatrix/stateMatrix.test.tsx, excelLock.test.tsx | Mỗi route ngoài luồng bán chạy đang tải, 500, 403, dữ liệu cũ. Thêm route mới thì thêm một dòng vào bảng của test |
 | POS | shared/ui/pos, features/sale, features/customer, features/checkout | Dùng PosButton, PosInput, PosTable. Barcode, giỏ, thanh toán, in và chọn khách giữ trong feature tới khi chứng minh hành vi giống nhau |
 | Hóa đơn | features/einvoice/pdfBlobUrl.ts, taxView.ts | Hai dialog dùng cùng bộ giải mã PDF. Trạng thái thuế có kiểm thử độc lập |
 
@@ -92,3 +95,16 @@ Trên Windows, dùng Node 24, PHP và trình duyệt Playwright đã cài. Truy�
 ```
 
 Runner lấy HEAD qua Git archive, cài dependency sạch và xây bản hybrid trong thư mục riêng. Kết quả in SHA nguồn, đường dẫn ZIP và SHA-256. Dùng bộ REST multisite trên WordPress dùng riêng để bổ sung kiểm thử server.
+
+## Vòng đời hộp, trạng thái và khổ màn · 22/12/2026
+
+Thêm hai phần nhỏ vào thư viện có sẵn, không thêm khung giao diện mới.
+
+- restoreFocus trên DialogContent và AlertDialogContent. Radix không trả focus cho hộp điều khiển bằng state vì không có Trigger. FocusOrigin ghi phần tử đang có focus ngay lúc hộp render, trước khi ô autoFocus lấy focus. Khi đóng, nếu focus rơi về body hoặc còn trong hộp đã đóng thì trả về nút mở. Màn tự xử lý onCloseAutoFocus và gọi preventDefault thì màn đó thắng.
+- useDirtyGuard({ dirty, onClose, isBusy, beforeUnload }) trả onOpenChange, requestClose và dialog. Hộp hỏi là ConfirmDialog lồng, Esc chỉ đóng hộp hỏi và giữ nháp. ConfirmDialog có thêm cancelLabel. ExcelExportButton nhận children để đổi chữ nút.
+
+Esc của Radix nghe ở document pha capture nên ô nhập không chặn được bằng onKeyDown. Muốn Esc trong ô tìm chỉ xoá chữ thì xử lý ở onEscapeKeyDown của DialogContent, như hộp tạo phiếu Xuất điều chỉnh.
+
+Không có kiểm phiên bản lạc quan: API ghi không nhận If-Match hay số phiên bản. 409 hiện có là xung đột nghiệp vụ (đổi chi nhánh, trùng số điện thoại, ca đã mở). Màn hiện thông báo máy chủ và giữ nháp. Không tự dựng xung đột phiên bản ở giao diện.
+
+Bằng chứng: VIEWS.md (33/35 route đạt) và pending/ui-lifecycle.md.

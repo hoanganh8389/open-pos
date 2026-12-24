@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { backofficeWp } from '@/api/backofficeWp'
@@ -56,5 +56,38 @@ describe('màn cấu hình QR', () => {
     expect((fd.get('qr_image') as File).name).toBe('qr.png')
     expect(screen.getByRole('button', { name: /Gửi lại/ })).toBeTruthy()
     expect((screen.getByLabelText('Ngân hàng') as HTMLSelectElement).value).toBe('970415')
+  })
+
+  it('gửi: bấm hai lần liền chỉ gửi một lần; đang gửi khoá nút; gõ dở thì cảnh báo rời trang', async () => {
+    page()
+    await screen.findByText('Cửa hàng còn thiếu:')
+    const leaving = () => {
+      const e = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(leaving()).toBe(false)
+    const [qr, bill] = document.querySelectorAll<HTMLInputElement>('input[type=file]')
+    fireEvent.change(qr!, { target: { files: [img('qr.png')] } })
+    fireEvent.change(bill!, { target: { files: [img('bill.png')] } })
+    fireEvent.change(screen.getByLabelText(/Họ và tên/), { target: { value: 'Nguyễn Lan' } })
+    fireEvent.change(screen.getByLabelText(/Số điện thoại \/ Zalo/), { target: { value: '0900000000' } })
+    fireEvent.change(screen.getByLabelText(/Chức vụ tại cửa hàng/), { target: { value: 'Thu ngân' } })
+    fireEvent.change(screen.getByLabelText('Ngân hàng'), { target: { value: '970415' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cam kết thông tin đúng' }))
+    expect(leaving()).toBe(true)
+    let release!: () => void
+    const save = vi.spyOn(backofficeWp, 'saveQrConfig').mockImplementation(() => new Promise((resolve) => {
+      release = () => resolve({ message: 'Đã gửi.', config: {} as never, missing: {}, configured: true, canEdit: true, banks: [], shopName: 'Shop' })
+    }))
+    const send = screen.getByRole('button', { name: /Gửi thông tin/ })
+    act(() => {
+      fireEvent.click(send)
+      fireEvent.click(send)
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: /Đang gửi/ })).toBeDisabled())
+    expect(save).toHaveBeenCalledTimes(1)
+    await act(async () => release())
+    await waitFor(() => expect(leaving()).toBe(false))
   })
 })

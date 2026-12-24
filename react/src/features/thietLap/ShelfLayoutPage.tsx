@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { DataTable, PageShell, Section, Select } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
 import { useDebounced } from '@/features/khoTonXuat/useDebounced'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import {
   defaultOrder, fold, moveShelf, moveSku, parseShelfSheet, shelvesFromGroups, unplaced, type EditShelf, type ShelfProduct,
 } from './thietLap'
@@ -88,7 +89,8 @@ function Editor({
   const [fileNames, setFileNames] = useState<Record<string, string>>({})
   const [search, setSearch] = useState('')
   const [refId, setRefId] = useState('')
-  const [saving, setSaving] = useState(false)
+  const saveGuard = useSubmitGuard()
+  const saving = saveGuard.busy
   const [prompt, setPrompt] = useState<Prompt | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [moveFor, setMoveFor] = useState<{ sku: string; from: number } | null>(null)
@@ -135,19 +137,19 @@ function Editor({
     setConfirm({ title: 'Thay toàn bộ danh sách đang sửa bằng dữ liệu mới?', description: 'Chưa lưu thì chưa ảnh hưởng điện thoại.', confirmLabel: 'Thay', onOk: go })
   }
 
+  // Khoá đồng bộ: bấm "Lưu cấu hình" hai lần liền chỉ gửi một lần.
   async function save(list: EditShelf[], msgOk?: string) {
-    setSaving(true)
-    try {
-      const res = await thietLap.shelfSave(list.map((s) => ({ name: s.name, skus: s.skus })))
-      setSavedAt(res.updated_at || '')
-      setShelvesRaw(res.shelves.map((s, i) => ({ name: s.name, skus: s.skus, collapsed: list[i]?.collapsed ?? false })))
-      setDirty(false)
-      toast.success(msgOk || res.message || 'Đã lưu.')
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Không lưu được.')
-    } finally {
-      setSaving(false)
-    }
+    await saveGuard.run(async () => {
+      try {
+        const res = await thietLap.shelfSave(list.map((s) => ({ name: s.name, skus: s.skus })))
+        setSavedAt(res.updated_at || '')
+        setShelvesRaw(res.shelves.map((s, i) => ({ name: s.name, skus: s.skus, collapsed: list[i]?.collapsed ?? false })))
+        setDirty(false)
+        toast.success(msgOk || res.message || 'Đã lưu.')
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : 'Không lưu được.')
+      }
+    })
   }
 
   async function downloadTemplate() {
@@ -383,10 +385,10 @@ function Editor({
       )}
 
       <NameDialog prompt={prompt} onClose={() => setPrompt(null)} />
-      <ConfirmDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)} title={confirm?.title ?? ''} description={confirm?.description}
+      <ConfirmDialog restoreFocus open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)} title={confirm?.title ?? ''} description={confirm?.description}
         confirmLabel={confirm?.confirmLabel} destructive onConfirm={() => { const c = confirm; setConfirm(null); c?.onOk() }} />
       <Dialog open={moveFor !== null} onOpenChange={(o) => !o && setMoveFor(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent restoreFocus className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Chuyển mã {moveFor?.sku} sang kệ…</DialogTitle>
             <DialogDescription>Mã được thêm vào cuối kệ đã chọn.</DialogDescription>
@@ -460,7 +462,7 @@ function SkuRow(p: {
 function NameDialog({ prompt, onClose }: { prompt: Prompt | null; onClose: () => void }) {
   return (
     <Dialog open={prompt !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent restoreFocus className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{prompt?.title}</DialogTitle>
           <DialogDescription>Tên kệ tối đa 60 ký tự.</DialogDescription>

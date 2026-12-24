@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { PageShell } from '@/shared/ui/page'
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 import { pageTabs, useCurrentPageTab } from '@/features/sale/legacy/pageTabs'
 import { TransferForm } from './TransferForm'
 import { openQuyScreen } from './nav'
@@ -29,6 +30,9 @@ export default function MoneyTransferCreatePage() {
   const editId = parseEditId(tab ? tab.param ?? null : params.get('edit_ct_id'))
   const submitGuard = useSubmitGuard()
   const [round, setRound] = useState(0)
+  // Form dạng trang: còn thay đổi chưa lưu thì trình duyệt hỏi trước khi tải lại / rời trang.
+  const [dirty, setDirty] = useState(false)
+  useDirtyGuard({ dirty, onClose: () => {}, beforeUnload: true })
   const toList = () => openQuyScreen('Phiếu chuyển tiền', 'money-transfer')
   return (
     <PageShell
@@ -44,6 +48,7 @@ export default function MoneyTransferCreatePage() {
           key={`${editId}-${round}`}
           editId={editId}
           submitGuard={submitGuard}
+          onDirtyChange={setDirty}
           onSaved={(res) => {
             toast.success(res.message || 'Đã lưu.')
             if (tab && editId) {

@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { buildBills, type BillLine } from './thaoTac'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 
 // Y luồng trang cũ (retryInvoice → applyReviewData → proceedItemReview → _saveItemReviewFlagsAndRetry → _doRetryInvoice):
 //   1. Tải dòng hàng (…/review), điền sẵn khách của phiếu; phiếu đã có MST thì tra ngay để khoá Tên công ty / Địa chỉ.
@@ -42,6 +43,8 @@ export function ResendReviewDialog({ item, onClose, onDone }: { item: EinvoiceSt
     if (a.flags.length) await einvoiceThaoTac.dangerFlags(saleLedgerId, a.flags)
     return einvoiceThaoTac.resend(saleLedgerId, customerOverrideOf(form), a.excluded)
   })
+  // Khoá đồng bộ: Enter + bấm "Gửi lại" cùng lượt chỉ gửi một lần.
+  const lock = useSubmitGuard()
 
   async function doLookup(code: string, force: boolean) {
     const digits = taxDigits(code)
@@ -93,7 +96,7 @@ export function ResendReviewDialog({ item, onClose, onDone }: { item: EinvoiceSt
 
   async function submit(e?: FormEvent) {
     e?.preventDefault()
-    if (!review || !bills || send.isPending || looking) return
+    if (!review || !bills || send.isPending || looking || lock.isPending()) return
     const req = taxBuyerRequirement(form)
     if (req.message) {
       setProblem(req)
@@ -117,19 +120,21 @@ export function ResendReviewDialog({ item, onClose, onDone }: { item: EinvoiceSt
     }
     // Chỉ dừng hỏi lại ở đúng thứ đáng để ý: hàng dưới 24 tháng.
     if (hasUnder24 && !confirmStep) return setConfirmStep(true)
-    try {
-      const r = await send.mutateAsync({
-        flags: bills.all.map((l) => ({ item_id: l.item_id, danger_flag: l.excluded ? 1 : 0 })),
-        excluded: bills.all.filter((l) => l.excluded).map((l) => l.item_id),
-      })
-      toast.success(r.mode === 'send_cqt_only' ? 'Đã gửi lại CQT thành công (không tạo lại hóa đơn).' : r.message || 'Đã gửi lại thành công.')
-      onDone()
-    } catch (err) {
-      const m = err instanceof ApiError ? err.message : 'Không thể gửi lại hóa đơn.'
-      setConfirmStep(false)
-      setProblem({ field: '', message: m })
-      toast.error(m)
-    }
+    await lock.run(async () => {
+      try {
+        const r = await send.mutateAsync({
+          flags: bills.all.map((l) => ({ item_id: l.item_id, danger_flag: l.excluded ? 1 : 0 })),
+          excluded: bills.all.filter((l) => l.excluded).map((l) => l.item_id),
+        })
+        toast.success(r.mode === 'send_cqt_only' ? 'Đã gửi lại CQT thành công (không tạo lại hóa đơn).' : r.message || 'Đã gửi lại thành công.')
+        onDone()
+      } catch (err) {
+        const m = err instanceof ApiError ? err.message : 'Không thể gửi lại hóa đơn.'
+        setConfirmStep(false)
+        setProblem({ field: '', message: m })
+        toast.error(m)
+      }
+    })
   }
 
   const field = (k: keyof BuyerForm, label: string, opts: { type?: string; readOnly?: boolean; onBlur?: () => void; className?: string } = {}) => {
@@ -157,7 +162,7 @@ export function ResendReviewDialog({ item, onClose, onDone }: { item: EinvoiceSt
 
   return (
     <Dialog open onOpenChange={(o) => !o && !send.isPending && onClose()}>
-      <DialogContent className="sm:max-w-4xl">
+      <DialogContent restoreFocus className="sm:max-w-4xl">
         <form onSubmit={(e) => void submit(e)} className="grid gap-3">
           <DialogHeader>
             <DialogTitle>Kiểm tra hàng trước khi gửi lại · {item.local_ledger_code || '-'}</DialogTitle>

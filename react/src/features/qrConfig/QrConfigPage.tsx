@@ -14,6 +14,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Empty, PageShell, Select } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 import { buildQrForm, formFromConfig, imageProblem, qrFormProblem, ROLE_SUGGESTIONS, type QrFiles, type QrFormValues } from './qrConfig'
 
 // Như modal cũ (templates/front/partials/pos-qr-modal.php): hai ảnh bắt buộc (mã QR khách quét + phiếu bán hàng), người điền
@@ -44,6 +46,11 @@ function QrConfigForm({ state }: { state: QrConfigState }) {
   const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState('')
   const save = useSaveQrConfig()
+  // Khoá gửi đồng bộ (bấm hai lần trước khi nút kịp khoá vẫn chỉ gửi một yêu cầu); còn thay đổi chưa gửi thì cảnh báo khi rời trang.
+  const sending = useSubmitGuard()
+  const [initial] = useState(v)
+  const [sent, setSent] = useState(false)
+  useDirtyGuard({ dirty: !sent && (JSON.stringify(v) !== JSON.stringify(initial) || Object.keys(files).length > 0), onClose: () => {}, beforeUnload: true })
   const roleList = useId()
   const uid = useId()
   const set = (k: keyof QrFormValues) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }))
@@ -52,12 +59,15 @@ function QrConfigForm({ state }: { state: QrConfigState }) {
     const bad = imageProblem('Ảnh mã QR', files.qr_image) || imageProblem('Ảnh phiếu bán hàng', files.bill_image) || qrFormProblem(config, v, files, confirmed)
     if (bad) return setError(bad)
     setError('')
-    try {
-      const res = await save.mutateAsync(buildQrForm(v, files, confirmed))
-      toast.success(res.message)
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Không gửi được. Vui lòng thử lại.')
-    }
+    await sending.run(async () => {
+      try {
+        const res = await save.mutateAsync(buildQrForm(v, files, confirmed))
+        setSent(true)
+        toast.success(res.message)
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : 'Không gửi được. Vui lòng thử lại.')
+      }
+    })
   }
 
   const bank = state.bankAccounts
@@ -201,8 +211,8 @@ function QrConfigForm({ state }: { state: QrConfigState }) {
         </p>
       )}
       <div>
-        <Button onClick={() => void submit()} disabled={save.isPending}>
-          <Send /> {save.isPending ? 'Đang gửi…' : missing.length ? 'Gửi thông tin' : 'Gửi lại'}
+        <Button onClick={() => void submit()} disabled={sending.busy}>
+          <Send /> {sending.busy ? 'Đang gửi…' : missing.length ? 'Gửi thông tin' : 'Gửi lại'}
         </Button>
       </div>
     </div>

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { useBootstrap } from '@/application/useBootstrap'
 import { useDashboard } from '@/api/hooks/backoffice'
@@ -9,7 +8,8 @@ import { cn } from '@/lib/utils'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { filterByColumns, type ColumnFilters } from '@/shared/table/columnFilter'
 import { ColumnFilterInput } from '@/shared/table/ColumnFilterInput'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { heightClass, widthClass } from '@/shared/ui/bars'
 import { DataTable, DateRange, EmptyRow, PageShell, Section, Stat } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
@@ -189,13 +189,9 @@ export default function OverviewPage() {
   const shownProducts = useMemo(() => filterByColumns(products, PRODUCT_FILTER_COLUMNS, cols), [products, cols])
   const setCol = (key: string) => (value: string) => setCols((c) => ({ ...c, [key]: value }))
 
+  // Xuất Excel qua ExcelExportButton: khoá bấm lặp trong lúc tạo tệp, báo khi không có dòng, báo lỗi chung khi hỏng.
   async function exportExcel() {
-    if (!shownProducts.length) return void toast.info('Không có mặt hàng nào để xuất.')
-    try {
-      await downloadXlsx(`thong-ke-san-pham-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Sản phẩm', productSheetRows(shownProducts), [5, 36, 16, 10, 14])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(`thong-ke-san-pham-${range.from}-${range.to}-${fileStamp()}.xlsx`, 'Sản phẩm', productSheetRows(shownProducts), [5, 36, 16, 10, 14])
   }
 
   return (
@@ -243,7 +239,7 @@ export default function OverviewPage() {
               <Section
                 title="Thống kê sản phẩm"
                 description="Mặt hàng bán chạy nhất theo doanh thu (số lượng theo đơn vị nhỏ nhất)."
-                actions={<ExportButton onClick={() => void exportExcel()} />}
+                actions={<ExcelExportButton hasRows={shownProducts.length > 0} emptyMessage="Không có mặt hàng nào để xuất." download={exportExcel} />}
               >
                 <DataTable framed={false}>
                   <TableHeader>

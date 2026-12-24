@@ -23,9 +23,11 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, DateRange, EmptyRow, PageShell, Section, Stat } from '@/shared/ui/page'
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 import { PageState } from '@/shared/ui/states'
 import type { CashFundEntry, CashFundState, FundRange } from './api'
 import { quyReady } from './ketoanQuy'
@@ -56,18 +58,15 @@ export default function CashFundPage() {
     setRange(fixRange(from, to))
   }
 
+  // Xuất Excel qua ExcelExportButton: khoá bấm lặp trong lúc tạo tệp, báo khi không có dòng, báo lỗi chung khi hỏng.
   async function exportExcel() {
     if (!s) return
-    try {
-      await downloadXlsx(
-        `so-quy-${s.from.replace(/-/g, '')}-${s.to.replace(/-/g, '')}-${fileStamp()}.xlsx`,
-        'Sổ quỹ',
-        fundSheetRows(s, s.shop_name ?? ''),
-        [14, 16, 18, 16, 16, 18, 16, 16],
-      )
-    } catch {
-      toast.error('Không xuất được Excel.')
-    }
+    await downloadXlsx(
+      `so-quy-${s.from.replace(/-/g, '')}-${s.to.replace(/-/g, '')}-${fileStamp()}.xlsx`,
+      'Sổ quỹ',
+      fundSheetRows(s, s.shop_name ?? ''),
+      [14, 16, 18, 16, 16, 18, 16, 16],
+    )
   }
 
   return (
@@ -92,7 +91,7 @@ export default function CashFundPage() {
               <Plus /> Ghi sổ quỹ
             </Button>
           )}
-          <ExportButton onClick={() => void exportExcel()} />
+          <ExcelExportButton hasRows={!!s} emptyMessage="Chưa có số liệu sổ quỹ để xuất." download={exportExcel} />
           {!quyReady() && (
             <Button size="sm" variant="outline" onClick={() => setSettingsOpen(true)} disabled={!s}>
               <Settings /> Cài đặt
@@ -328,7 +327,7 @@ function EntriesSection({ s, range, shown, write }: { s: CashFundState; range: F
         )}
       </div>
       <AlertDialog open={pending !== null} onOpenChange={(o) => !o && !write.isPending() && setPending(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent restoreFocus>
           <AlertDialogHeader>
             <AlertDialogTitle>Xoá khoản {pending?.entry_code}?</AlertDialogTitle>
             <AlertDialogDescription>Số dư quỹ sẽ được tính lại.</AlertDialogDescription>
@@ -395,6 +394,12 @@ function EntryDialog({ open, onOpenChange, s, range, shown, write }: DialogProps
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const hint = entryHint(type)
+  // Đóng khi đã nhập dở (số tiền, ngày, ghi chú, loại) → hỏi lại; đang ghi thì không đóng.
+  const guard = useDirtyGuard({
+    dirty: type !== 'company_float' || amount !== '' || date !== s.today || note !== '',
+    onClose: () => onOpenChange(false),
+    isBusy: write.isPending,
+  })
 
   function submit() {
     const n = parseAmount(amount)
@@ -413,8 +418,8 @@ function EntryDialog({ open, onOpenChange, s, range, shown, write }: DialogProps
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !write.isPending() && onOpenChange(o)}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
+      <DialogContent restoreFocus className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Ghi sổ quỹ</DialogTitle>
           <DialogDescription>Chỉ ghi tiền mặt thật sự đi vào hoặc ra khỏi két.</DialogDescription>
@@ -477,13 +482,14 @@ function EntryDialog({ open, onOpenChange, s, range, shown, write }: DialogProps
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={write.busy}>
+          <Button variant="outline" onClick={guard.requestClose} disabled={write.busy}>
             Hủy
           </Button>
           <Button onClick={submit} disabled={write.busy}>
             {write.busy ? 'Đang ghi...' : 'Ghi vào sổ'}
           </Button>
         </DialogFooter>
+        {guard.dialog}
       </DialogContent>
     </Dialog>
   )
@@ -495,6 +501,14 @@ function SettingsDialog({ open, onOpenChange, s, range, shown, write }: DialogPr
   const [alertAmount, setAlertAmount] = useState(() => Number(s.settings.alert_amount || 0).toLocaleString('vi-VN'))
   const [alertDays, setAlertDays] = useState(String(s.settings.alert_days || 3))
   const [error, setError] = useState('')
+  const guard = useDirtyGuard({
+    dirty:
+      openDate !== s.open_date ||
+      alertAmount !== Number(s.settings.alert_amount || 0).toLocaleString('vi-VN') ||
+      alertDays !== String(s.settings.alert_days || 3),
+    onClose: () => onOpenChange(false),
+    isBusy: write.isPending,
+  })
 
   function submit() {
     setError('')
@@ -509,8 +523,8 @@ function SettingsDialog({ open, onOpenChange, s, range, shown, write }: DialogPr
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !write.isPending() && onOpenChange(o)}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open={open} onOpenChange={guard.onOpenChange}>
+      <DialogContent restoreFocus className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Cài đặt sổ quỹ</DialogTitle>
           <DialogDescription>Những mốc này chỉ dùng để nhắc nhở, không làm thay đổi số dư.</DialogDescription>
@@ -553,13 +567,14 @@ function SettingsDialog({ open, onOpenChange, s, range, shown, write }: DialogPr
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={write.busy}>
+          <Button variant="outline" onClick={guard.requestClose} disabled={write.busy}>
             Hủy
           </Button>
           <Button onClick={submit} disabled={write.busy}>
             {write.busy ? 'Đang lưu…' : 'Lưu'}
           </Button>
         </DialogFooter>
+        {guard.dialog}
       </DialogContent>
     </Dialog>
   )

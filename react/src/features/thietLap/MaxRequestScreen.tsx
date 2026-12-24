@@ -12,7 +12,8 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { downloadXlsxBook, fileStamp } from '@/shared/excel'
-import { ExportButton, RefreshButton } from '@/shared/ui/actions'
+import { RefreshButton } from '@/shared/ui/actions'
+import { ExcelExportButton } from '@/shared/ui/ExcelExportButton'
 import { DataTable, Empty, EmptyRow, FilterBar, PageShell, Section, Select } from '@/shared/ui/page'
 import { ErrorState, LoadingState, PageState } from '@/shared/ui/states'
 import { useDebounced } from '@/features/khoTonXuat/useDebounced'
@@ -25,6 +26,7 @@ import {
   type ExistingRow, type NewRow,
 } from './maxRequest'
 import { qty } from './thietLap'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 
 // Shop chạy POS React gửi phiếu đăng ký max thẳng vào MH17 "Phiếu đăng ký tồn max (shop)" của kế toán — một nơi sự thật; kế toán / mua
 // hàng duyệt ở MH17 (duyệt = ghi Tồn max MH16). Máy bán (mọi nhân viên, kể cả thu ngân): lập, sửa nháp, gửi duyệt, huỷ nháp của mình,
@@ -120,22 +122,12 @@ function RequestList({ kind, shop, onOpen }: { kind: MaxRequestKind; shop: strin
     () => (list.data ?? []).filter((r) => (kind === 'existing' ? r.branchCode === shop : r.branchCode === shop || touchesShop(r, shop))).filter((r) => matchesRequest(r, q)),
     [list.data, kind, shop, q],
   )
-  const [exporting, setExporting] = useState(false)
-  async function exportList() {
-    setExporting(true)
-    try {
-      await downloadXlsxBook(`dang-ky-max-${kind === 'existing' ? 'hang-co-san' : 'hang-moi'}-${fileStamp()}.xlsx`, [mh17ListSheet(rows)])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    } finally {
-      setExporting(false)
-    }
-  }
+  const exportList = () => downloadXlsxBook(`dang-ky-max-${kind === 'existing' ? 'hang-co-san' : 'hang-moi'}-${fileStamp()}.xlsx`, [mh17ListSheet(rows)])
   return (
     <Section
       title="Phiếu đăng ký tồn max"
       description="Phiếu của chi nhánh này ở phần mềm kế toán. Nháp: còn sửa được; gửi duyệt xong chờ kế toán / mua hàng duyệt ở MH17."
-      actions={<ExportButton busy={exporting || !list.data} onClick={() => void exportList()} />}
+      actions={<ExcelExportButton hasRows={rows.length > 0} emptyMessage="Không có phiếu nào để xuất." download={exportList} />}
     >
       <FilterBar>
         <Input type="search" aria-label="Tìm phiếu" className="w-72" placeholder="Tìm mã phiếu, tiêu đề, mã / tên hàng..." value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -192,9 +184,10 @@ function RequestList({ kind, shop, onOpen }: { kind: MaxRequestKind; shop: strin
 
 function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; shop: string; userName: string | null; onEdit: (r: MaxRequest) => void; onChanged: () => void }) {
   const d = useMaxRequest(id)
-  const [busy, setBusy] = useState(false)
+  // Khoá đồng bộ: gửi duyệt / huỷ phiếu bấm hai lần liền chỉ gửi một lần.
+  const guard = useSubmitGuard()
+  const busy = guard.busy
   const [confirmCancel, setConfirmCancel] = useState(false)
-  const [exporting, setExporting] = useState(false)
   if (d.isLoading) return <LoadingState />
   if (d.error) return <ErrorState title="Không mở được phiếu" error={d.error} onRetry={() => void d.refetch()} />
   const r = d.data
@@ -202,32 +195,21 @@ function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; 
   const own = isOwnDraft(r, userName)
 
   async function run(fn: () => Promise<MaxRequest>, done: (x: MaxRequest) => string) {
-    setBusy(true)
-    try {
-      const x = await fn()
-      toast.success(done(x))
-      onChanged()
-    } catch (e) {
-      toast.error(errText(e))
-    } finally {
-      setBusy(false)
-    }
+    await guard.run(async () => {
+      try {
+        const x = await fn()
+        toast.success(done(x))
+        onChanged()
+      } catch (e) {
+        toast.error(errText(e))
+      }
+    })
   }
   const submit = (x: MaxRequest) =>
     run(
       () => maxRequests.update(x.id, { kind: x.kind, branchCode: x.branchCode, title: x.title, note: x.note, items: x.items, submit: true, source: 'pos' }),
       (res) => (res.status === 'approved' ? 'Đã gửi — phiếu được duyệt tự động.' : 'Đã gửi phiếu cho kế toán duyệt.'),
     )
-  async function exportDetail(x: MaxRequest) {
-    setExporting(true)
-    try {
-      await downloadXlsxBook(`${x.code || `dang-ky-max-${x.id}`}.xlsx`, [mh17DetailSheet(x, shop)])
-    } catch {
-      toast.error('Không xuất được Excel.')
-    } finally {
-      setExporting(false)
-    }
-  }
 
   return (
     <Section
@@ -236,7 +218,7 @@ function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; 
       description={`${r.code} · ${r.branchCode}${r.branchName ? ` — ${r.branchName}` : ''} · lập bởi ${r.createdBy || '-'} lúc ${when(r.createdAt)}${r.approvedBy ? ` · duyệt bởi ${r.approvedBy} lúc ${when(r.approvedAt)}` : ''}`}
       actions={
         <>
-          <ExportButton busy={exporting} onClick={() => void exportDetail(r)} />
+          <ExcelExportButton hasRows emptyMessage="" download={() => downloadXlsxBook(`${r.code || `dang-ky-max-${r.id}`}.xlsx`, [mh17DetailSheet(r, shop)])} />
           {own && (
             <>
               <Button size="sm" variant="outline" disabled={busy} onClick={() => onEdit(r)}>
@@ -334,22 +316,23 @@ function RequestDetail({ id, shop, userName, onEdit, onChanged }: { id: string; 
 /* ── Lưu (lập mới / sửa nháp) ─────────────────────────────────────────────────────────────────────────────────────────── */
 
 function useSave(initial: MaxRequest | null, onSaved: (id: string) => void) {
-  const [busy, setBusy] = useState(false)
+  // Khoá đồng bộ: Lưu nháp / Gửi duyệt bấm hai lần liền không lập hai phiếu.
+  const guard = useSubmitGuard()
   async function save(build: (submit: boolean) => { body?: MaxRequestInput; errors: string[] }, submit: boolean) {
+    if (guard.isPending()) return
     const { body, errors } = build(submit)
     if (!body) return void toast.error(firstError(errors))
-    setBusy(true)
-    try {
-      const res = initial ? await maxRequests.update(initial.id, body) : await maxRequests.create(body)
-      toast.success(!submit ? 'Đã lưu nháp phiếu đăng ký max.' : res.status === 'approved' ? 'Đã gửi — phiếu được duyệt tự động.' : 'Đã gửi phiếu cho kế toán duyệt.')
-      onSaved(res.id)
-    } catch (e) {
-      toast.error(errText(e))
-    } finally {
-      setBusy(false)
-    }
+    await guard.run(async () => {
+      try {
+        const res = initial ? await maxRequests.update(initial.id, body) : await maxRequests.create(body)
+        toast.success(!submit ? 'Đã lưu nháp phiếu đăng ký max.' : res.status === 'approved' ? 'Đã gửi — phiếu được duyệt tự động.' : 'Đã gửi phiếu cho kế toán duyệt.')
+        onSaved(res.id)
+      } catch (e) {
+        toast.error(errText(e))
+      }
+    })
   }
-  return { busy, save }
+  return { busy: guard.busy, save }
 }
 
 function HeadFields({ title, note, onTitle, onNote }: { title: string; note: string; onTitle: (v: string) => void; onNote: (v: string) => void }) {

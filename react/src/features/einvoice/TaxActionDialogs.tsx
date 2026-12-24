@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
 import { stateLabel, stateTone, TONE_CLASS } from './taxStatus'
 import { DateInput } from '@/shared/ui/date'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 
 // Cùng luồng với trang cũ (pos-viettel-tax.js), thay window.prompt bằng hộp nhập:
 //   • Tra số Viettel: tra theo mã giao dịch cũ (KHÔNG tạo hoá đơn mới). Tra hụt mà máy chủ cho nhập tay (allow_manual) → hiện ô
@@ -26,7 +27,7 @@ const msg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message
 function ActionDialog({
   title,
   description,
-  busy,
+  busy: pending,
   error,
   submitLabel,
   onSubmit,
@@ -38,17 +39,23 @@ function ActionDialog({
   busy: boolean
   error: string
   submitLabel: string
-  onSubmit: () => void
+  onSubmit: () => Promise<void> | void
   onClose: () => void
   children?: ReactNode
 }) {
+  // Khoá đồng bộ: Enter + bấm nút cùng lượt vẽ chỉ gửi một lần (trạng thái của mutation chỉ khoá sau khi vẽ lại).
+  const guard = useSubmitGuard()
+  const busy = pending || guard.busy
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (!busy) onSubmit()
+    if (pending || guard.isPending()) return
+    void guard.run(async () => {
+      await onSubmit()
+    })
   }
   return (
-    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open onOpenChange={(o) => !o && !busy && !guard.isPending() && onClose()}>
+      <DialogContent restoreFocus className="sm:max-w-md">
         <form onSubmit={submit} className="grid gap-3">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -125,7 +132,7 @@ export function RecoverNoDialog({ item, mode, onClose, onDone }: Props & { mode:
       busy={run.isPending}
       error={error}
       submitLabel={compensate ? 'Tra & gắn số' : askManual ? 'Lưu số hóa đơn' : 'Tra số'}
-      onSubmit={() => void submit()}
+      onSubmit={submit}
       onClose={onClose}
     >
       {askManual && <TextField label="Số hóa đơn Viettel" value={manual} onChange={setManual} placeholder="C26MPT12345" />}
@@ -160,7 +167,7 @@ export function ReplacementDialog({ item, onClose, onDone }: Props) {
       busy={run.isPending}
       error={error}
       submitLabel="Gắn hóa đơn thay thế"
-      onSubmit={() => void submit()}
+      onSubmit={submit}
       onClose={onClose}
     >
       <TextField label="Số hóa đơn thay thế" value={no} onChange={setNo} placeholder="Lấy trên Viettel" />
@@ -196,7 +203,7 @@ export function InvoiceDateDialog({ item, onClose, onDone }: Props) {
       busy={run.isPending}
       error={error}
       submitLabel="Cập nhật ngày"
-      onSubmit={() => void submit()}
+      onSubmit={submit}
       onClose={onClose}
     >
       <label className="grid gap-1 text-sm">
@@ -221,7 +228,7 @@ export function CqtLogDialog({ item, onClose }: { item: EinvoiceStatusRow; onClo
   )
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent restoreFocus className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Nhật ký gửi thuế · {item.local_ledger_code || '-'}</DialogTitle>
           <DialogDescription>Xem trạng thái &amp; lịch sử gửi hóa đơn của đơn hàng này.</DialogDescription>

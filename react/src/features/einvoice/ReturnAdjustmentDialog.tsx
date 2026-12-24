@@ -11,6 +11,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/compon
 import { cn } from '@/lib/utils'
 import { DataTable } from '@/shared/ui/page'
 import { ErrorState, LoadingState } from '@/shared/ui/states'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 
 // Trang cũ: openReturnAdjustment (tgs_viettel_preview_return_adjustment — chỉ dựng xem trước, KHÔNG phát hành) rồi
 // TGSReturnTaxPreview.open: tờ hoá đơn điều chỉnh giảm (khối hoá đơn gốc, bên bán / bên mua, dòng hàng số âm, cộng tiền).
@@ -54,20 +55,26 @@ export function ReturnAdjustmentDialog({ item, onClose, onDone }: { item: Einvoi
     }
   }, [queueId])
 
+  // Khoá đồng bộ: bấm "Gửi hóa đơn điều chỉnh" hai lần liền chỉ phát hành một lần.
+  const lock = useSubmitGuard()
+
   async function send() {
+    if (lock.isPending()) return
     setFeedback(null)
-    try {
-      const r = await confirm.mutateAsync(undefined)
-      setFeedback({ ok: true, text: r.message || 'Đã gửi hóa đơn điều chỉnh lên CQT thành công.' })
-      setAdj((a) => (a ? { ...a, status: 'done', invoice_no: r.invoice_no || a.invoice_no } : a))
-      setSent(true)
-    } catch (e) {
-      setFeedback({ ok: false, text: e instanceof ApiError ? e.message : 'Gửi hóa đơn điều chỉnh thất bại.' })
-    }
+    await lock.run(async () => {
+      try {
+        const r = await confirm.mutateAsync(undefined)
+        setFeedback({ ok: true, text: r.message || 'Đã gửi hóa đơn điều chỉnh lên CQT thành công.' })
+        setAdj((a) => (a ? { ...a, status: 'done', invoice_no: r.invoice_no || a.invoice_no } : a))
+        setSent(true)
+      } catch (e) {
+        setFeedback({ ok: false, text: e instanceof ApiError ? e.message : 'Gửi hóa đơn điều chỉnh thất bại.' })
+      }
+    })
   }
 
   function close() {
-    if (confirm.isPending) return
+    if (confirm.isPending || lock.isPending()) return
     if (sent) onDone()
     else onClose()
   }
@@ -79,7 +86,7 @@ export function ReturnAdjustmentDialog({ item, onClose, onDone }: { item: Einvoi
 
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
-      <DialogContent className="sm:max-w-5xl">
+      <DialogContent restoreFocus className="sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>Kiểm tra hóa đơn điều chỉnh trước khi gửi thuế · {item.local_ledger_code || '-'}</DialogTitle>
           <DialogDescription>

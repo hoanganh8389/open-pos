@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
+import { useDirtyGuard } from '@/shared/overlay/useDirtyGuard'
 
 // Như trang cũ: tên cửa hàng (trống = tên WordPress), số điện thoại, giờ mở cửa — in lên phiếu bán và hoá đơn; website / logo giữ nguyên
 // giá trị đang có. Lưu xong trang cũ tải lại màn bán để đầu trang nhận tên mới — ở đây hỏi qua nút "Tải lại" (giỏ đang làm vẫn giữ).
@@ -33,20 +35,23 @@ function StoreForm({ data }: { data: StoreSettings }) {
   const [d, setD] = useState<Draft>({ storeName: data.storeName, storePhone: data.storePhone, storeHours: data.storeHours })
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }))
   const dirty = d.storeName !== data.storeName || d.storePhone !== data.storePhone || d.storeHours !== data.storeHours
+  // Khoá lưu đồng bộ (Enter + bấm nút cùng lúc chỉ gửi một lần); còn thay đổi chưa lưu thì cảnh báo khi rời / tải lại trang.
+  const saving = useSubmitGuard()
+  useDirtyGuard({ dirty, onClose: () => {}, beforeUnload: true })
 
   function submit(e: FormEvent) {
     e.preventDefault()
-    save.mutate(
-      { storeName: d.storeName.trim(), storePhone: d.storePhone.trim(), storeHours: d.storeHours.trim() },
-      {
-        onSuccess: () =>
-          toast.success('Đã lưu cấu hình.', {
-            description: 'Tải lại máy bán để đầu trang và phiếu in nhận thông tin mới. Hoá đơn đang làm dở được giữ nguyên.',
-            action: { label: 'Tải lại', onClick: () => (window.top ?? window).location.reload() },
-          }),
-        onError: (err) => toast.error(`Lỗi khi lưu: ${(err as Error).message}`),
-      },
-    )
+    void saving.run(async () => {
+      try {
+        await save.mutateAsync({ storeName: d.storeName.trim(), storePhone: d.storePhone.trim(), storeHours: d.storeHours.trim() })
+        toast.success('Đã lưu cấu hình.', {
+          description: 'Tải lại máy bán để đầu trang và phiếu in nhận thông tin mới. Hoá đơn đang làm dở được giữ nguyên.',
+          action: { label: 'Tải lại', onClick: () => (window.top ?? window).location.reload() },
+        })
+      } catch (err) {
+        toast.error(`Lỗi khi lưu: ${(err as Error).message}`)
+      }
+    })
   }
 
   return (
@@ -72,8 +77,8 @@ function StoreForm({ data }: { data: StoreSettings }) {
           </div>
         </CardContent>
         <CardFooter className="justify-end">
-          <Button type="submit" disabled={save.isPending || !dirty}>
-            <Save /> {save.isPending ? 'Đang lưu...' : 'Lưu cấu hình'}
+          <Button type="submit" disabled={saving.busy || !dirty}>
+            <Save /> {saving.busy ? 'Đang lưu...' : 'Lưu cấu hình'}
           </Button>
         </CardFooter>
       </Card>

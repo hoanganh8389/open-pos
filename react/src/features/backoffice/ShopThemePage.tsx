@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
+import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { cn } from '@/lib/utils'
 
 // Như trang cũ: thẻ từng giao diện (ảnh / dải màu xem trước, tên, ghi chú, "Đang dùng"), "Quay lại mặc định", hỏi trước khi đổi vì phải
@@ -44,14 +45,20 @@ export default function ShopThemePage() {
   const [pending, setPending] = useState<ShopTheme | null>(null)
   const data = q.data
 
+  // Khoá đồng bộ: bấm "Đổi và tải lại" hai lần liền chỉ gửi một lần (isPending của mutation cập nhật trễ một nhịp).
+  const guard = useSubmitGuard()
+  const busy = guard.busy || save.isPending
   function apply() {
     if (!pending) return
-    save.mutate(pending.key, {
-      onSuccess: () => (window.top ?? window).location.reload(),
-      onError: (e) => {
+    const key = pending.key
+    void guard.run(async () => {
+      try {
+        await save.mutateAsync(key)
+        ;(window.top ?? window).location.reload()
+      } catch (e) {
         toast.error((e as Error).message || 'Không lưu được.')
         setPending(null)
-      },
+      }
     })
   }
 
@@ -117,8 +124,8 @@ export default function ShopThemePage() {
         )}
       </PageState>
 
-      <AlertDialog open={pending !== null} onOpenChange={(o) => !o && !save.isPending && setPending(null)}>
-        <AlertDialogContent>
+      <AlertDialog open={pending !== null} onOpenChange={(o) => !o && !busy && setPending(null)}>
+        <AlertDialogContent restoreFocus>
           <AlertDialogHeader>
             <AlertDialogTitle>Đổi giao diện bán hàng?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -126,15 +133,15 @@ export default function ShopThemePage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={save.isPending}>Để sau</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>Để sau</AlertDialogCancel>
             <AlertDialogAction
-              disabled={save.isPending}
+              disabled={busy}
               onClick={(e) => {
                 e.preventDefault()
                 apply()
               }}
             >
-              {save.isPending ? 'Đang đổi…' : 'Đổi và tải lại'}
+              {busy ? 'Đang đổi…' : 'Đổi và tải lại'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
