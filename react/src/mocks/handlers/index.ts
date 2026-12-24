@@ -17,6 +17,7 @@ import { wpKhoTonXuatHandlers } from './group-b/wpKhoTonXuat'
 import { wpThietLapHandlers } from './group-b/wpThietLap'
 import { wpDeNghiHandlers } from './group-b/wpDeNghi' // [2026-11-25 Võ Hoàng] form tạo / sửa đề nghị chuyển kho
 import { wpEinvoiceThaoTacHandlers } from './group-b/wpEinvoiceThaoTac'
+import { wpPasswordHandlers } from './group-b/wpPassword' // [2026-12-23 10:58 PM Võ Hoàng] chốt 23/12 mục 7: đổi mật khẩu trên POS
 import { coreMaxRequestHandlers } from './group-b/coreMaxRequests' // [2026-11-25 Võ Hoàng] phiếu đăng ký tồn max MH17
 import { coreKhoTransferHandlers } from './group-b/coreKhoTransfer' // [2026-11-25 Võ Hoàng] phiếu chuyển kho KHO01 (chuyển sang kho quà)
 
@@ -38,7 +39,7 @@ const groups = {
   /** Màn thay trang phụ — REST tgs-pos/v1 của WP: Sổ CSKH, nhật ký, cài đặt, giao diện, đào tạo + giao dịch thanh toán, kiểm tra gửi thuế,
    * cấu hình QR. Chạy WP thật thì để `wpBackoffice` trong VITE_API_REAL. */
   // wpDeNghi đứng trước wpKhoChuyen: đường /transfer-requests/:id của wpKhoChuyen sẽ nhận nhầm /transfer-requests/products.
-  wpBackoffice: [...wpBackofficeHandlers, ...wpPaymentsHandlers, ...wpDeNghiHandlers, ...wpKhoChuyenHandlers, ...wpQuyHandlers, ...wpKhoTonXuatHandlers, ...wpThietLapHandlers, ...wpEinvoiceThaoTacHandlers],
+  wpBackoffice: [...wpBackofficeHandlers, ...wpPaymentsHandlers, ...wpDeNghiHandlers, ...wpKhoChuyenHandlers, ...wpQuyHandlers, ...wpKhoTonXuatHandlers, ...wpThietLapHandlers, ...wpEinvoiceThaoTacHandlers, ...wpPasswordHandlers],
   /** Màn Chính sách bán hàng: GET /policies của Core kế toán. */
   corePolicies: corePolicyHandlers,
   /** 2 màn Đăng ký max: phiếu đăng ký tồn max MH17 của Core kế toán (/stock/max-requests, /stock/hierarchy). */
