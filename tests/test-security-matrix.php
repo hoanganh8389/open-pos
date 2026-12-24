@@ -13,6 +13,7 @@
  *  - Ẩn danh: mọi route tgs-pos/v1 trả 401/403 (route ký HMAC: 401/403/503), mọi action AJAX không nopriv bị WordPress từ chối.
  *  - Cookie không nonce, nonce của người khác, cookie hết hạn, phiên đã huỷ: bị coi là chưa đăng nhập.
  *  - Quản trị site và quản trị mạng không bị chặn ở GET.
+ *    Ngoại lệ (G2, anh Hoàng chốt 23/12/2026): /source-mode và /ketoan-hold CHỈ quản trị mạng — quản trị site phải bị 403, quản trị mạng qua.
  *  - Chế độ phân quyền POS của site bật: người chưa được cấp không qua được REST màn sau bán (TGS_POS_Rest_Guard).
  *  - [22/12] SEC-01/02/03/07 (chủ chốt): site chưa bật phân quyền thì subscriber, customer, tài khoản không vai trò, nhân viên shop khác
  *    và quản trị shop khác bị chặn 403 POS-AUTH-FORBIDDEN_SITE ở MỌI route tgs-pos/v1 (gồm /ticket), mọi action AJAX của POS và trang /pos/;
@@ -301,7 +302,12 @@ foreach ($routes as $i => [$m, $route, $req]) {
     }
     $row = $matrix[$m . ' ' . $route];
     if ($m === 'GET') {
-        check("REST quản trị site không bị chặn: GET $url", !in_array($row['admin2'], [401, 403], true), $row['admin2']);
+        // [2026-12-23] G2: công tắc nguồn chứng từ và hàng chờ xem chỉ quản trị mạng (TGS_POS_Source_Mode::can_change) — quản trị site phải bị chặn.
+        if (preg_match('#^/tgs-pos/v1/(source-mode|ketoan-hold)$#', $route)) {
+            check("REST chỉ quản trị mạng: quản trị site bị chặn GET $url", $row['admin2'] === 403, $row['admin2']);
+        } else {
+            check("REST quản trị site không bị chặn: GET $url", !in_array($row['admin2'], [401, 403], true), $row['admin2']);
+        }
         check("REST quản trị mạng không bị chặn: GET $url", !in_array($row['network_admin'], [401, 403], true), $row['network_admin']);
     }
     // SEC-01/02/03 đã đóng (22/12): người không được dùng POS ở site bị chặn ở MỌI thao tác, kể cả ghi và đọc; trước đây là KNOWN.

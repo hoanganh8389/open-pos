@@ -70,6 +70,7 @@ Tạo bằng node docs/view-framework/audit.mjs 1f5a077ebde980fe537ba39856f3c7be
 - `includes/class-tgs-pos-fallback.php`
 - `includes/class-tgs-pos-header-menu.php`
 - `includes/class-tgs-pos-ketoan-events.php`
+- `includes/class-tgs-pos-ketoan-guard.php` (G2, thêm tay 23/12/2026)
 - `includes/class-tgs-pos-ketoan-orders-rest.php`
 - `includes/class-tgs-pos-kho-chuyen-rest.php`
 - `includes/class-tgs-pos-kho-ton-xuat-rest.php`
@@ -102,6 +103,7 @@ Tạo bằng node docs/view-framework/audit.mjs 1f5a077ebde980fe537ba39856f3c7be
 - `includes/class-tgs-pos-shop-theme.php`
 - `includes/class-tgs-pos-site-permission.php`
 - `includes/class-tgs-pos-site.php`
+- `includes/class-tgs-pos-source-mode.php` (G2, thêm tay 23/12/2026)
 - `includes/class-tgs-pos-thiet-lap-rest.php`
 - `includes/class-tgs-pos-tsm-fallback.php`
 - `includes/class-tgs-pos-write-fence.php`
@@ -183,6 +185,7 @@ Tạo bằng node docs/view-framework/audit.mjs 1f5a077ebde980fe537ba39856f3c7be
 - `tests/test-de-nghi-uu-tien-ton.php`
 - `tests/test-einvoice-thao-tac-rest.php`
 - `tests/test-fallback-mapper.php`
+- `tests/test-g2-khoa-ghi-nguoc.php` (G2, thêm tay 23/12/2026)
 - `tests/test-hang-rao-co-dong.php`
 - `tests/test-header-menu.php`
 - `tests/test-hieu-ung-dip-le.php`
@@ -637,7 +640,8 @@ Tạo bằng node docs/view-framework/audit.mjs 1f5a077ebde980fe537ba39856f3c7be
 - `includes/class-tgs-pos-einvoice-thao-tac-rest.php:97`
 - `includes/class-tgs-pos-fallback.php:39`
 - `includes/class-tgs-pos-fallback.php:44`
-- `includes/class-tgs-pos-ketoan-events.php:46`
+- `includes/class-tgs-pos-ketoan-events.php:51` (G2: /ketoan-hold)
+- `includes/class-tgs-pos-ketoan-events.php:60`
 - `includes/class-tgs-pos-ketoan-orders-rest.php:48`
 - `includes/class-tgs-pos-kho-chuyen-rest.php:84`
 - `includes/class-tgs-pos-kho-ton-xuat-rest.php:50`
@@ -651,6 +655,7 @@ Tạo bằng node docs/view-framework/audit.mjs 1f5a077ebde980fe537ba39856f3c7be
 - `includes/class-tgs-pos-kho-ton-xuat-rest.php:97`
 - `includes/class-tgs-pos-kho-ton-xuat-rest.php:123`
 - `includes/class-tgs-pos-ledger-mirror.php:62`
+- `includes/class-tgs-pos-source-mode.php:107` (G2: /source-mode)
 - `includes/class-tgs-pos-payment-transactions-gateway.php:29`
 - `includes/class-tgs-pos-qr-config-gateway.php:38`
 - `includes/class-tgs-pos-qr-gateway.php:51`
@@ -720,6 +725,8 @@ Tạo bằng node docs/view-framework/audit.mjs 1f5a077ebde980fe537ba39856f3c7be
 - `POST /tgs-pos/v1/shop-theme · 200, 403`
 - `GET /tgs-pos/v1/training · 200, 403`
 - `GET /tgs-pos/v1/ketoan-orders · 200, 401, 403, 422`
+- `GET|POST /tgs-pos/v1/source-mode · 200, 401, 403, 422` (G2, chưa có trong react/openapi/pos.yaml — thêm tay)
+- `GET|POST /tgs-pos/v1/ketoan-hold · 200, 401, 403, 404, 422` (G2, chưa có trong react/openapi/pos.yaml — thêm tay)
 - `GET /tgs-pos/v1/payments/transactions · 200, 422, 503`
 - `GET /tgs-pos/v1/einvoice/statuses · 200, 503`
 - `GET /tgs-pos/v1/einvoice/{saleLedgerId}/pdf · 200, 404`

@@ -105,7 +105,10 @@ final class TGS_POS_Ledger_Mirror
         $docs = isset($payload['entity']) ? [$payload] : $payload;
         $results = [];
         foreach ($docs as $doc) {
-            $r = self::apply(is_array($doc) ? $doc : []);
+            // [2026-12-23 Nguyễn Văn Thủy] G2 — shop ghi gốc ở POS (tgs_pos_source_mode = local): kế toán không ghi / xoá qua cửa này;
+            // chứng từ POS đã có → biên nhận 'mirror_refused', chưa có → không ghi; luôn cảnh báo. Đường dự phòng (fallback) gọi apply() thẳng, không qua đây (đóng góp)
+            $r = is_array($doc) ? self::refuse_local($doc) : null;
+            if ($r === null) $r = self::apply(is_array($doc) ? $doc : []);
             if (is_wp_error($r)) {
                 $data = $r->get_error_data();
                 return new WP_Error($r->get_error_code(), $r->get_error_message(), [
@@ -117,6 +120,27 @@ final class TGS_POS_Ledger_Mirror
             $results[] = $r;
         }
         return rest_ensure_response(isset($payload['entity']) ? $results[0] : $results);
+    }
+
+    /** Shop local: trả kết quả "bỏ qua" (không ghi) + biên nhận + cảnh báo; shop ketoan: null (đi tiếp như cũ). */
+    private static function refuse_local(array $doc)
+    {
+        $blog_id = (int) ($doc['blog_id'] ?? 0);
+        if ($blog_id <= 0 || !class_exists('TGS_POS_Source_Mode') || !class_exists('TGS_POS_Ketoan_Guard') || !TGS_POS_Source_Mode::is_local($blog_id)) {
+            return null;
+        }
+        $pg_id = (string) ($doc['id'] ?? '');
+        $ref = '';
+        foreach ((array) ($doc['rows']['ledger'] ?? []) as $l) {
+            if (is_array($l) && ($l['role'] ?? '') === 'sale') $ref = (string) ($l['local_ledger_code'] ?? '');
+        }
+        $owner = TGS_POS_Ketoan_Guard::owner($blog_id, $pg_id);
+        $fields = !empty($doc['deleted']) ? ['deleted'] : ['rows'];
+        TGS_POS_Ketoan_Guard::warn($blog_id, !empty($doc['deleted']) ? TGS_POS_Ketoan_Guard::R_CANCEL_POS : TGS_POS_Ketoan_Guard::R_LOCAL_MIRROR, $ref, $pg_id, $fields);
+        if ($owner !== '' && TGS_POS_Ketoan_Guard::group($owner) === 'pos') {
+            TGS_POS_Ketoan_Guard::receipt($blog_id, $pg_id, ['version' => (int) ($doc['version'] ?? 0), 'status' => 'mirror_refused', 'mismatch' => $fields]);
+        }
+        return ['id' => $pg_id, 'version' => (int) ($doc['version'] ?? 0), 'skipped' => true, 'refused' => 'local_source', 'ledger_ids' => [], 'person_id' => null];
     }
 
     /**
@@ -199,6 +223,10 @@ final class TGS_POS_Ledger_Mirror
             $known[$r->role] = (int) $r->ledger_id;
             $stored_version = max($stored_version, (int) $r->version);
             if ((string) $r->entity === 'fallback_order') $stored_fallback = true;
+            // [2026-12-23 Nguyễn Văn Thủy] G2 — khoá pg:<id> của phiếu kế toán lập (manual_*) không bị chứng từ máy bán ghi đè (đóng góp)
+            if (in_array((string) $r->entity, ['manual_sale', 'manual_return'], true)) {
+                return new WP_Error('tgs_mirror_cross_source', 'Khoá pg:<id> thuộc phiếu kế toán lập — không ghi chứng từ máy bán lên', ['status' => 409]);
+            }
         }
         // Bản dự phòng (D4) luôn nhường bản chính thức, bất kể số bản; dự phòng gửi lại thì ghi đè chính nó.
         if ($stored_fallback && $entity !== 'fallback_order') $stored_version = 0;
