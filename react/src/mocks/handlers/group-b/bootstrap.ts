@@ -6,6 +6,7 @@ import { MIN_TOTAL, PAYMENT_METHODS, SALE_SOURCES, db, issueSaleCodes, raiseCode
 import { FAKE_PROMOTIONS_VERSION } from '../../fakePromotions'
 import { FAKE_LOYALTY } from '../../fakeLoyalty'
 import { deviceIdOf, fail, guard, ok, url } from '../../respond'
+import { CORRUPT_CATALOG_VERSION } from '../group-a/catalog'
 
 // 🧪 FAKE nhóm B (docs 06 §2.1). Danh sách HTTT / lý do / nguồn bán là giá trị mẫu;
 // bản thật lấy từ danh mục kế toán (`payment_methods`, `posting_reasons`).
@@ -37,7 +38,7 @@ export const bootstrapHandlers = [
       openShift: db.shift ? { id: db.shift.id, openedAt: db.shift.openedAt } : null,
       reservedCodes: { sale: reservedFor(deviceIdOf(request)) },
       coreVersion: CORE_VERSION,
-      catalogVersion: 'fake-1',
+      catalogVersion: isActive('corrupt_catalog') ? CORRUPT_CATALOG_VERSION : 'fake-1',
       promotionsVersion: FAKE_PROMOTIONS_VERSION,
       loyaltyVersion: FAKE_LOYALTY.version,
       giftTaxMode: db.giftTaxMode,

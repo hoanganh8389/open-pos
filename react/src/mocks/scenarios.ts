@@ -20,6 +20,10 @@ export const SCENARIOS = [
   'promo_quota_exhausted',
   /** Kế toán NT-BH-026: mọi đơn có khách được phát voucher lần mua sau (bill in mã). */
   'voucher_next_purchase',
+  /** G1: kế toán (bị chiếm quyền / lỗi) gửi danh mục bản mới có thuế 37 % và giá âm — máy bán phải giữ bản lưu tốt và báo. */
+  'corrupt_catalog',
+  /** G1: kế toán ghi đơn nhưng trả về đơn bị sửa tổng tiền — máy bán không được báo thành công (chưa rõ, đối chiếu). */
+  'corrupt_order',
 ] as const
 
 export type Scenario = (typeof SCENARIOS)[number]

@@ -46,7 +46,22 @@ if (!is_multisite() || !get_site($SITE) || !get_site($OTHER) || !$BASES) {
 
 $pass = 0; $fail = 0; $known = [];
 function check($name, $ok, $extra = '') { global $pass, $fail; if ($ok) { $pass++; echo "PASS $name\n"; } else { $fail++; echo "FAIL $name " . substr((string) $extra, 0, 400) . "\n"; } }
-function known($id, $what) { global $known; $known[$id][] = $what; }
+function known($id, $what) { global $known; $known[$id][] = $what . (approved_open($id, $what) ? ' [ngoại lệ chủ repo duyệt 23/12]' : ''); }
+
+/**
+ * Ngoại lệ chủ repo duyệt 23/12 (REGRESSIONS.md POS-SEC-04/05): 3 action mở có chủ đích, không ghi dữ liệu, không lộ thông tin.
+ * Chỉ gắn nhãn vào dòng KNOWN cho khớp tài liệu; không đổi kết quả kiểm. Không thêm ngoại lệ khác vào đây.
+ */
+const APPROVED_OPEN_AJAX = [
+    'SEC-04' => ['tgs_pos_check_session'],                               // đã đăng nhập, không nonce, 200 = phiên còn sống
+    'SEC-05' => ['tgs_pos_check_session', 'tgs_pos_vtb_list_transactions'], // nopriv: 401 / chặn ở nonce 403
+];
+function approved_open($id, $what) {
+    foreach (APPROVED_OPEN_AJAX[$id] ?? [] as $action) {
+        if (preg_match('/(^|\s)' . preg_quote($action, '/') . '(\s|$)/', $what)) return true;
+    }
+    return false;
+}
 
 /* ------------------------------------------------------------------ */
 /* Người dùng và phiên                                                 */

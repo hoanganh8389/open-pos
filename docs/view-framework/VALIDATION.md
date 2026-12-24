@@ -1154,6 +1154,81 @@ WordPress multisite tạm (pos-ci-f4e5f9c7, MariaDB 10.11.18 tạm cổng 33987,
 
 Sau khi chạy: tắt 6 máy php -S; xoá hết bảng phase_test rồi nạp lại dump trước lượt (DROP DATABASE lỗi vì datadir tạm thiếu mysql.proc), dump lại so với dump trước: 0 dòng khác; trả thư mục plugin thử từ tar (danh sách tệp trùng); tắt MariaDB tạm. Không đụng CSDL site thật, không đụng kế toán docker.
 
+## Test BRANCH_CHANGED và trace trang trắng · 22–23/12/2026 · feat/pos-test-branch-changed-trang-trang
+
+Gốc 2311b0ec (feat/pos-tich-hop-framework-dot2). Không đổi logic bán (I-0): chỉ thêm test cho đường bán; sửa mã app chỉ ở hai màn kho (không thuộc đường bán).
+
+GATE-1-F1 · BRANCH_CHANGED (P0):
+
+| Test | Kết quả |
+|---|---|
+| src/api/branchChanged.test.ts (MSW) | 9/9: 401 → làm mới phiên sang chi nhánh khác → 409 BRANCH_CHANGED, đúng 1 POST ở chi nhánh gốc, 0 POST mang X-Branch mới, 0 đơn, classifyFailure = uncertain; quay về chi nhánh gốc gửi lại cùng khoá → 1 đơn; đối chứng cùng chi nhánh gửi lại 1 lần đúng khoá; lệnh đọc không khoá vẫn đi; đổi chi nhánh lúc POST đang bay (mất phản hồi) → không gửi lại, đơn ở chi nhánh gốc, gửi lại ở chi nhánh gốc = replay; đổi giữa hai lần thử IN_PROGRESS → 1 POST; thân đơn giữ chi nhánh lúc bấm; gửi bù dự phòng bị ngắt → đơn còn lại ở hàng đợi IndexedDB của chi nhánh gốc, chi nhánh mới không thấy / không gửi; khoá bootstrap và bản lưu bootstrap theo chi nhánh |
+| src/features/checkout/branchChanged.checkout.test.tsx (useCheckout) | 2/2: tab giữ khoá + đơn, failure uncertain BRANCH_CHANGED; Gửi lại và Bán dự phòng bị chặn ở chi nhánh khác (0 POST); về chi nhánh gốc Gửi lại cùng khoá → 1 đơn, tab trống; ca mất phản hồi khi đổi chi nhánh → replay |
+| e2e/branch-changed.spec.ts (màn bán, API giả) | 1/1: hai cửa hàng chung IndexedDB; đơn "chưa rõ" của cửa hàng gốc hiện ở cửa hàng khác, Gửi lại / Bán dự phòng bị chặn, 0 POST sang chi nhánh mới; về cửa hàng gốc Gửi lại cùng khoá, chốt được |
+| Gỡ thử chốt chặn (không commit) | bỏ kiểm chi nhánh ở client.ts → 2 ca đỏ; ở orders.ts → 2 ca đỏ; ở useCheckout.send → ca hook và Playwright đỏ |
+| npm run gates GATE-1 | PASS: 32 dòng, 10 P0, 9 có test; baseline chỉ còn POS-SEC-08 (chủ đã duyệt) |
+
+POS-TEST-05 (E2E_PORT=5282, cấu hình tạm `--trace retain-on-failure` + ảnh khi hỏng + log máy chủ Vite; video không bật được vì thiếu ffmpeg của Playwright; cấu hình tạm không commit). Trước sửa 11 lượt đầy đủ 193 test: --workers=3 193 · 193 · 191 · 192; --workers=6 192 · 193 · 193.
+
+| Lỗi | Bằng chứng | Nguyên nhân | Xử lý |
+|---|---|---|---|
+| keyboard.spec.ts:72 Xuất điều chỉnh (2/4 lượt --workers=3) | trace: dialog có ở snapshot 83974 ms, mất ở 83986 ms; yêu cầu chi tiết huỷ sau 5 ms; bản gắn log: keyup Enter trên nút Đóng rồi dialog bị gỡ; chạy riêng 5/30 hỏng (--workers=6) | Lỗi app: dòng bảng mở hộp ở keydown Enter không chặn mặc định, focus vào nút Đóng trước keypress nên Enter bấm luôn nút Đóng | preventDefault ở AdjustmentExportPage.tsx và ChuyenKhoPage.tsx; test khoTonXuat.test.tsx (đỏ khi gỡ sửa); sau sửa 60/60 và 30/30 |
+| pay-method.spec.ts:24 (--workers=6) | trace: Esc 94249 ms, hộp tiền mặt xuất hiện 94614 ms | Đua trong test: hộp chỉ mở sau bước kiểm giỏ (GET /pos/stock) | Chờ hộp mở rồi Esc, kiểm hộp đóng |
+| Trang trắng responsive.spec.ts /adjustment-export khổ 1366 (lượt --workers=3 thứ 3) | trace: /pos/@react-refresh net::ERR_CONNECTION_REFUSED 17 ms sau tài liệu, không IP; log Vite: "@vitejs/plugin-react can't detect preamble" ở src/components/ui/sonner.tsx:58; không có h1 sau 30 s | Cơ chế: preamble React Refresh không tải được → module đầu tiên ném lỗi → main.tsx không tới createRoot. Vì sao kết nối bị từ chối: CHƯA XÁC ĐỊNH | Không sửa mã. Đã loại trừ: net-log Edge 3 lượt --workers=6 (mọi kết nối [::1]:5282, 0 lần -102); 1000 kết nối cùng lúc vào Vite 0 từ chối; Windows chỉ từ chối khi >~232 kết nối chờ lúc vòng lặp Node bị chặn; nối lại cổng TIME_WAIT phía máy chủ được nhận |
+
+Sau sửa (1)(2), 5 lượt đầy đủ liền --workers=3 có net-log: 193 · 193 · 193 · 193 · 193 = 965/965, 0 trang trắng.
+
+Cổng trên nhánh:
+
+| Lệnh | Kết quả |
+|---|---|
+| npm ci | đạt |
+| npm run check × 3 | cả ba xanh: Vitest 169 tệp 1535/1535 |
+| npm run gates · gates:test (PHP 8.2.29) | 18/18 · 25/25 |
+| php -l mọi tệp PHP tracked | 190/190 |
+| npm run build:hybrid × 2 | trùng byte, 150 tệp, 0 tệp chứa dev/api; dist đổi vì AdjustmentExportPage / ChuyenKhoPage |
+| Chưa chạy trên nhánh này | e2e:wp, check-wp-rest-contract, Test-PosRelease, ma trận bảo mật trên WP (tests/test-security-matrix.php chỉ thêm nhãn ngoại lệ cho dòng KNOWN, php -l đạt, chưa chạy vì không dùng WP tạm) |
+
+Ngoại lệ 3 action AJAX mở (chủ repo duyệt 23/12): tgs_pos_check_session (đã đăng nhập, không nonce, 200), check_session nopriv (401), vtb_list_transactions (403 ở nonce); lý do không ghi dữ liệu, không lộ thông tin. Ghi ở REGRESSIONS POS-SEC-04/05, nhãn KNOWN trong ma trận, ghi chú baseline GATE-4 của tgs_pos_check_session, PROGRESS tiêu chí 3.
+
+## G1 · Máy bán không tin mù dữ liệu kế toán · 23/12/2026 · feat/pos-g1-kiem-du-lieu-ke-toan
+
+Nhánh từ feat/pos-tich-hop-framework-dot2 (2311b0ec), worktree riêng. PR đường bán riêng (LUẬT I-0, chủ đã duyệt), pha G1 của kế hoạch độc lập kế toán. Tệp kế hoạch KE-HOACH-DOC-LAP-KE-TOAN.md nằm ở nhánh docs/pos-ke-hoach-doc-lap-ke-toan, không có trên nhánh này, nên kết quả G1 ghi ở đây. Không đổi cách tính tiền, payload gửi đi hay luồng bán; chỉ thêm kiểm ở chiều nhận.
+
+### Thiết kế
+
+| Hạng mục | Cách làm |
+|---|---|
+| Một lớp kiểm chung | `react/src/api/inbound/{rules,schemas,guard}.ts`. `request()` trong `api/client.ts` gọi `guardInbound()` sau khi đọc `body.data`, trước khi trả cho nơi gọi. Dùng zod 4.6.7 (đã có trong dependencies, trước đây src chưa dùng). Chỉ kiểm, trả nguyên dữ liệu gốc (không biến đổi), nên phản hồi hợp lệ đi đúng đường cũ. |
+| Phạm vi | 27 endpoint đường bán: pos.bootstrap, catalog snapshot / search / barcode, stock, customers search / lookup / check, sequences.reserve, orders create / lookup / get / qr.confirm / qr.renew / cancel, returns, exchanges, shifts current / open / close, core.policies.evaluate, promo limits / quota, loyalty program / customer / voucher, vouchers.customer. Mọi phản hồi khác qua `request()` vẫn qua kiểm cấu trúc chung (khoá `__proto__` / `constructor` / `prototype`, số không hữu hạn, lồng > 32). |
+| Luật hợp lý | Tiền nguyên 0…10 tỷ (giảm tiền Core cho phép số lẻ); thuế ∈ {0, 5, 8, 10, null} (đối chiếu CSDL kế toán local: chỉ 4 mức này); số lượng / tỉ lệ ĐVT ≤ 6 số lẻ (thang numeric của kế toán), tỉ lệ > 0; giới hạn mảng (danh mục 100.000 mã); trùng mã hàng; chi nhánh bootstrap / đơn khác chi nhánh máy; tồn trả mã không hỏi; dải số trùng, giảm dần, khác dãy `{shop}BT…` / `{shop}.B…` của chi nhánh (luật cấp số port từ modules/pos/api/domain/codes.ts), nhiều hơn số xin; tạo đơn trả id khác id gửi hoặc tổng khác `clientTotal` (trừ đơn gửi bù offline vì kế toán căn theo tiền đã thu); tổng tiền hàng / thuế khác cộng dòng, tổng vượt tiền hàng + thuế; khuyến mãi giảm ở dòng không có trong giỏ hoặc vượt tiền dòng. Bỏ sau rà soát vì dễ báo nhầm: so SĐT khách trả về (kế toán trả `mobile || phone`), so mã hàng dòng khuyến mãi. |
+| Khi vi phạm | ApiError 502, mã `POS-API-BAD_RESPONSE` (sai kiểu / thiếu trường) hoặc `POS-API-IMPLAUSIBLE` (đúng kiểu, sai miền), giữ X-Request-Id, `retryable` để đường lùi sẵn có chạy: bootstrap → ảnh chụp cùng ngày + chế độ dự phòng; danh mục → bản IndexedDB cũ + cảnh báo `connection-warning`; khuyến mãi → kết quả đã nhớ; gửi bù → dừng, giữ hàng đợi; tạo đơn → không tự gửi lại (`orders.ts`), `classifyFailure` → “Chưa rõ đơn đã tạo”, không hiện màn thành công. Không ghi IndexedDB / state. Danh mục rỗng khi máy đang có hàng cũng bị bỏ. Lời nhắn tiếng Việt trong `core/messages/vi.ts`. |
+| Nhật ký | `console.warn('[POS-API] inbound rejected', {code, endpoint, enforced, requestId, issues})`, issues chỉ `đường dẫn:luật` (tối đa 20), không giá trị, không SĐT, không token (có test). |
+| Công tắc | wp-config `TGS_POS_STRICT_INBOUND=false` → BOOT.strictInbound=false → chỉ ghi nhật ký (khoá nguy hiểm vẫn chặn). Mặc định bật. Lùi nhanh không cần build lại. |
+
+### Kết quả (máy local, i9-13900HX, Node 24, PHP 8.2.29)
+
+| Lệnh | Kết quả |
+|---|---|
+| npm run check | đạt: tsc, ESLint, architecture 333 module 0 vòng, contract:check, Vitest 169 tệp 1600/1600 (trước nhánh 167 tệp 1523) |
+| Vitest mới | `src/api/inbound/inbound.test.ts` 71 (34 phản hồi hợp lệ đi qua nguyên vẹn, gồm danh mục giả 7.626 mã và 346 mã lấy từ kế toán docker local chi nhánh CN01 qua port `toProducts`; test phủ: mọi endpoint có fixture hợp lệ; ca hỏng / độc từng endpoint: sai kiểu, giá âm, thuế 99%, chi nhánh lạ, tổng lệch dòng, dải số chi nhánh khác / giảm dần, gửi lại khác tổng / khác id, mảng quá lớn, `__proto__`; cấp client: 502 + requestId + lời Việt + nhật ký không PII, tắt công tắc, đơn không gửi lại + uncertain) · `src/application/bootstrapInbound.test.tsx` 2 · `catalogCache.test.ts` +4 |
+| Test cũ phải sửa (chỉ dữ liệu giả, không nới kỳ vọng) | websiteLast / deviceId / ketoanModule.test.ts: stub bootstrap `{}` và `expiresAt: ''` thay bằng stub hợp lệ (`src/test/inboundFixtures.ts`); response.test.ts: mã mong đợi `BAD_RESPONSE` → `POS-API-BAD_RESPONSE` (vẫn requestId trace-123, 1 lần gọi). API giả: số phiếu theo mã shop của phiên (mặc định shop1 không đổi) để dải số khớp chi nhánh |
+| Quét nhật ký toàn bộ Vitest sau khi bật lớp kiểm (trước khi thêm test mới) | 0 lần từ chối trên 1523 ca có sẵn |
+| npm run gates · gates:test (PHP_BIN) | 18/18 · 25/25. GATE-1 thêm 2 dòng P0 có test; bỏ mục baseline RULE-10 cũ (evaluate nay có test) |
+| check-wp-rest-contract.mjs · check-pos-call-sites.mjs · node --test check-api-contract.test.mjs | 89 thao tác khớp 93 đăng ký · đạt · 4/4 |
+| Playwright đầy đủ E2E_PORT=5281 --workers=3 (API giả) | 194/194 trong 3,2 phút, gồm `e2e/inbound-guard.spec.ts` 2: danh mục hỏng → IndexedDB giữ fake-1, cảnh báo, giá 650.000; đơn bị sửa tổng → “Chưa rõ đơn đã tạo” kèm lời IMPLAUSIBLE, không màn thành công, đúng 1 POST, gửi lại sau khi hết lỗi → thành công cùng khoá |
+| npm run build:hybrid | đạt, 150 tệp (bằng trước); tổng 4.736.607 → 4.840.478 byte (+103.871); chunk client 22.959 → 126.121 byte (9.384 → 38.600 gzip, +29 KB gzip do zod); JS gzip cộng dồn 1.037.525 → 1.124.928 |
+
+Hiệu năng `inspectInbound` (Vitest, trung vị 15 lượt): danh mục 7.626 mã (417 mã nhiều ĐVT, JSON 1,76 MB) 15,7 ms (max 21,2; quét cấu trúc 3,9 + zod 9,0; so với JSON.parse 5,0). 76.260 mã (17,8 MB) 159,9 ms (max 178,4) → tuyến tính, không O(n²).
+
+### Còn mở
+
+- Giá 0 hoặc ×100 hợp kiểu chưa bắt được ở máy bán (cần so biên độ với bản lưu) — để G4 (cổng kiểm ở bridge).
+- Nếu kế toán thật có giá lẻ đồng hoặc mã thuế ngoài {0, 5, 8, 10}, danh mục sẽ đứng ở bản cũ: lùi bằng `TGS_POS_STRICT_INBOUND=false`, đọc nhật ký `[POS-API]`. Chưa thử trên kế toán staging (docker local chỉ đọc để lấy mẫu, không tính VERIFIED).
+- Băng “Chưa rõ đơn” vẫn cho “Bán dự phòng” như cũ (không đổi luồng theo I-0).
+- Chunk client +29 KB gzip; nếu cần nhẹ hơn có thể chuyển zod/mini sau.
+
+
 
 ## Bỏ MSW khỏi bản hybrid và gỡ check_payment_status · 23/12/2026 · feat/pos-ban-bo-msw-sec09
 
@@ -1260,3 +1335,34 @@ Hoàng duyệt 23/12: sửa giới hạn ghi ở mục Q1 (shop đã nối mà p
 Sau khi chạy: tắt 6 máy php -S của WP tạm; nạp lại dump CSDL trước lượt, so dump: 0 dòng khác (480419 byte, 177 bảng, 0 người dùng sec_* / cttest_*, 0 dấu đã nối trước khi nạp lại); thư mục plugin 355 tệp; trả thư mục plugin từ tar; wp-config trùng bản trước (tạm thêm điều kiện TGS_TEST_NO_API_BASE lúc chạy); tắt MariaDB tạm. Không đụng CSDL site thật, không bật Docker kế toán; mã cầu nối của site local chỉ được đọc.
 
 **Còn mở:** nút "Xoá dấu đã nối" chỉ thử trong tiến trình PHP (WP tạm không mở được wp-admin qua HTTP). Shop có dấu mà mất luôn TGS_POS_API_BASE (hằng của mạng) vẫn mở vỏ theo yêu cầu "có dấu luôn mở", nhưng React khi đó không có gốc kế toán — hành vi bán dự phòng trong trường hợp này chưa được kiểm. Đường bán độc lập G3+G5 vẫn chưa có.
+
+## Tích hợp đợt 3 · 23/12/2026 · feat/pos-tich-hop-framework-dot3
+
+Gốc feat/pos-tich-hop-framework-dot2 (2311b0ec); origin/dev không đổi kể từ đợt 2 (0 commit mới, đã nằm trong 2311b0ec). Chỉ commit trên máy, chưa đẩy. Bốn lần gộp --no-ff: 2a3b8306 (feat/pos-test-branch-changed-trang-trang, không xung đột), d5d34428 (feat/pos-g1-kiem-du-lieu-ke-toan), 5d35124d (feat/pos-ban-bo-msw-sec09), a0e7e393 (docs/pos-ke-hoach-doc-lap-ke-toan, không xung đột); dist dựng lại 7c7996e2.
+
+| Xung đột | Cách gỡ |
+|---|---|
+| react/dist (đổi tên tài sản, manifest, index.html) ở lần gộp G1 và MSW | Không sửa tay: tạm giữ dist của HEAD trong commit gộp, sau cùng `npm run build:hybrid` trên bản gộp và commit 7c7996e2 |
+| CHANGELOG.md, VALIDATION.md | Hợp: giữ đủ dòng / mục của mọi nhánh theo thứ tự gộp |
+| REGRESSIONS.md | Hợp theo khoá dòng: POS-SEC-04/05 lấy bản có ngoại lệ chủ repo duyệt 23/12; POS-SEC-09 lấy bản đã gỡ action của nhánh MSW; thêm POS-API-BAD_RESPONSE / POS-API-IMPLAUSIBLE (G1) và POS-BUILD-02 (MSW) |
+| Mã nguồn | Không xung đột chữ. includes/class-tgs-pos-react-shell.php có cả `strictInbound` (G1) và `sale_gate` Q1 / dấu đã nối P-0; baseline.json tự gộp (gates xanh, 0 mục cũ thừa) |
+
+| Lệnh | Kết quả |
+|---|---|
+| npm ci · npm run check | đạt: tsc, ESLint, 333 module 0 vòng, contract:check, Vitest 173 tệp 1623/1623 |
+| npm run gates · gates:test (PHP 8.2.29) | 18/18 · 27/27 |
+| php -l mọi tệp PHP tracked | 192/192 |
+| check-wp-rest-contract.mjs · node --test tools (3) + check-api-contract.test | 89 ↔ 93 · 17/17 |
+| PHP độc lập | sec09 15/15 · route parity 149/149 · network-pos-permissions 17 · sec-log-hooks 102 · qr-relay 3/3 · price-rules, promo-migrate, de-nghi-uu-tien-ton đạt |
+| Playwright E2E_PORT=5283 --workers=3 | 199/199 (3,4 phút) |
+| e2e:wp E2E_WP_PORT=5294 → build:hybrid lại | 3/3 · dist trùng byte bản đã commit (0 tệp đổi) |
+| e2e:hybrid | 1/1 |
+| dist hybrid | 144 tệp, 0 mockServiceWorker / msw / setupWorker, 0 dev/api; có lớp kiểm G1 (POS-API-BAD_RESPONSE / POS-API-IMPLAUSIBLE, "inbound rejected") |
+| git archive → build-release.ps1 | ZIP 483 mục, 0 docs/, 0 mockServiceWorker; SHA-256 4E13E0699C362A681802DBB52FF169C646374E32BF792219CD0C1E4B10797663. ZIP đợt 2 dựng lại từ 2311b0ec: 487 mục |
+| Test-PosRelease.Tests.ps1 · Test-PosRelease -PreviousArchive (ZIP 2311b0ec) · GATE-5 --zip | 7/7 · Archive 132 Vite entries, Rollback 454 tệp · PASS (450 mục) |
+| WP tạm: vòng đời (ảnh chụp ZIP 2311b0ec → ZIP đợt 3) · chu trình | 7/7 · 17/17 (139 bảng, 27 tuỳ chọn site, 9 mạng) |
+| WP tạm: 9 bộ REST | 268/268 (41 + 46 + 23 + 51 + 2 + 21 + 34 + 32 + 18) |
+| WP tạm: test-security-matrix.php (6 máy php -S) | 2601/0 (110 thao tác REST, 129 action AJAX; KNOWN SEC-05 2, SEC-04 1, AJAX-OPEN 8 — ngoại lệ đã duyệt). Lượt đầu hỏng do 5/6 máy php -S không khởi động (lỗi cách chạy, kết quả mã 0 kết nối), lượt hai bị ngắt giữa chừng; nạp lại CSDL rồi chạy lại đủ 6 máy |
+| WP tạm: test-cong-tac-noi-ke-toan · mac-dinh-react · legacy-script-loader · header-menu · bridge-trace-rest · hieu-ung-dip-le · phieu-chuyen-tien-theo-shop · hang-rao-cau-join | 64/64 (0 SKIP) · 15/15 · 6/6 · 9/9 · 8/8 · 20/20 · 10/10 · 14/14 |
+
+Sau khi chạy: tắt 6 máy php -S của WP tạm; trả thư mục plugin từ tar (355 tệp, trùng danh sách); wp-config trùng bản trước (tạm thêm điều kiện TGS_TEST_NO_API_BASE lúc chạy); xoá bảng phase_test, nạp lại dump trước lượt, dump lại so: 0 dòng khác (480419 byte, 177 bảng, 0 người dùng sec_* / cttest_*); tắt MariaDB tạm. Không đụng CSDL site thật, không bật Docker.

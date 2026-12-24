@@ -9,6 +9,7 @@ import { exchangeTicket } from './auth'
 import { api, apiUrl, withDeviceId } from './client'
 import { getDeviceId } from './session'
 import type { SequenceReservation } from './types'
+import { validReservation } from '@/test/inboundFixtures'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
@@ -40,7 +41,7 @@ describe('mã máy khi giữ dải số (NT-BH-035 §3.4)', () => {
     const sent: Record<string, unknown>[] = []
     server.use(http.post(apiUrl('/pos/sequences/reserve'), async ({ request }) => {
       sent.push((await request.json()) as Record<string, unknown>)
-      return HttpResponse.json({ ok: true, data: { kind: 'sale', codes: [], expiresAt: '' } satisfies SequenceReservation })
+      return HttpResponse.json({ ok: true, data: validReservation() satisfies SequenceReservation })
     }))
     await api.post('/pos/sequences/reserve', { kind: 'sale', count: 2 }, { idempotencyKey: uuidv7() })
     await api.post('/pos/sequences/reserve', { kind: 'sale', count: 1 }, { idempotencyKey: uuidv7() })

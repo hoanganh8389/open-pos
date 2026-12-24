@@ -2,6 +2,7 @@ import type { ApiErrorBody } from '@tgs/pos-core'
 import { BOOT, type WebsiteCodeSeq } from '@/infrastructure/posBoot'
 import { messageFor } from '@/core/messages/vi'
 import { getDeviceId, useSession } from './session'
+import { INBOUND_BAD_RESPONSE, INBOUND_IMPLAUSIBLE, inspectInbound, logInbound } from './inbound/guard'
 import type { ApiEnvelope, AuthTokens, PageMeta } from './types'
 
 // Lớp gọi API duy nhất (docs 07 §1): gắn JWT, X-Branch, X-Device-Id, Idempotency-Key;
@@ -69,10 +70,32 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     if (opts.idempotencyKey && branch !== useSession.getState().branchCode) {
       throw new ApiError(409, { code: 'BRANCH_CHANGED', message: 'Chi nhánh đã đổi. Kiểm tra lại giao dịch trước khi gửi tiếp.' })
     }
-    return parse<T>(await send(path, opts))
+    return guardInbound(path, opts, branch, await parse<T>(await send(path, opts)))
   }
-  return parse<T>(res)
+  return guardInbound(path, opts, branch, await parse<T>(res))
 }
+
+/**
+ * G1 — ranh giới tin cậy: phản hồi thành công của kế toán qua lớp kiểm chung (api/inbound/guard.ts) TRƯỚC khi tới người gọi,
+ * nên không có dữ liệu sai nào vào React Query, IndexedDB (danh mục, bootstrap, khuyến mãi đã nhớ) hay state.
+ * Vi phạm → ApiError 502 (máy chủ phía trên trả dữ liệu không dùng được): `retryable` như lỗi máy chủ, nên mọi nơi đã có đường lùi
+ * dùng lại đúng đường đó — bootstrap / danh mục giữ bản đã lưu, khuyến mãi dùng kết quả đã nhớ của giỏ, chốt đơn ra trạng thái
+ * "chưa rõ" (không báo thành công, không tự gửi lại: orders.ts). Mã yêu cầu giữ nguyên.
+ * Công tắc `strictInbound` của vỏ WP (TGS_POS_STRICT_INBOUND = false trong wp-config) chỉ ghi nhật ký, không chặn — đường quay về;
+ * khoá nguy hiểm (__proto__…) luôn bị chặn.
+ */
+export function guardInbound<T>(path: string, opts: RequestOptions, branch: string | null, result: ApiResult<T>, strict = BOOT?.strictInbound !== false): ApiResult<T> {
+  const verdict = inspectInbound({ method: opts.method ?? 'GET', path, branch, query: opts.query, body: opts.body }, result.data)
+  if (!verdict) return result
+  const enforced = strict || verdict.issues.some((i) => i.rule === 'dangerous-key')
+  logInbound(verdict, result.requestId, enforced)
+  if (!enforced) return result
+  throw new ApiError(502, { code: verdict.code, message: '', details: { endpoint: verdict.endpoint, issues: verdict.issues } }, result.requestId)
+}
+
+/** Lỗi do lớp kiểm G1 từ chối phản hồi (không phải lỗi mạng / máy chủ báo). */
+export const isRejectedResponse = (err: unknown): boolean =>
+  err instanceof ApiError && (err.code === INBOUND_BAD_RESPONSE || err.code === INBOUND_IMPLAUSIBLE)
 
 export const api = {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) =>

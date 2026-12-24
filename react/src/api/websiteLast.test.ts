@@ -9,6 +9,7 @@ import { exchangeTicket } from './auth'
 import { api, apiUrl, websiteLast, withWebsiteLast, WEBSITE_LAST_MAX } from './client'
 import { useSession } from './session'
 import type { Bootstrap, SequenceReservation } from './types'
+import { validBootstrap, validReservation } from '@/test/inboundFixtures'
 
 // Trang vỏ WP đưa số cuối bộ đếm 'bt' của shop (BOOT.codeSeq); mã shop trùng chi nhánh của phiên giả ('shop1').
 vi.mock('@/infrastructure/posBoot', () => ({
@@ -55,7 +56,7 @@ describe('số cuối website (NT-BH-027)', () => {
     let q: URLSearchParams | null = null
     server.use(http.get(apiUrl('/pos/bootstrap'), ({ request }) => {
       q = new URL(request.url).searchParams
-      return HttpResponse.json({ ok: true, data: {} as Bootstrap })
+      return HttpResponse.json({ ok: true, data: validBootstrap(useSession.getState().branchCode ?? '08022') })
     }))
     await api.get<Bootstrap>('/pos/bootstrap', { branch: useSession.getState().branchCode ?? undefined })
     expect(q!.get('lastSale')).toBe('12345')
@@ -69,7 +70,7 @@ describe('số cuối website (NT-BH-027)', () => {
     let sent: Record<string, unknown> = {}
     server.use(http.post(apiUrl('/pos/sequences/reserve'), async ({ request }) => {
       sent = (await request.json()) as Record<string, unknown>
-      return HttpResponse.json({ ok: true, data: { kind: 'sale', codes: [], expiresAt: '' } satisfies SequenceReservation })
+      return HttpResponse.json({ ok: true, data: validReservation() satisfies SequenceReservation })
     }))
     await api.post('/pos/sequences/reserve', { kind: 'sale', count: 2 }, { idempotencyKey: uuidv7() })
     expect(sent).toMatchObject({ kind: 'sale', count: 2, lastSale: 12_345, lastReturn: 268 })
