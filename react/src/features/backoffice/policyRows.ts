@@ -346,3 +346,118 @@ export function policySheetRows(rows: readonly PolicyRow[]): (string | number)[]
     ...rows.map((r, i) => [i + 1, r.policy.policyKey, r.name, r.note, r.conditions, tick(r.stackable), tick(r.dateLimited), tick(r.timeLimited), tick(r.weekdayLimited), r.minOrder, r.scope, r.validity, r.policy.version]),
   ]
 }
+
+// ── Hiển thị theo loại (góp ý 24/12) ────────────────────────────────────────────────────────────────────────────────────
+// [2026-12-24 10:02 AM Võ Hoàng] Góp ý 24/12: bỏ câu một dòng dồn mã hàng ("100021001: giảm 10%; 100045001Z: giá 90.000; … (4 mã)"); mỗi
+// loại chương trình một kiểu hiển thị — giảm giá: bảng Sản phẩm | Mức giảm; mua X tặng Y: từng combo "Mua 2 × A → Tặng 1 × B"; quà /
+// giảm theo đơn: từng mức "Đơn từ 500.000 → …"; loại khác: câu tóm tắt + danh sách sản phẩm. Màn ghép tên sản phẩm từ danh mục (đóng góp)
+
+/** Một món trong combo / quà (số lượng null = không ghi). */
+export type ViewItem = { sku: string; qty: number | null }
+/** Một dòng bảng sản phẩm: mã + mức giảm ("−10%", "Giá 90.000", "Từ 3: −5% · Từ 6: −10%"; trống = chỉ liệt kê). */
+export type ViewProduct = { sku: string; value: string }
+/** Một combo mua tặng: mua các món (hoặc `buyAny` món bất kỳ trong các món) → tặng (chọn `choose` trong các món khi > 1) hoặc `reward` (giá combo…). */
+export type ViewCombo = { buy: ViewItem[]; buyAny: number | null; get: ViewItem[]; choose: number; reward: string }
+/** Một mức: "Đơn từ 500.000" → "giảm 10% (tối đa 100.000)" / quà. */
+export type ViewStep = { when: string; then: string; gifts: ViewItem[] }
+export type PolicyView = { headline: string; summary: string[]; products: ViewProduct[]; combos: ViewCombo[]; steps: ViewStep[] }
+
+const MINUS = '−'
+const vnd = (v: unknown) => formatVnd(num(v) ?? 0)
+/** Mức giảm của một dòng / bậc: "−10%", "−5.000 / sp", "Giá 90.000". */
+function offText(o: Obj): string {
+  if (num(o.pct) !== null) return `${MINUS}${num(o.pct)}%`
+  if (num(o.discountPct) !== null) return `${MINUS}${num(o.discountPct)}%`
+  if (num(o.amountPerUnit) !== null) return `${MINUS}${vnd(o.amountPerUnit)} / sp`
+  if (num(o.discountAmount) !== null) return `${MINUS}${vnd(o.discountAmount)} / sp`
+  if (num(o.unitPrice) !== null) return `Giá ${vnd(o.unitPrice)}`
+  if (num(o.salePrice) !== null) return `Giá ${vnd(o.salePrice)}`
+  return ''
+}
+const item = (o: Obj, qty?: unknown): ViewItem => ({ sku: str(o.sku), qty: num(qty ?? o.qty) })
+const items = (v: unknown) => arr(v).map(obj).map((o) => item(o)).filter((i) => i.sku)
+
+function comboOf(c: Obj): ViewCombo {
+  const b = obj(c.buy)
+  const g = obj(c.get)
+  const buyItems = items(b.items)
+  const options = items(g.options)
+  return {
+    buy: buyItems.length ? buyItems : str(b.sku) ? [item(b)] : [],
+    buyAny: buyItems.length && b.mode === 'any' ? num(b.qty) : !buyItems.length && !str(b.sku) ? num(b.qty) : null,
+    get: options.length ? options : str(g.sku) ? [item(g)] : [],
+    choose: options.length > 1 ? (num(g.choose) ?? 1) : 0,
+    reward: '',
+  }
+}
+
+/** Nội dung chương trình theo loại — dữ liệu cho thẻ + hộp chi tiết (màn tự ghép tên sản phẩm). */
+export function policyView(ruleContract: string, params: unknown): PolicyView {
+  const p = obj(params)
+  const id = ruleContract.split('@')[0]
+  const v: PolicyView = { headline: '', summary: [], products: [], combos: [], steps: [] }
+  const maxGift = () => num(p.maxGiftQty) !== null && v.summary.push(`Tối đa ${num(p.maxGiftQty)} quà / đơn`)
+  const listSkus = () => (v.products = arr(p.skus).map(str).filter(Boolean).map((sku) => ({ sku, value: '' })))
+  if (id === 'sale.program.discount') {
+    if (str(p.sku)) v.products = [{ sku: str(p.sku), value: offText(p) }]
+    v.headline = `Giảm giá · ${v.products.length} sản phẩm`
+  } else if (id === 'sale.promo.price_lines') {
+    v.products = arr(p.lines)
+      .map(obj)
+      .filter((l) => str(l.sku))
+      .map((l) => {
+        const tiers = arr(l.tiers).map(obj)
+        const unit = str(obj(l.unit).name)
+        const how = tiers.length ? tiers.map((t) => `Từ ${num(t.min)}: ${offText(t)}`).join(' · ') : offText(l)
+        return { sku: str(l.sku), value: unit ? `${how} (${unit})` : how }
+      })
+    v.headline = `${arr(p.lines).some((l) => arr(obj(l).tiers).length) ? 'Giảm theo số lượng' : 'Giảm giá'} · ${v.products.length} sản phẩm`
+  } else if (id === 'sale.program.gift') {
+    v.combos = [{ buy: str(p.sku) ? [item(p, p.buyQty ?? 1)] : [], buyAny: null, get: [{ sku: str(p.giftSku) || str(p.sku), qty: num(p.giftQty) ?? 1 }], choose: 0, reward: '' }]
+    v.headline = 'Mua tặng · 1 combo'
+    maxGift()
+  } else if (id === 'sale.promo.buy_x_get_y') {
+    const combos = arr(p.combos).map(obj)
+    v.combos = (combos.length ? combos : [p]).map(comboOf).filter((c) => c.buy.length || c.get.length || c.buyAny !== null)
+    v.headline = `Mua tặng · ${v.combos.length} combo`
+    maxGift()
+  } else if (id === 'sale.promo.combo') {
+    const reward = num(p.comboPrice) !== null ? `Giá combo ${vnd(p.comboPrice)}` : num(p.discountPct) !== null ? `Giảm ${num(p.discountPct)}%` : `Giảm ${vnd(p.discountAmount)}`
+    v.combos = [{ buy: items(p.items), buyAny: null, get: [], choose: 0, reward }]
+    v.headline = 'Combo'
+  } else if (id === 'sale.promo.order_gift') {
+    v.steps = arr(p.tiers).map(obj).map((t) => ({ when: `Đơn từ ${vnd(t.minOrder)}`, then: '', gifts: items(t.gifts) }))
+    v.headline = `Quà theo đơn · ${v.steps.length} mức`
+  } else if (id === 'sale.promo.order_discount') {
+    v.steps = arr(p.tiers)
+      .map(obj)
+      .map((t) => ({
+        when: `Đơn từ ${vnd(t.minOrder)}`,
+        then: `giảm ${num(t.pct) !== null ? `${num(t.pct)}%` : vnd(t.amount)}${num(t.maxDiscount) !== null ? ` (tối đa ${vnd(t.maxDiscount)})` : ''}`,
+        gifts: [],
+      }))
+    v.headline = `Giảm theo đơn · ${v.steps.length} mức`
+    if (arr(obj(p.conditions).couponCodes).length) v.summary.push('Khách cần đưa mã giảm giá')
+  } else if (id === 'sale.promo.tiered') {
+    const byAmount = p.basis === 'amount'
+    v.steps = arr(p.tiers).map(obj).map((t) => ({ when: byAmount ? `Mua từ ${vnd(t.min)}` : `Mua từ ${num(t.min)} sản phẩm`, then: offText(t).replace(/^Giá/, 'giá') || '', gifts: [] }))
+    listSkus()
+    v.headline = `Mua nhiều giảm nhiều · ${v.steps.length} mức`
+  } else if (id === 'sale.promo.pool_combo') {
+    listSkus()
+    v.summary.push(describePolicy(ruleContract, params))
+    v.headline = `Combo bộ sản phẩm · ${v.products.length} sản phẩm`
+  } else if (id === 'sale.promo.cheapest_free') {
+    listSkus()
+    v.summary.push(`Mua ${num(p.buyQty) ?? '…'} món bất kỳ trong các sản phẩm dưới, món rẻ nhất được tặng`)
+    v.headline = `Tặng món rẻ nhất · ${v.products.length} sản phẩm`
+  } else {
+    const d = describePolicy(ruleContract, params)
+    if (d) v.summary.push(d)
+    const off = offText(p)
+    v.products = policySkus(params).map((sku) => ({ sku, value: off }))
+    v.headline = v.products.length ? `${kindLabel(ruleContract, params)} · ${v.products.length} sản phẩm` : kindLabel(ruleContract, params)
+  }
+  v.summary = v.summary.filter(Boolean)
+  return v
+}

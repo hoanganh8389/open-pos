@@ -9,14 +9,15 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { useCatalog } from '@/features/catalog/useCatalog'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { localBusinessDate } from '@/features/checkout/checkout'
+import { useClockSkew } from '@/core/clockSkew'
+import { useCatalog } from '@/features/catalog/useCatalog'
 import { downloadXlsx, fileStamp } from '@/shared/excel'
 import { ExportButton, RefreshButton } from '@/shared/ui/actions'
 import { PageShell } from '@/shared/ui/page'
 import { PageState } from '@/shared/ui/states'
-import { expiryOf, policyNames, policyProducts, policyRow, policySheetRows, runningAt, searchPolicies, viDate, type PolicyRow } from './policyRows'
-import { DateInput } from '@/shared/ui/date'
+import { expiryOf, policyNames, policyRow, policySheetRows, policyView, runningAt, searchPolicies, viDate, type PolicyRow, type ViewCombo, type ViewItem } from './policyRows'
 
 // Như trang cũ: ô tìm (mã, nội dung, SKU, chi nhánh…), số chương trình, bấm xem chi tiết, Xuất Excel.
 // Khác: nguồn là Core kế toán (bản đang hiệu lực tại ngày chọn, chi nhánh của máy, kênh POS).
@@ -26,12 +27,25 @@ import { DateInput } from '@/shared/ui/date'
 // kiện khách, áp đồng thời / áp riêng. Bỏ khỏi giao diện JSON tham số, băm nội dung, khuôn luật, số bản (Excel giữ đủ cột). Bấm thẻ →
 // hộp chi tiết gọn: đủ sản phẩm + điều kiện. Tên sản phẩm lấy từ danh mục lưu trên máy bán; tìm được theo tên sản phẩm (đóng góp)
 
-/** Số sản phẩm hiện trên thẻ; còn lại "+n mã khác" (bấm thẻ xem đủ). */
-const CARD_PRODUCTS = 3
+// [2026-12-24 10:02 AM Võ Hoàng] Góp ý 24/12 (đóng góp): bỏ dòng chú thích "Chương trình bán do phần mềm kế toán phát hành…"; bỏ bộ lọc ngày
+// — luôn là chương trình ĐANG CHẠY HÔM NAY (giờ máy chủ = giờ máy + độ lệch đo được; chưa đo thì giờ máy), chương trình hết hạn không bao
+// giờ hiện (trước lọc ngày cũ còn thấy CT hết hạn kèm nhãn "Sắp hết hạn" dễ hiểu nhầm). Thẻ hiện theo loại (bảng giảm giá / combo mua
+// tặng / mức theo đơn / tóm tắt + sản phẩm), tên sản phẩm trước, mã nhỏ mờ; phần nội dung cao tối đa ~5 dòng, cuộn dọc.
+
+/** Ngày hôm nay theo giờ máy chủ kế toán: giờ máy bán + độ lệch đo được (chưa đo = giờ máy). */
+const serverToday = (skewMs: number | null) => localBusinessDate(new Date(Date.now() + (skewMs ?? 0)))
+
+/** Hôm nay theo giờ máy chủ kế toán; tính lại khi đo được độ lệch mới. */
+function useToday(): string {
+  const skew = useClockSkew((s) => s.skewMs)
+  return serverToday(skew)
+}
+
+type Names = ReadonlyMap<string, string>
 
 export default function SellingPoliciesPage() {
   const branch = useSession((s) => s.branchCode)
-  const [at, setAt] = useState(localBusinessDate())
+  const at = useToday()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<PolicyRow | null>(null)
   const list = useCorePolicies(at, branch)
@@ -54,12 +68,6 @@ export default function SellingPoliciesPage() {
   return (
     <PageShell
       title="Chính sách bán hàng"
-      note={
-        <>
-          Chương trình bán do phần mềm kế toán phát hành, đang chạy ngày {at.split('-').reverse().join('/')}
-          {branch ? ` ở chi nhánh ${branch}` : ''}, kênh bán tại quầy.
-        </>
-      }
       actions={
         <>
           <RefreshButton fetching={list.isFetching || registry.isFetching} onClick={() => void Promise.all([list.refetch(), registry.refetch()])} />
@@ -68,7 +76,6 @@ export default function SellingPoliciesPage() {
       }
       filters={
         <>
-          <DateInput label="Hiệu lực tại ngày" className="w-40" value={at} onChange={(v) => v && setAt(v)} />
           <Input
             type="search"
             aria-label="Tìm chính sách"
@@ -78,7 +85,7 @@ export default function SellingPoliciesPage() {
             onChange={(e) => setQ(e.target.value)}
           />
           <Badge variant="secondary" className="ml-auto">
-            {rows.length.toLocaleString('vi-VN')} chương trình
+            {rows.length.toLocaleString('vi-VN')} chương trình đang chạy
           </Badge>
         </>
       }
@@ -121,7 +128,7 @@ function Facts({ row, at }: { row: PolicyRow; at: string }) {
     <ul className="space-y-1.5 text-sm">
       <Fact icon={<CalendarClock />}>
         {exp.text}
-        {exp.soon && (
+        {exp.soon && runningAt(row.policy, at) && (
           <Badge variant="destructive" className="ml-2">
             Sắp hết hạn
           </Badge>
@@ -135,24 +142,138 @@ function Facts({ row, at }: { row: PolicyRow; at: string }) {
   )
 }
 
-function ProductLine({ sku, name }: { sku: string; name: string }) {
+/** Tên sản phẩm (danh mục máy bán) trước, mã nhỏ mờ; không có trong danh mục thì hiện mã. */
+function ProductName({ sku, names }: { sku: string; names: Names }) {
+  const name = names.get(sku)
   return (
-    <li className="flex items-baseline justify-between gap-2">
-      <span className="min-w-0 truncate">{name || sku}</span>
-      {name && <span className="shrink-0 font-mono text-xs text-muted-foreground">{sku}</span>}
+    <span className="min-w-0">
+      <span className="break-words">{name || sku}</span>
+      {name && <span className="ml-1.5 font-mono text-xs text-muted-foreground">{sku}</span>}
+    </span>
+  )
+}
+
+/** "2 × Sữa A" (thiếu số lượng thì chỉ tên). */
+function Item({ item, names }: { item: ViewItem; names: Names }) {
+  return (
+    <span>
+      {item.qty !== null && <span className="font-semibold">{item.qty} × </span>}
+      <ProductName sku={item.sku} names={names} />
+    </span>
+  )
+}
+
+function Items({ items, names, sep }: { items: ViewItem[]; names: Names; sep: string }) {
+  return (
+    <>
+      {items.map((i, n) => (
+        <span key={`${i.sku}-${n}`}>
+          {n > 0 && <span className="text-muted-foreground">{sep}</span>}
+          <Item item={i} names={names} />
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** Một combo: "Mua 2 × A → Tặng 1 × B" / "Tặng chọn 1 trong: …" / "Mua 1 × A + 1 × B → Giá combo 450.000". */
+function ComboLine({ combo, names }: { combo: ViewCombo; names: Names }) {
+  return (
+    <li className="rounded-md bg-muted/50 px-2 py-1.5 leading-snug" data-testid="policy-combo">
+      <span className="font-medium text-primary">Mua </span>
+      {combo.buyAny !== null && (
+        <span>
+          {combo.buyAny} sản phẩm bất kỳ{combo.buy.length ? ' trong: ' : ''}
+        </span>
+      )}
+      <Items items={combo.buy} names={names} sep={combo.buyAny !== null ? ' / ' : ' + '} />
+      <span className="px-1 text-muted-foreground">→</span>
+      {combo.reward ? (
+        <span className="font-medium">{combo.reward}</span>
+      ) : (
+        <>
+          <span className="font-medium text-primary">Tặng </span>
+          {combo.choose > 0 && <span>chọn {combo.choose} trong: </span>}
+          <Items items={combo.get} names={names} sep={combo.choose > 0 ? ' / ' : ' + '} />
+        </>
+      )}
     </li>
   )
 }
 
-function PolicyCard({ row, at, productNames, onOpen }: { row: PolicyRow; at: string; productNames: ReadonlyMap<string, string>; onOpen: () => void }) {
-  const products = policyProducts(row.skus, productNames)
-  const more = products.length - CARD_PRODUCTS
+/** Nội dung theo loại: tóm tắt, bảng Sản phẩm | Mức giảm, combo mua tặng, mức theo đơn. `compact`: trên thẻ (cao tối đa ~5 dòng, cuộn). */
+function PolicyBody({ row, names, compact }: { row: PolicyRow; names: Names; compact?: boolean }) {
+  const view = useMemo(() => policyView(row.policy.ruleContract, row.policy.params), [row.policy])
+  if (row.policy.problem) return <p className="text-sm text-destructive">{row.description}</p>
+  const box = compact ? 'max-h-44 overflow-y-auto' : 'max-h-[55vh] overflow-y-auto'
+  const withValue = view.products.some((p) => p.value)
+  return (
+    <div className="space-y-2">
+      {view.headline && <p className="text-sm font-semibold" data-testid="policy-headline">{view.headline}</p>}
+      {view.summary.map((s) => (
+        <p key={s} className="text-sm leading-snug">
+          {s}
+        </p>
+      ))}
+      {view.steps.length > 0 && (
+        <ul className={`space-y-1 text-sm ${box}`} data-testid="policy-steps">
+          {view.steps.map((st, i) => (
+            <li key={i} className="rounded-md bg-muted/50 px-2 py-1.5 leading-snug">
+              <span className="font-medium">{st.when}</span>
+              <span className="px-1 text-muted-foreground">→</span>
+              {st.then}
+              {st.gifts.length > 0 && (
+                <>
+                  <span className="font-medium text-primary">tặng </span>
+                  <Items items={st.gifts} names={names} sep=" + " />
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {view.combos.length > 0 && (
+        <ul className={`space-y-1 text-sm ${box}`} data-testid="policy-combos">
+          {view.combos.map((c, i) => (
+            <ComboLine key={i} combo={c} names={names} />
+          ))}
+        </ul>
+      )}
+      {view.products.length > 0 && (
+        <div className={`rounded-md border ${box}`} data-testid="policy-products">
+          <Table>
+            {withValue && (
+              <TableHeader className="sticky top-0 bg-background">
+                <TableRow>
+                  <TableHead className="h-8">Sản phẩm</TableHead>
+                  <TableHead className="h-8 text-right">Mức giảm</TableHead>
+                </TableRow>
+              </TableHeader>
+            )}
+            <TableBody>
+              {view.products.map((p) => (
+                <TableRow key={p.sku}>
+                  <TableCell className="py-1.5 whitespace-normal">
+                    <ProductName sku={p.sku} names={names} />
+                  </TableCell>
+                  {withValue && <TableCell className="py-1.5 text-right font-medium whitespace-normal">{p.value}</TableCell>}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PolicyCard({ row, at, productNames, onOpen }: { row: PolicyRow; at: string; productNames: Names; onOpen: () => void }) {
   return (
     <Card
       role="button"
       tabIndex={0}
       aria-label={`Xem chi tiết ${row.name || row.policy.policyKey}`}
-      className="cursor-pointer transition-shadow hover:ring-primary/50 focus-visible:ring-2 focus-visible:ring-primary"
+      className="h-full cursor-pointer transition-shadow hover:ring-primary/50 focus-visible:ring-2 focus-visible:ring-primary"
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -168,26 +289,17 @@ function PolicyCard({ row, at, productNames, onOpen }: { row: PolicyRow; at: str
         </CardAction>
         {row.name && <CardDescription className="text-xs">{row.policy.policyKey}</CardDescription>}
       </CardHeader>
-      <CardContent className="space-y-3">
-        {row.description && <p className="text-base leading-snug">{row.description}</p>}
-        {products.length > 0 && (
-          <div>
-            <ul className="space-y-0.5 text-sm">
-              {products.slice(0, CARD_PRODUCTS).map((p) => (
-                <ProductLine key={p.sku} {...p} />
-              ))}
-            </ul>
-            {more > 0 && <p className="mt-0.5 text-sm font-medium text-primary">+{more} mã khác</p>}
-          </div>
-        )}
+      <CardContent className="flex flex-1 flex-col gap-3">
+        <div className="flex-1">
+          <PolicyBody row={row} names={productNames} compact />
+        </div>
         <Facts row={row} at={at} />
       </CardContent>
     </Card>
   )
 }
 
-function PolicyDetail({ row, at, productNames, onClose }: { row: PolicyRow | null; at: string; productNames: ReadonlyMap<string, string>; onClose: () => void }) {
-  const products = row ? policyProducts(row.skus, productNames) : []
+function PolicyDetail({ row, at, productNames, onClose }: { row: PolicyRow | null; at: string; productNames: Names; onClose: () => void }) {
   return (
     <Dialog open={row !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-2xl">
@@ -203,20 +315,10 @@ function PolicyDetail({ row, at, productNames, onClose }: { row: PolicyRow | nul
                 {row.from || row.to ? `${viDate(row.from) || '…'} – ${viDate(row.to) || 'không thời hạn'}` : 'Không thời hạn'}
               </DialogDescription>
             </DialogHeader>
-            {row.description && <p className="text-base leading-snug">{row.description}</p>}
             {row.note && <p className="text-sm text-muted-foreground">{row.note}</p>}
+            <PolicyBody row={row} names={productNames} />
             <Facts row={row} at={at} />
             <p className="text-sm text-muted-foreground">{row.scope}</p>
-            {products.length > 0 && (
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Sản phẩm áp dụng ({products.length})</p>
-                <ul className="max-h-72 space-y-1 overflow-auto rounded-md border p-2 text-sm">
-                  {products.map((p) => (
-                    <ProductLine key={p.sku} {...p} />
-                  ))}
-                </ul>
-              </div>
-            )}
           </>
         )}
       </DialogContent>
