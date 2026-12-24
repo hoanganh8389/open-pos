@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ApiError, CORE_BASE, request } from '@/api/client'
+import { ApiError, CORE_BASE, LOCAL_SOURCE, request } from '@/api/client'
 import { posDb } from '@/infrastructure/posDb'
 import { posBranchScope } from '@/infrastructure/posBranchScope'
 import type { CoreEvaluate } from './corePromotions'
@@ -73,7 +73,9 @@ export function usableEntry(e: Pick<CacheEntry, 'day' | 'savedAt' | 'result'>, d
 }
 
 /** Kết quả gần nhất của đúng giỏ (mất mạng), kèm nguồn; null = không có / không dùng được. */
-export async function recallPromo(body: Record<string, unknown>, now = Date.now()): Promise<EvaluatedPromo | null> {
+export async function recallPromo(body: Record<string, unknown>, now = Date.now(), local = LOCAL_SOURCE): Promise<EvaluatedPromo | null> {
+  // [2026-12-24 Võ Hoàng] G5 — nguồn `local` (chốt 24/12 ý 2): kế toán không trả lời thì bán KHÔNG khuyến mại, không dùng kết quả cũ (đóng góp)
+  if (local) return null
   const day = String(body.docDate ?? '')
   const key = cartPromoKey(body)
   const scope = promoScope(body)
@@ -139,8 +141,9 @@ export function usePolicySnapshot(branch: string | undefined, day: string, enabl
 }
 
 /** Câu báo trên giỏ khi khuyến mại không do Core tính ngay lúc này. */
-export function offlinePromoNote(s: PromoSource | undefined): string | null {
+export function offlinePromoNote(s: PromoSource | undefined, local = LOCAL_SOURCE): string | null {
   if (!s || s.source === 'core') return null
+  if (s.source === 'none' && local) return 'Kế toán không trả lời: đơn bán KHÔNG khuyến mại (giá thường, không quà) — cửa hàng đang bán độc lập, đơn ghi ở website.'
   if (s.source === 'none') return 'Mất mạng: chưa tính được khuyến mại cho giỏ này — bán giá thường (không quà).'
   const t = s.evaluatedAt ? new Date(s.evaluatedAt) : null
   const hhmm = t ? `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : ''
