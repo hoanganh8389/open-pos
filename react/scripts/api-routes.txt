@@ -47,6 +47,8 @@ GET /tgs-pos/v1/internal-transfers/log
 GET /tgs-pos/v1/internal-transfers/report
 GET /tgs-pos/v1/internal-transfers/{id}
 GET /tgs-pos/v1/ketoan-orders
+GET /tgs-pos/v1/local-outbox
+GET /tgs-pos/v1/local-reconcile
 GET /tgs-pos/v1/payments/transactions
 GET /tgs-pos/v1/pos/shifts/current
 GET /tgs-pos/v1/qr-config
@@ -105,6 +107,9 @@ POST /tgs-pos/v1/einvoice/{saleLedgerId}/recover-no
 POST /tgs-pos/v1/einvoice/{saleLedgerId}/replacement
 POST /tgs-pos/v1/einvoice/{saleLedgerId}/resend
 POST /tgs-pos/v1/internal-transfers/{id}/{op}
+POST /tgs-pos/v1/local-outbox/run
+POST /tgs-pos/v1/local-outbox/{id}/replay
+POST /tgs-pos/v1/local-reconcile/run
 POST /tgs-pos/v1/pos/orders
 POST /tgs-pos/v1/pos/sequences/reserve
 POST /tgs-pos/v1/pos/shifts/close

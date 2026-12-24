@@ -1155,6 +1155,159 @@ paths:
         '404': { $ref: '#/components/responses/WpError' }
         '409': { $ref: '#/components/responses/WpError' }
         '422': { $ref: '#/components/responses/WpError' }
+  # [2026-12-24 Võ Hoàng] G6 / G6b — hộp thư đi + đối soát đêm của shop nguồn `local` (TGS_POS_Local_Outbox, TGS_POS_Local_Reconcile) (đóng góp)
+  /tgs-pos/v1/local-outbox:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — bán độc lập (G6, hộp thư đi)]
+      summary: Hộp thư đi gửi kế toán — số dòng theo trạng thái + 200 dòng mới nhất; quản trị shop (manage_options) hoặc quản trị mạng
+      description: >-
+        Mỗi đơn gốc WP sinh một dòng topic pos.order cùng giao dịch ghi sổ. Đường gửi lên kế toán do plugin cầu nối gắn qua bộ lọc
+        tgs_pos_local_outbox_transport; chưa gắn → dòng vẫn `pending`, hẹn lại 1 giờ, lastError NO_TRANSPORT; bán vẫn chạy (P-0). Không đòi shop đang `local`.
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, sending, sent, dead] } }
+      responses:
+        '200':
+          description: Thống kê + dòng
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [stats, transport, items]
+                    properties:
+                      stats: { type: object, additionalProperties: true }
+                      transport: { type: boolean, description: Đã có đường gửi kế toán chưa }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, topic, refId, status, attempts]
+                          properties:
+                            id: { type: integer }
+                            topic: { type: string }
+                            refId: { type: string }
+                            refCode: { type: [string, 'null'] }
+                            status: { type: string, enum: [pending, sending, sent, dead] }
+                            attempts: { type: integer }
+                            nextAt: { type: [string, 'null'], format: date-time }
+                            lastError: { type: [string, 'null'] }
+                            createdAt: { type: [string, 'null'], format: date-time }
+                            sentAt: { type: [string, 'null'], format: date-time }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/local-outbox/run:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — bán độc lập (G6, hộp thư đi)]
+      summary: Gửi ngay các dòng đến hạn (như lượt cron tgs_pos_local_outbox_tick); trả số đã gửi / hẹn lại / hỏng
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Kết quả lượt gửi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/local-outbox/{id}/replay:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — bán độc lập (G6, hộp thư đi)]
+      summary: Đưa một dòng `dead` / `pending` về chờ gửi ngay (đặt lại số lần thử); không có dòng → 404 POS_OUTBOX_NOT_FOUND
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Đã đưa về chờ
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [id, status]
+                    properties:
+                      id: { type: integer }
+                      status: { const: pending }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '404': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/local-reconcile:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — bán độc lập (G6b, đối soát đêm)]
+      summary: Kết quả đối soát đêm gần nhất + lịch sử 30 lần (đơn gốc WP ↔ sổ ↔ hộp thư đi ↔ dải số)
+      security: [{ wpCookie: [] }]
+      responses:
+        '200':
+          description: Kết quả
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [last, history]
+                    properties:
+                      last: { type: [object, 'null'], additionalProperties: true }
+                      history:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            date: { type: string, format: date }
+                            checkedAt: { type: string, format: date-time }
+                            ok: { type: boolean }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/local-reconcile/run:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — bán độc lập (G6b, đối soát đêm)]
+      summary: Chạy đối soát cho một ngày (mặc định hôm nay theo giờ site) — chỉ đọc + ghi kết quả vào option, không sửa sổ
+      description: >-
+        Kiểm missing_ledger, orphan_ledger, duplicate_code, ketoan_code, missing_outbox, outbox_stale (> 24 giờ), outbox_dead, số còn giữ
+        trên máy. Xong bắn tgs_pos_local_reconcile_done và tgs_pos_local_reconcile_bh10_sweep (cầu nối gắn quét BH10).
+      security: [{ wpCookie: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date: { type: string, format: date }
+      responses:
+        '200':
+          description: Kết quả đối soát
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
   # Các đường dưới đây là REST của website (tgs_pos TGS_POS_Backoffice_Rest): cookie đăng nhập + nonce wp_rest, quyền dùng POS ở
   # site đang mở. Phản hồi theo khuôn REST của WP (không bọc ok / data); lỗi là WpError.
   /tgs-pos/v1/cskh:

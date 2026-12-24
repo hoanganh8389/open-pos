@@ -95,3 +95,70 @@ function g5_mode($blog, $mode)
     if ($mode === null) TGS_POS_Site::del((int) $blog, 'tgs_pos_source_mode');
     else TGS_POS_Site::set((int) $blog, 'tgs_pos_source_mode', $mode);
 }
+
+// [2026-12-24 Võ Hoàng] G6 — dữ liệu thử dùng chung cho bài kiểm đơn gốc WP: mặt hàng G5T-*, phiếu nhập tồn, dọn sạch (đóng góp)
+/** Dọn mặt hàng / phiếu thử (mã G5T…, khoá pg:a5e…), bảng G5 của blog đang đứng. Tháo hàng rào ghi lúc dọn. */
+function g5_cleanup_shop()
+{
+    global $wpdb;
+    $fence = remove_filter('query', ['TGS_POS_Write_Fence', 'on_query'], 5);
+    $p = $wpdb->prefix;
+    foreach (['global_product_name', 'global_htsoft_unit_base', 'global_htsoft_stock_convert'] as $t) {
+        $wpdb->query("DELETE FROM {$wpdb->base_prefix}{$t} WHERE global_product_sku LIKE 'G5T-%'");
+    }
+    $lids = array_map('intval', (array) $wpdb->get_col("SELECT local_ledger_id FROM {$p}local_ledger WHERE local_ledger_code LIKE 'G5T%' OR local_ledger_source_id LIKE 'pg:a5e%'"));
+    if ($lids) {
+        $in = implode(',', $lids);
+        $metas = array_filter(array_map('intval', (array) $wpdb->get_col("SELECT local_ledger_meta_id FROM {$p}local_ledger WHERE local_ledger_id IN ({$in})")));
+        $wpdb->query("DELETE FROM {$p}local_ledger_item WHERE local_ledger_id IN ({$in})");
+        $wpdb->query("DELETE FROM {$p}local_ledger WHERE local_ledger_id IN ({$in})");
+        if ($metas) $wpdb->query("DELETE FROM {$p}local_ledger_meta WHERE local_ledger_meta_id IN (" . implode(',', $metas) . ')');
+    }
+    $wpdb->query("DELETE FROM {$p}local_ledger_person WHERE local_ledger_person_phone = '0912000999'");
+    if ($wpdb->get_var("SHOW TABLES LIKE '{$p}tgs_pos_mirror'")) $wpdb->query("DELETE FROM {$p}tgs_pos_mirror WHERE pg_id LIKE 'a5e%'");
+    foreach (['counters', 'code_ranges', 'code_uses', 'local_orders', 'outbox', 'shifts'] as $n) $wpdb->query('DROP TABLE IF EXISTS ' . TGS_POS_Local_Api::table($n));
+    delete_option(TGS_POS_Local_Api::SCHEMA_OPTION);
+    if ($fence) add_filter('query', ['TGS_POS_Write_Fence', 'on_query'], 5);
+}
+
+/** Mặt hàng thử G5T-SP1 (8%, Hộp 108.000) + G5T-SP2 (10%, Gói 22.000), nhập tồn 30 / 5. Gọi trong blog shop thử. */
+function g5_seed_shop($site)
+{
+    global $wpdb;
+    $lt = $wpdb->base_prefix . 'global_htsoft_price_list';
+    $list_id = (int) $wpdb->get_var("SELECT global_htsoft_price_list_id FROM {$lt} WHERE is_default = 1 AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY global_htsoft_price_list_id LIMIT 1");
+    $now = current_time('mysql');
+    foreach (['G5T-SP1' => [8, 'Hộp', 108000], 'G5T-SP2' => [10, 'Gói', 22000]] as $sku => [$tax, $unit, $price]) {
+        $wpdb->insert($wpdb->base_prefix . 'global_product_name', ['global_blog_id' => 1, 'global_product_sku' => $sku, 'global_product_name' => 'Hàng thử ' . $sku, 'global_product_unit' => $unit,
+            'global_product_status' => '1', 'global_product_tax' => $tax, 'global_product_send_tax' => 1, 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now]);
+        $wpdb->insert($wpdb->base_prefix . 'global_htsoft_unit_base', ['global_product_sku' => $sku, 'convert_unit' => $unit, 'convert_from_tgs' => 1, 'convert_to_htsoft' => 1, 'is_default_unit' => 1, 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now]);
+        $wpdb->insert($wpdb->base_prefix . 'global_htsoft_stock_convert', ['price_list_id' => $list_id, 'global_product_sku' => $sku, 'convert_unit' => $unit, 'convert_from_tgs' => 1, 'convert_to_htsoft' => 1, 'unit_price' => $price, 'is_default_unit' => 1, 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now]);
+    }
+    if (class_exists('TGS_POS_Price_List')) TGS_POS_Price_List::flush_cache();
+    if (class_exists('TGS_POS_Cache')) { TGS_POS_Cache::invalidate('global.price', ['blog_id' => $site]); TGS_POS_Cache::invalidate('global.pricing', ['blog_id' => $site]); }
+    $p = $wpdb->prefix;
+    $wpdb->insert("{$p}local_ledger", ['local_ledger_code' => 'G5T-N1', 'local_ledger_type' => 1, 'local_ledger_approver_status' => 1, 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now]);
+    $nid = (int) $wpdb->insert_id;
+    foreach ([['G5T-SP1', 30], ['G5T-SP2', 5]] as [$sku, $qty]) {
+        $wpdb->insert("{$p}local_ledger_item", ['local_ledger_id' => $nid, 'local_product_sku' => $sku, 'local_ledger_item_type' => 1, 'quantity' => $qty, 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now]);
+    }
+    return $list_id;
+}
+
+/** Bản nháp đơn hợp lệ thứ $n (2 hộp SP1 + 1 gói SP2 = 238.000, tiền mặt 300.000), id dạng a5e…. */
+function g5_draft($n, array $over = [])
+{
+    $d = [
+        'id' => sprintf('a5e%05d-0000-4000-8000-000000000000', $n), 'businessDate' => TGS_POS_Local_Api::today(), 'shiftId' => 'x', 'exportReasonCode' => 'XBA',
+        'customer' => ['retail' => true],
+        'lines' => [
+            ['lineId' => 'l1', 'productId' => 'G5T-SP1', 'sku' => 'G5T-SP1', 'unitName' => 'Hộp', 'unitQty' => 2, 'clientUnitPrice' => 108000],
+            ['lineId' => 'l2', 'productId' => 'G5T-SP2', 'sku' => 'G5T-SP2', 'unitName' => 'Gói', 'unitQty' => 1, 'clientUnitPrice' => 22000],
+        ],
+        'promotionSelections' => [], 'payment' => ['mode' => 'cash', 'cashGiven' => 300000], 'clientTotal' => 238000, 'coreVersion' => '', 'promotionsVersion' => '',
+    ];
+    foreach ($over as $k => $v) {
+        if ($v === null) unset($d[$k]); else $d[$k] = $v;
+    }
+    return $d;
+}
