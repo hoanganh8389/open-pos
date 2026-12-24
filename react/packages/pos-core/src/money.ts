@@ -14,6 +14,14 @@ export function formatVnd(value: Vnd): string {
   return formatter.format(value)
 }
 
+// [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: số lượng in / hiện tới 3 chữ số lẻ — bill cũ in số lượng bằng formatVnd nên 0,3 thành "0" (đóng góp)
+const qtyFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 })
+
+/** Số lượng (vi-VN, tối đa 3 chữ số lẻ, bỏ số 0 thừa): 2 → "2", 0.3 → "0,3", 1.25 → "1,25", 1234.5 → "1.234,5". */
+export function formatQty(qty: number): string {
+  return qtyFormatter.format(qty)
+}
+
 /** "1.234.567", "1,234,567", "1234567đ" → 1234567. Trả null nếu không đọc được. */
 export function parseVnd(text: string): Vnd | null {
   const digits = text.replace(/[^\d-]/g, '')
