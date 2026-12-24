@@ -39,7 +39,7 @@ import { ExchangeBanner, PendingOrderBanner } from './parts/SaleBanners'
 import { SaleCustomerBlock } from './parts/SaleCustomerBlock'
 import { CheckoutDialogs, NoteDialog, PromoQuickDialog } from './parts/SaleDialogs'
 import { SalePaymentSummary } from './parts/SalePaymentSummary'
-import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
+import { ClockSkewWarning, ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 import { localBusinessDate, missingReason } from '@/features/checkout/checkout'
 import { useCodePoolKeeper } from '@/features/fallback/codePool'
 import { khachThieuCtkm, khachThieuMessage } from '@/features/promotions/khachBatBuoc'
@@ -387,6 +387,7 @@ export default function SaleScreen() {
                 onSaleSourceChange={(code) => setSaleSource(tab.id, code)}
               />
               <ConnectionWarning bootError={boot.isError} catalog={catalog.data} />
+              <ClockSkewWarning />
             </div>
           </section>
 

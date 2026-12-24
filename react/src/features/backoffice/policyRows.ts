@@ -11,6 +11,10 @@ import type { CorePolicy } from '@/api/types'
 // ngày chọn (như "Đang chạy" của BH18: đã tới ngày bắt đầu, chưa hết hạn, chưa ngừng). Câu tả nội dung (ở hộp chi tiết) đọc thêm khuôn
 // bản 2 (Mua X tặng Y nhiều mã / nhiều combo, giá riêng từng mã, combo bộ sản phẩm) — trước đây đọc theo bản 1 nên ra "Mua null tặng null".
 
+// [2026-12-23 10:59 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 2: màn dạng thẻ cho thu ngân — nhãn loại ngắn, câu nội dung bỏ chữ kỹ thuật
+// ("sp", "đv", "bậc"), hạn còn N ngày / sắp hết hạn, khung giờ / thứ, điều kiện khách, tên sản phẩm từ danh mục máy bán; tìm cả theo tên
+// sản phẩm (đóng góp)
+
 /** Tên khuôn luật (Core: GET /api/v1/rule-contracts) — viết sẵn để không tốn thêm một lượt gọi. */
 export const CONTRACT_TITLES: Record<string, string> = {
   'sale.program.gift': 'Chương trình bán — tặng hàng',
@@ -74,12 +78,12 @@ function buyGetText(c: Obj): string {
   const options = arr(g.options).map(obj)
   const buy = items.length
     ? b.mode === 'any' && num(b.qty) !== null
-      ? `${num(b.qty)} sp bất kỳ trong ${items.map((i) => str(i.sku)).join(', ')}`
+      ? `${num(b.qty)} sản phẩm bất kỳ trong ${items.map((i) => str(i.sku)).join(', ')}`
       : items.map((i) => qtySku(i.qty, i.sku)).join(' + ')
     : str(b.sku)
       ? qtySku(b.qty, b.sku)
       : num(b.qty) !== null
-        ? `${num(b.qty)} sp`
+        ? `${num(b.qty)} sản phẩm`
         : ''
   const choose = num(g.choose) ?? 1
   const get = options.length
@@ -98,18 +102,18 @@ export function describePolicy(ruleContract: string, params: unknown): string {
   const pct = (v: unknown) => `${num(v)}%`
   const money = (v: unknown) => formatVnd(num(v) ?? 0)
   const way = (o: Obj) =>
-    num(o.pct) !== null ? `giảm ${pct(o.pct)}` : num(o.amountPerUnit) !== null ? `giảm ${money(o.amountPerUnit)} / đv` : num(o.unitPrice) !== null ? `giá ${money(o.unitPrice)}` : ''
+    num(o.pct) !== null ? `giảm ${pct(o.pct)}` : num(o.amountPerUnit) !== null ? `giảm ${money(o.amountPerUnit)} / sản phẩm` : num(o.unitPrice) !== null ? `giá ${money(o.unitPrice)}` : ''
   const parts: string[] = []
   if (id === 'sale.program.gift') {
     parts.push(`Mua ${num(p.buyQty) ?? 1} ${str(p.sku)} tặng ${num(p.giftQty) ?? 1} ${str(p.giftSku) || str(p.sku)}`)
-    if (num(p.maxGiftQty) !== null) parts.push(`tối đa ${num(p.maxGiftQty)} quà / phiếu`)
+    if (num(p.maxGiftQty) !== null) parts.push(`tối đa ${num(p.maxGiftQty)} quà / đơn`)
   } else if (id === 'sale.program.discount') {
     const how = num(p.discountPct) !== null ? `giảm ${pct(p.discountPct)}` : num(p.discountAmount) !== null ? `giảm ${money(p.discountAmount)} / đơn vị` : `giá chương trình ${money(p.salePrice)}`
     parts.push(`${str(p.sku)}: ${how}`)
   } else if (id === 'sale.promo.buy_x_get_y') {
     const combos = arr(p.combos).map(obj)
     parts.push((combos.length ? combos : [p]).map(buyGetText).filter(Boolean).join('; '))
-    if (num(p.maxGiftQty) !== null) parts.push(`tối đa ${num(p.maxGiftQty)} quà / phiếu`)
+    if (num(p.maxGiftQty) !== null) parts.push(`tối đa ${num(p.maxGiftQty)} quà / đơn`)
   } else if (id === 'sale.promo.price_lines') {
     const lines = arr(p.lines).map(obj)
     const text = (l: Obj) => {
@@ -120,10 +124,12 @@ export function describePolicy(ruleContract: string, params: unknown): string {
     parts.push(lines.slice(0, 3).map(text).join('; ') + (lines.length > 3 ? `; … (${lines.length} mã)` : ''))
   } else if (id === 'sale.promo.pool_combo') {
     const c = obj(p.combo)
-    parts.push(`${arr(p.skus).length} mã trong bộ` + (num(c.minDistinct) !== null ? `: đủ ${num(c.minDistinct)} mã khác nhau giảm ${pct(c.pct)}` : ''))
+    const off = num(c.pct) !== null ? `giảm ${pct(c.pct)}` : num(c.amount) !== null ? `giảm ${money(c.amount)}` : ''
+    parts.push(num(c.minDistinct) !== null ? `Mua đủ ${num(c.minDistinct)} mã khác nhau trong bộ ${arr(p.skus).length} mã: ${off}` : `Bộ ${arr(p.skus).length} mã`)
   } else if (id === 'sale.promo.tiered') {
     const tiers = arr(p.tiers).map(obj)
-    parts.push(`${tiers.length} bậc theo ${p.basis === 'amount' ? 'tiền' : 'số lượng'}: ` + tiers.map((t) => `từ ${num(t.min)} → ${num(t.pct) !== null ? pct(t.pct) : num(t.amountPerUnit) !== null ? `−${money(t.amountPerUnit)}/đv` : `giá ${money(t.unitPrice)}`}`).join('; '))
+    const from = (t: Obj) => (p.basis === 'amount' ? money(t.min) : `${num(t.min)} sản phẩm`)
+    parts.push(tiers.map((t, i) => `${i === 0 ? 'Mua từ' : 'từ'} ${from(t)} ${way(t)}`).join('; '))
   } else if (id === 'sale.promo.order_discount') {
     parts.push(arr(p.tiers).map(obj).map((t) => `đơn từ ${money(t.minOrder)} giảm ${num(t.pct) !== null ? pct(t.pct) : money(t.amount)}${num(t.maxDiscount) !== null ? ` (tối đa ${money(t.maxDiscount)})` : ''}`).join('; '))
   } else if (id === 'sale.promo.order_gift') {
@@ -205,7 +211,71 @@ export type PolicyRow = {
   scope: string
   conditions: string
   skus: string[]
+  /** Nhãn loại ngắn trên thẻ (Giảm % / Giá đặc biệt / Mua X tặng Y…). */
+  kind: string
+  /** Ngày bắt đầu / kết thúc chiến dịch (YYYY-MM-DD; trống = không giới hạn). */
+  from: string
+  to: string
+  /** "08:00–11:00" (trống = cả ngày). */
+  timeText: string
+  /** "T2, T4, CN" (trống = mọi ngày). */
+  weekdayText: string
+  /** Điều kiện về khách: hạng thành viên, tháng sinh nhật, cần mã giảm giá (trống = mọi khách). */
+  customerText: string
 }
+
+/** Nhãn loại ngắn cho thẻ — suy từ khuôn luật + tham số (giảm % / giảm tiền / giá cố định). */
+export function kindLabel(ruleContract: string, params: unknown): string {
+  const p = obj(params)
+  const id = ruleContract.split('@')[0]
+  const off = (o: Obj) => (num(o.pct) !== null || num(o.discountPct) !== null ? 'Giảm %' : num(o.unitPrice) !== null || num(o.salePrice) !== null ? 'Giá đặc biệt' : 'Giảm tiền')
+  switch (id) {
+    case 'sale.program.gift':
+    case 'sale.promo.buy_x_get_y':
+      return 'Mua X tặng Y'
+    case 'sale.program.discount':
+      return off(p)
+    case 'sale.promo.price_lines': {
+      const kinds = new Set(arr(p.lines).map(obj).map((l) => off(arr(l.tiers).length ? obj(arr(l.tiers)[0]) : l)))
+      return kinds.size === 1 ? [...kinds][0]! : 'Giá đặc biệt'
+    }
+    case 'sale.promo.tiered':
+      return 'Mua nhiều giảm nhiều'
+    case 'sale.promo.order_discount':
+      return 'Giảm theo đơn'
+    case 'sale.promo.order_gift':
+      return 'Tặng quà theo đơn'
+    case 'sale.promo.combo':
+      return num(p.comboPrice) !== null ? 'Combo giá cố định' : 'Combo'
+    case 'sale.promo.pool_combo':
+      return 'Combo bộ sản phẩm'
+    case 'sale.promo.cheapest_free':
+      return 'Tặng món rẻ nhất'
+    case 'sale.promo.discount':
+      return 'Giảm giá'
+    default:
+      return contractTitle(ruleContract)
+  }
+}
+
+const DAY_MS = 86_400_000
+const dayNum = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) / DAY_MS
+
+/** Ngưỡng nhãn "Sắp hết hạn" (còn ≤ 3 ngày). */
+export const EXPIRING_DAYS = 3
+
+/** Hạn trên thẻ: "đến 31/12 · còn 8 ngày" (tính từ ngày đang xem); hết trong hôm nay → "đến 23/12 · hết hôm nay"; không hạn → "Không thời hạn". */
+export function expiryOf(to: string, at: string): { text: string; soon: boolean } {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(to)) return { text: 'Không thời hạn', soon: false }
+  const left = Math.round(dayNum(to) - dayNum(at))
+  const date = `${to.slice(8, 10)}/${to.slice(5, 7)}`
+  return { text: `đến ${date} · ${left <= 0 ? 'hết hôm nay' : `còn ${left} ngày`}`, soon: left <= EXPIRING_DAYS }
+}
+
+/** Sản phẩm trên thẻ: tên (danh mục máy bán) + mã; không có trong danh mục thì tên trống (hiện mã). */
+export type PolicyProduct = { sku: string; name: string }
+export const policyProducts = (skus: readonly string[], nameOf?: ReadonlyMap<string, string>): PolicyProduct[] =>
+  skus.map((sku) => ({ sku, name: nameOf?.get(sku) ?? '' }))
 
 /** Một bản chính sách của Core → dòng bảng. */
 export function policyRow(p: CorePolicy, names?: ReadonlyMap<string, PolicyName>): PolicyRow {
@@ -227,6 +297,10 @@ export function policyRow(p: CorePolicy, names?: ReadonlyMap<string, PolicyName>
   if (c.birthdayMonth === true) cond.push('tháng sinh nhật của khách')
   if (arr(c.memberLevels).length) cond.push(`hạng ${arr(c.memberLevels).map(str).join(', ')}`)
   const named = names?.get(`${p.policyId}@${p.version}`)
+  const customer: string[] = []
+  if (arr(c.memberLevels).length) customer.push(`Khách hạng ${arr(c.memberLevels).map(str).join(', ')}`)
+  if (c.birthdayMonth === true) customer.push('Khách trong tháng sinh nhật')
+  if (arr(c.couponCodes).length) customer.push('Khách có mã giảm giá')
   return {
     key: `${p.policyKey}@${p.version}`,
     policy: p,
@@ -244,14 +318,23 @@ export function policyRow(p: CorePolicy, names?: ReadonlyMap<string, PolicyName>
     scope: [branches.length ? `CN ${branches.join(', ')}` : 'Mọi chi nhánh', channels.length ? `kênh ${channels.join(', ')}` : ''].filter(Boolean).join(' · '),
     conditions: cond.join(' · '),
     skus: policySkus(p.params),
+    kind: kindLabel(p.ruleContract, p.params),
+    from,
+    to,
+    timeText: timeFrom || timeTo ? `${timeFrom || '00:00'}–${timeTo || '23:59'}` : '',
+    weekdayText: weekdays.join(', '),
+    customerText: customer.join(' · '),
   }
 }
 
-/** Tìm như ô tìm của trang cũ: mã, tên, mô tả, nội dung, điều kiện, SKU, chi nhánh — bỏ dấu, không phân biệt hoa thường. */
-export function searchPolicies(rows: readonly PolicyRow[], q: string): PolicyRow[] {
+/** Tìm như ô tìm của trang cũ: mã, tên, mô tả, nội dung, điều kiện, SKU, tên sản phẩm (chốt 23/12), chi nhánh — bỏ dấu, không phân biệt hoa thường. */
+export function searchPolicies(rows: readonly PolicyRow[], q: string, nameOf?: ReadonlyMap<string, string>): PolicyRow[] {
   const needle = foldVietnamese(q.trim())
   if (!needle) return [...rows]
-  return rows.filter((r) => foldVietnamese([r.policy.policyKey, r.name, r.note, r.contract, r.description, r.conditions, r.scope, ...r.skus].join(' ')).includes(needle))
+  const names = (r: PolicyRow) => (nameOf ? r.skus.map((s) => nameOf.get(s) ?? '') : [])
+  return rows.filter((r) =>
+    foldVietnamese([r.policy.policyKey, r.name, r.note, r.kind, r.contract, r.description, r.conditions, r.scope, ...r.skus, ...names(r)].join(' ')).includes(needle),
+  )
 }
 
 const tick = (b: boolean) => (b ? 'x' : '')

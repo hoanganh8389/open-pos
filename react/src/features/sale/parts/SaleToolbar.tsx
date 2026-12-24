@@ -2,6 +2,7 @@ import { type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import { KETOAN_MODULE } from '@/api/client'
 import type { Bootstrap, Product } from '@/api/types'
+import { skewMessage, skewWarn, useClockSkew } from '@/core/clockSkew'
 import { PosField, PosInput, PosSelect } from '@/shared/ui/pos'
 import { useOpenPage } from '../header/openPage'
 import { LegacyProductSearch } from '../legacy/LegacyProductSearch'
@@ -153,6 +154,18 @@ export function ConnectionWarning({ bootError, catalog }: { bootError: boolean; 
           ? `Không kết nối được máy chủ — đang dùng danh mục lưu trên máy (đồng bộ lần cuối lúc ${new Date(catalog.savedAt).toLocaleString('vi-VN')})`
           : 'Không kết nối được máy chủ — máy chưa có danh mục, cần có mạng ở lần mở đầu tiên'
         : `Không tải được danh mục mới — đang bán theo bản đồng bộ lần cuối lúc ${new Date(catalog!.savedAt).toLocaleString('vi-VN')}`}
+    </div>
+  )
+}
+
+// [2026-12-23 10:59 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 4: dải đỏ khi giờ máy chủ kế toán lệch giờ thật quá 1 phút (mã QR hết hạn sai) (đóng góp)
+/** Dải cảnh báo lệch giờ máy chủ kế toán (đo ở bootstrap / header Date). Không đo được hoặc lệch ≤ 1 phút → không hiện. */
+export function ClockSkewWarning() {
+  const skewMs = useClockSkew((s) => s.skewMs)
+  if (!skewWarn(skewMs)) return null
+  return (
+    <div role="alert" className="pos-gift-approval-banner is-rejected" data-testid="clock-skew-warning">
+      {skewMessage(skewMs!)}
     </div>
   )
 }
