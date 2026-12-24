@@ -300,6 +300,8 @@ if (file_exists($pwa_file)) {
  */
 // [2026-11-25 Võ Hoàng] Mô hình thanh menu màn bán — partial POS cũ và máy bán React dùng chung.
 require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-header-menu.php';
+// [2026-12-24 02:44 PM Võ Hoàng] Góp ý 24/12: trang đăng nhập POS ở /pos/, đăng xuất về đó, nhân viên không phải quản trị không vào wp-admin (đóng góp)
+require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-login.php';
 $react_shell_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-react-shell.php';
 if (file_exists($react_shell_file)) {
     require_once $react_shell_file;
