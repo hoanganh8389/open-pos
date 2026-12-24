@@ -173,7 +173,7 @@ expect(str_starts_with($unconnected, "status=503\n") && str_contains($unconnecte
     'embedded old checkout layout, never connected + switch on: not-connected notice');
 putenv('TGS_TEST_GATE=off');
 $standalone = simulate('pos-layout-tailwind.php', '', 'iframe');
-expect(str_starts_with($standalone, "status=503\n") && str_contains($standalone, 'Chế độ bán độc lập chưa sẵn sàng (giai đoạn G3+G5)'),
+expect(str_starts_with($standalone, "status=503\n") && str_contains($standalone, 'Chế độ bán độc lập chưa sẵn sàng') && !str_contains($standalone, 'G3+G5'),
     'embedded old checkout layout, never connected + switch off: standalone-not-ready notice');
 putenv('TGS_TEST_GATE=linked');
 $linkedFrame = simulate('pos-layout-tailwind.php', '', 'iframe');

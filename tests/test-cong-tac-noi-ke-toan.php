@@ -79,7 +79,8 @@ if ($CHILD !== '') {
         while (ob_get_level() > 0) ob_end_flush();
         $state['status'] = http_response_code();
         $state['not_connected'] = strpos($html, 'id="tgs-pos-chua-noi-ke-toan"') !== false;
-        $state['standalone_page'] = strpos($html, 'Chế độ bán độc lập chưa sẵn sàng (giai đoạn G3+G5)') !== false;
+        // [2026-12-24] trang cho thu ngân không còn chữ nội bộ "(giai đoạn G3+G5)"
+        $state['standalone_page'] = strpos($html, 'Chế độ bán độc lập chưa sẵn sàng') !== false && strpos($html, 'G3+G5') === false;
         $state['shell'] = strpos($html, '__POS_BOOT__') !== false;
         $state['mock'] = (bool) preg_match('/mockServiceWorker\.js|__mockApi|setupWorker/', $html);
         $state['http'] = $http;
@@ -127,9 +128,11 @@ $OPT = TGS_POS_React_Shell::OPT_REQUIRE_ACCOUNTING;
 $LNK = TGS_POS_React_Shell::OPT_LINKED_AT;
 $orig = [];
 $origLinked = [];
+$origSource = [];
 foreach ([$BLOG, $OTHER] as $b) {
     $orig[$b] = get_blog_option($b, $OPT, null);
     $origLinked[$b] = get_blog_option($b, $LNK, null);
+    $origSource[$b] = get_blog_option($b, TGS_POS_Source_Mode::OPTION, null);
 }
 // Đọc thẳng từ CSDL (tiến trình con ghi CSDL; bộ đệm tuỳ chọn của tiến trình này có thể cũ).
 $linked = function ($b) use ($LNK) {
@@ -431,9 +434,72 @@ try {
     check("màn mạng: $nsites shop, mỗi shop một công tắc có nonce riêng", substr_count($h, 'name="require"') === $nsites && substr_count($h, '_wpnonce') >= $nsites && strpos($h, 'value="network"') !== false, (string) substr_count($h, 'name="require"'));
     check('màn mạng: shop B (đã tắt) hiện "bán độc lập chưa sẵn sàng"', strpos($h, 'bán độc lập chưa sẵn sàng') !== false);
     check('màn mạng: shop có dấu có nút "Xoá dấu đã nối" với nonce riêng', substr_count($h, 'Xoá dấu đã nối</button>') === count(array_filter(array_map(function ($x) use ($linked) { return $linked((int) $x->blog_id); }, TGS_POS_Site::sites(['number' => 1000])))) && strpos($h, 'value="' . TGS_POS_React_Shell::CLEAR_LINKED_ACTION . '"') !== false);
+
+    // [2026-12-24 Võ Hoàng] G5 — cột "Nguồn ghi đơn" ở màn mạng: chỉ quản trị mạng, nonce theo shop, còn ca mở thì từ chối (đóng góp)
+    $SRC = TGS_POS_React_Shell::SOURCE_MODE_ACTION;
+    check('nguồn ghi đơn: hook admin-post có, không có bản nopriv', has_action('admin_post_' . $SRC) !== false && has_action('admin_post_nopriv_' . $SRC) === false);
+    check("màn mạng: $nsites shop, mỗi shop một ô chọn nguồn ghi đơn (mặc định Kế toán)", substr_count($h, 'name="mode"') === $nsites && strpos($h, 'value="' . $SRC . '"') !== false && strpos($h, 'Website (local)') !== false, (string) substr_count($h, 'name="mode"'));
+    $mode = function ($b) { global $wpdb; $t = is_multisite() ? $wpdb->get_blog_prefix((int) $b) . 'options' : $wpdb->options; return $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$t} WHERE option_name = %s", TGS_POS_Source_Mode::OPTION)); };
+    $src = function ($user, $target, $m, $nonce = 'ok') use ($SRC) {
+        switch_to_blog(get_main_site_id());
+        wp_set_current_user($user);
+        $_POST = ['action' => $SRC, 'blog_id' => (string) $target, 'mode' => $m];
+        $_POST['_wpnonce'] = $nonce === 'ok' ? wp_create_nonce($SRC . '_' . $target) : ($nonce === 'other' ? wp_create_nonce($SRC . '_9999') : 'sai');
+        $_REQUEST = $_POST;
+        $out = ['kind' => 'none', 'msg' => ''];
+        try {
+            TGS_POS_React_Shell::handle_source_mode_save();
+        } catch (TgsTestDie $e) {
+            $out = ['kind' => 'die', 'msg' => $e->getMessage()];
+        } catch (TgsTestRedirect $e) {
+            $out = ['kind' => 'redirect', 'msg' => $e->getMessage()];
+        }
+        restore_current_blog();
+        wp_set_current_user(0);
+        $_POST = $_REQUEST = [];
+        return $out;
+    };
+    delete_blog_option($BLOG, TGS_POS_Source_Mode::OPTION);
+    $o = $src(0, $BLOG, 'local');
+    check('nguồn ghi đơn: ẩn danh → bị từ chối, không đổi', $o['kind'] === 'die' && $mode($BLOG) === null, json_encode($o));
+    $o = $src($admin2, $BLOG, 'local');
+    check('nguồn ghi đơn: quản trị shop (không phải quản trị mạng) → bị từ chối, không đổi', $o['kind'] === 'die' && $mode($BLOG) === null, json_encode($o));
+    $o = $src($super, $BLOG, 'local', 'sai');
+    check('nguồn ghi đơn: quản trị mạng, nonce sai → bị từ chối', $o['kind'] === 'die' && $mode($BLOG) === null, json_encode($o));
+    $o = $src($super, $BLOG, 'local', 'other');
+    check('nguồn ghi đơn: nonce của shop khác → bị từ chối', $o['kind'] === 'die' && $mode($BLOG) === null, json_encode($o));
+    $o = $src($super, 999999, 'local');
+    check('nguồn ghi đơn: shop không tồn tại → bị từ chối', $o['kind'] === 'die', json_encode($o));
+    add_filter('tgs_pos_source_mode_shift_open', $open = function () { return true; });
+    $o = $src($super, $BLOG, 'local');
+    remove_filter('tgs_pos_source_mode_shift_open', $open);
+    check('nguồn ghi đơn: còn ca mở → không đổi, về màn mạng kèm lỗi ca mở', $o['kind'] === 'redirect' && $mode($BLOG) === null && strpos($o['msg'], 'tgs_source_error=tgs_pos_source_mode_shift_open') !== false, json_encode($o));
+    $o = $src($super, $BLOG, 'xyz');
+    check('nguồn ghi đơn: giá trị lạ → không đổi, báo lỗi', $o['kind'] === 'redirect' && $mode($BLOG) === null && strpos($o['msg'], 'tgs_source_error=tgs_pos_source_mode_invalid') !== false, json_encode($o));
+    $before = count(TGS_POS_Source_Mode::log());
+    $o = $src($super, $BLOG, 'local');
+    check('nguồn ghi đơn: quản trị mạng + nonce đúng + không ca mở → local, ghi nhật ký, về màn mạng', $o['kind'] === 'redirect' && $mode($BLOG) === 'local' && strpos($o['msg'], 'tgs_saved=1') !== false && count(TGS_POS_Source_Mode::log()) >= min($before + 1, TGS_POS_Source_Mode::LOG_KEEP) && TGS_POS_Source_Mode::log()[0]['to'] === 'local', json_encode($o));
+    check('nguồn ghi đơn: shop khác không bị đổi theo', TGS_POS_Source_Mode::get($OTHER) === ($origSource[$OTHER] === 'local' ? 'local' : 'ketoan'));
+    $o = $src($super, $BLOG, 'ketoan');
+    check('nguồn ghi đơn: đổi về ketoan', $o['kind'] === 'redirect' && $mode($BLOG) === 'ketoan', json_encode($o));
+    $_GET['tgs_source_error'] = 'tgs_pos_source_mode_shift_open';
+    switch_to_blog(get_main_site_id());
+    wp_set_current_user($super);
+    ob_start();
+    TGS_POS_React_Shell::render_network();
+    $h = (string) ob_get_clean();
+    restore_current_blog();
+    wp_set_current_user(0);
+    unset($_GET['tgs_source_error']);
+    check('màn mạng: báo lỗi ca mở bằng câu cho người đọc', strpos($h, 'cửa hàng đang có ca mở') !== false);
+    check('màn mạng: không còn chữ nội bộ "giai đoạn G3+G5"', strpos($h, 'G3+G5') === false);
+
     remove_filter('wp_die_handler', $dh, 99);
     remove_filter('wp_redirect', $rh, 1);
 } finally {
+    foreach ($origSource as $b => $v) {
+        if ($v === null) delete_blog_option($b, TGS_POS_Source_Mode::OPTION); else update_blog_option($b, TGS_POS_Source_Mode::OPTION, $v);
+    }
     foreach ($orig as $b => $v) {
         if ($v === null) delete_blog_option($b, $OPT); else update_blog_option($b, $OPT, $v);
     }

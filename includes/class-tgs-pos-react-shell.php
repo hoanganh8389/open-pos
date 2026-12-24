@@ -47,6 +47,8 @@ final class TGS_POS_React_Shell
      */
     const OPT_LINKED_AT = 'tgs_pos_ketoan_linked_at';
     const CLEAR_LINKED_ACTION = 'tgs_pos_ketoan_linked_clear';
+    /** [2026-12-24] G5: quản trị mạng đổi nguồn chứng từ bán (tgs_pos_source_mode) của từng shop ở màn mạng "POS React". */
+    const SOURCE_MODE_ACTION = 'tgs_pos_source_mode_save';
 
     public static function init()
     {
@@ -63,6 +65,7 @@ final class TGS_POS_React_Shell
         add_action('admin_menu', [__CLASS__, 'site_menu']);
         add_action('admin_post_tgs_pos_require_accounting_save', [__CLASS__, 'handle_require_accounting_save']); // = REQUIRE_ACCOUNTING_ACTION; không có bản nopriv
         add_action('admin_post_tgs_pos_ketoan_linked_clear', [__CLASS__, 'handle_clear_linked']); // = CLEAR_LINKED_ACTION; chỉ quản trị mạng, không nopriv
+        add_action('admin_post_tgs_pos_source_mode_save', [__CLASS__, 'handle_source_mode_save']); // = SOURCE_MODE_ACTION; chỉ quản trị mạng, không nopriv
     }
 
     public static function is_react($blog_id = null)
@@ -323,9 +326,9 @@ h1 { font-size: 20px; margin: 0 0 12px; }
 </head>
 <body>
 <div class="box" id="tgs-pos-ban-doc-lap-chua-san-sang">
-    <h1>Chế độ bán độc lập chưa sẵn sàng (giai đoạn G3+G5)</h1>
+    <h1>Chế độ bán độc lập chưa sẵn sàng</h1>
     <p>Cửa hàng <b><?php echo esc_html(get_bloginfo('name')); ?></b> đã tắt "Bắt buộc nối kế toán mới cho bán" nhưng chưa nối phần mềm
-       kế toán. Bán hàng không cần kế toán (chế độ bán độc lập) chưa làm xong, nên máy bán chưa mở được.</p>
+       kế toán, và chưa được bật bán độc lập (đơn ghi ở website), nên máy bán chưa mở được.</p>
     <p>Muốn bán ngay: nối phần mềm kế toán cho cửa hàng (Quản trị → Cổng kế toán → Cài đặt).</p>
     <?php if ($admin && !$embedded) : ?>
     <p><a href="<?php echo esc_url(admin_url('admin.php?page=' . self::REQUIRE_ACCOUNTING_PAGE)); ?>">Mở cài đặt nối kế toán của cửa hàng</a></p>
@@ -388,7 +391,7 @@ h1 { font-size: 20px; margin: 0 0 12px; }
     <p>Kế toán của cửa hàng: <b><?php echo esc_html($connected ? 'đã nối' : 'chưa nối'); ?></b>.</p>
     <p><?php self::require_accounting_form($blog_id, 'site'); ?></p>
     <p class="description">Bật (mặc định): cửa hàng chưa nối kế toán thì máy bán báo "Cửa hàng chưa nối phần mềm kế toán", không cho bán.
-        Tắt: không chặn — dành cho chế độ bán độc lập (chưa sẵn sàng, giai đoạn G3+G5; tới lúc đó máy bán báo chưa sẵn sàng).
+        Tắt: không chặn — dành cho chế độ bán độc lập (quản trị mạng bật nguồn "Website (local)" ở màn mạng POS React; chưa bật thì máy bán báo chưa sẵn sàng).
         Cửa hàng đã nối mà kế toán tạm sập thì máy bán vẫn mở và tự bán dự phòng, bất kể công tắc.</p>
 </div>
         <?php
@@ -1022,6 +1025,56 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
         return $body . '.' . self::b64url(hash_hmac('sha256', $body, $secret, true));
     }
 
+    // [2026-12-24 Võ Hoàng] G5 — chốt anh Hoàng 24/12 ý 5 + ý 7: quản trị mạng đổi nguồn chứng từ từng shop; còn ca mở thì từ chối (đóng góp)
+    /** Ô chọn nguồn ghi đơn của một shop (màn mạng POS React). Đổi qua TGS_POS_Source_Mode::set — cùng luật quyền + ca mở + nhật ký với REST. */
+    private static function source_mode_form($blog_id)
+    {
+        $blog_id = (int) $blog_id;
+        if (!class_exists('TGS_POS_Source_Mode')) {
+            echo esc_html('—');
+            return;
+        }
+        $mode = TGS_POS_Source_Mode::get($blog_id);
+        ?>
+<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline" onsubmit="return this.mode.value === '<?php echo esc_js($mode); ?>' || confirm('Đổi nguồn ghi đơn của shop này? Chỉ đổi được khi shop không có ca đang mở.');">
+    <input type="hidden" name="action" value="<?php echo esc_attr(self::SOURCE_MODE_ACTION); ?>">
+    <input type="hidden" name="blog_id" value="<?php echo esc_attr($blog_id); ?>">
+    <?php wp_nonce_field(self::SOURCE_MODE_ACTION . '_' . $blog_id); ?>
+    <select name="mode" aria-label="<?php echo esc_attr('Nguồn ghi đơn của shop ' . $blog_id); ?>">
+        <option value="ketoan" <?php selected($mode, 'ketoan'); ?>>Kế toán (mặc định)</option>
+        <option value="local" <?php selected($mode, 'local'); ?>>Website (local)</option>
+    </select>
+    <button type="submit" class="button">Lưu</button>
+</form>
+        <?php
+    }
+
+    /** Câu báo khi đổi nguồn không được (mã lỗi của TGS_POS_Source_Mode::set). */
+    public static function source_mode_error_text($code)
+    {
+        $map = [
+            'tgs_pos_source_mode_shift_open' => 'Không đổi được nguồn ghi đơn: cửa hàng đang có ca mở — chốt ca rồi đổi.',
+            'tgs_pos_source_mode_forbidden' => 'Không đổi được nguồn ghi đơn: chỉ quản trị mạng được đổi.',
+            'tgs_pos_source_mode_invalid' => 'Không đổi được nguồn ghi đơn: chỉ chọn Kế toán hoặc Website (local).',
+        ];
+        return $map[$code] ?? 'Không đổi được nguồn ghi đơn.';
+    }
+
+    /** admin-post: quản trị mạng đổi nguồn ghi đơn của một shop. Nonce theo shop; luật quyền / ca mở / nhật ký nằm ở Source_Mode::set. */
+    public static function handle_source_mode_save()
+    {
+        $blog_id = isset($_POST['blog_id']) ? absint(wp_unslash($_POST['blog_id'])) : 0;
+        if (!is_user_logged_in() || !class_exists('TGS_POS_Source_Mode') || !TGS_POS_Source_Mode::can_change($blog_id)) {
+            wp_die('Chỉ quản trị mạng được đổi nguồn ghi đơn.', 403);
+        }
+        check_admin_referer(self::SOURCE_MODE_ACTION . '_' . $blog_id);
+        $mode = isset($_POST['mode']) ? sanitize_key(wp_unslash($_POST['mode'])) : '';
+        $r = TGS_POS_Source_Mode::set($blog_id, $mode);
+        $args = is_wp_error($r) ? ['tgs_source_error' => $r->get_error_code(), 'tgs_blog' => $blog_id] : ['tgs_saved' => '1'];
+        wp_safe_redirect(add_query_arg($args, network_admin_url('settings.php?page=tgs-pos-engine')));
+        exit;
+    }
+
     /* ------------------------------------------------------------------ */
     /* Quản trị mạng: tình trạng nối kế toán (chỉ xem)                     */
     /* ------------------------------------------------------------------ */
@@ -1041,13 +1094,17 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     <p>Từ 26/11/2026 mọi cửa hàng bán bằng POS React, không còn chọn POS cũ. Cửa hàng <b>chưa nối kế toán</b> mở <code>/pos/</code>
        sẽ thấy lời báo cách nối (Quản trị của shop → Cổng kế toán → Cài đặt).</p>
     <p>[23/12/2026] Cột <b>Bắt buộc nối kế toán mới cho bán</b> (mặc định bật): tắt thì shop chưa nối không bị chặn mà thấy
-       "Chế độ bán độc lập chưa sẵn sàng (giai đoạn G3+G5)" cho tới khi có đường bán độc lập. Shop đã nối mà kế toán tạm sập luôn
+       "Chế độ bán độc lập chưa sẵn sàng" cho tới khi shop được đổi nguồn sang Website (local). Shop đã nối mà kế toán tạm sập luôn
        mở màn bán (bán dự phòng). Quản trị của từng shop cũng đổi được ở Quản trị → POS → Nối kế toán.</p>
     <p>Cột <b>Đã từng nối kế toán</b>: lần đầu máy bán thấy shop đã nối thì ghi dấu; từ đó shop luôn mở màn bán (cầu nối tắt / mất cấu hình
        → bán dự phòng), không bị chặn. Chỉ xoá dấu khi shop bị nối nhầm.</p>
+    <p>[24/12/2026] Cột <b>Nguồn ghi đơn</b> (mặc định Kế toán): Website (local) = website ghi gốc đơn bán, gửi kế toán qua hộp thư đi,
+       chỉ tiền mặt, không voucher / điểm (trước G8). Chỉ đổi được khi cửa hàng không có ca đang mở; mỗi lần đổi ghi nhật ký.</p>
     <?php if (isset($_GET['tgs_saved'])) : ?><div class="notice notice-success"><p>Đã lưu.</p></div><?php endif; ?>
-    <table class="widefat striped" style="max-width:960px">
-        <thead><tr><th>Shop</th><th>Tên miền</th><th>Kế toán</th><th>Bắt buộc nối kế toán mới cho bán</th><th>Đã từng nối kế toán</th></tr></thead>
+    <?php $source_error = isset($_GET['tgs_source_error']) ? sanitize_key(wp_unslash($_GET['tgs_source_error'])) : ''; ?>
+    <?php if ($source_error !== '') : ?><div class="notice notice-error"><p><?php echo esc_html(self::source_mode_error_text($source_error)); ?></p></div><?php endif; ?>
+    <table class="widefat striped" style="max-width:1200px">
+        <thead><tr><th>Shop</th><th>Tên miền</th><th>Kế toán</th><th>Bắt buộc nối kế toán mới cho bán</th><th>Nguồn ghi đơn</th><th>Đã từng nối kế toán</th></tr></thead>
         <tbody>
         <?php foreach ($sites as $site) : $id = (int) $site->blog_id; ?>
             <tr>
@@ -1055,6 +1112,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
                 <td><a href="<?php echo esc_url(get_home_url($id, '/pos/')); ?>" target="_blank"><?php echo esc_html($site->domain . $site->path); ?></a></td>
                 <td><?php echo esc_html(self::accounting_connected($id) ? 'đã nối' : (self::require_accounting($id) ? 'chưa nối — /pos/ báo cách nối' : 'chưa nối — /pos/ báo bán độc lập chưa sẵn sàng')); ?></td>
                 <td><?php self::require_accounting_form($id, 'network'); ?></td>
+                <td><?php self::source_mode_form($id); ?></td>
                 <td><?php $linked = self::linked_at($id); if ($linked > 0) : ?>
                     <?php echo esc_html(wp_date('d/m/Y H:i', $linked)); ?>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline" onsubmit="return confirm('Xoá dấu đã nối? Shop sẽ bị coi là chưa từng nối kế toán.');">
