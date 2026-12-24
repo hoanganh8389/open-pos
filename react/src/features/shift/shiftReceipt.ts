@@ -1,12 +1,35 @@
 import { formatVnd } from '@tgs/pos-core'
-import type { ShiftReport } from '@/api/types'
+import type { CashCountLine, ShiftReport, ShiftWarning } from '@/api/types'
 import type { ReceiptModel } from '@/core/receipt'
 
 // Phiếu chốt ca khổ 80mm, dùng chung khuôn bill (core/receipt.ts) để in cùng một đường.
 
 const time = (iso: string) => new Date(iso).toLocaleString('vi-VN')
 
-export function buildShiftReceipt(r: ShiftReport, ctx: { store: { name: string }; test?: boolean }): ReceiptModel {
+// [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6: phiếu in bảng đếm két theo mệnh giá (kế toán trả trong phiếu thì
+// lấy bản đó, kế toán cũ không trả thì lấy số vừa nhập trên máy) + mục "Việc chuyển ca sau" (cảnh báo không chặn). (đóng góp)
+/** Số máy bán vừa nhập lúc chốt (dự phòng khi kế toán không trả lại). */
+export type ShiftCounted = { cashCount: CashCountLine[]; cashOther: number; warnings: ShiftWarning[] }
+
+function cashCountRows(r: ShiftReport, counted: ShiftCounted | undefined) {
+  const lines = r.cashCount ?? counted?.cashCount ?? []
+  const other = r.cashOther ?? counted?.cashOther ?? 0
+  if (!lines.length && !other) return []
+  return [
+    { label: 'Đếm két theo mệnh giá', value: '', strong: true },
+    ...lines.map((l) => ({ label: `${l.denom.toLocaleString('vi-VN')} × ${l.qty}`, value: formatVnd(l.denom * l.qty) })),
+    ...(other ? [{ label: 'Tiền lẻ khác', value: formatVnd(other) }] : []),
+  ]
+}
+
+function warningRows(r: ShiftReport, counted: ShiftCounted | undefined) {
+  const server = r.warnings ?? []
+  const local = (counted?.warnings ?? []).filter((w) => !server.some((x) => x.kind === w.kind))
+  const all = [...server, ...local]
+  return all.length ? [{ label: 'Việc chuyển ca sau', value: '', strong: true }, ...all.map((w) => ({ label: `• ${w.message}`, value: '' }))] : []
+}
+
+export function buildShiftReceipt(r: ShiftReport, ctx: { store: { name: string }; test?: boolean; counted?: ShiftCounted }): ReceiptModel {
   return {
     store: { name: ctx.store.name, lines: [] },
     title: 'PHIẾU CHỐT CA',
@@ -37,7 +60,11 @@ export function buildShiftReceipt(r: ShiftReport, ctx: { store: { name: string }
       { label: 'Đếm được', value: formatVnd(r.countedCash), strong: true },
       { label: 'Chênh lệch', value: formatVnd(r.difference) },
     ],
-    loyalty: r.forced ? [{ label: 'Chốt khi còn việc dở', value: r.note ?? '' }] : [],
+    loyalty: [
+      ...(r.forced ? [{ label: 'Chốt khi còn việc dở', value: r.note ?? '' }] : []),
+      ...cashCountRows(r, ctx.counted),
+      ...warningRows(r, ctx.counted),
+    ],
     footer: [['Thu ngân ký', ' ', ' ', 'Quản lý ký']],
     ...(ctx.test ? { testMark: 'BẢN THỬ — DỮ LIỆU GIẢ, KHÔNG CÓ GIÁ TRỊ' } : {}),
   }

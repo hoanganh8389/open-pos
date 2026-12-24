@@ -71,9 +71,15 @@ export type ReturnApprovalRequest = S['ReturnApprovalRequest']
 export type ShiftRef = S['ShiftRef']
 // [2026-12-14 09:55 AM Võ Hoàng] NT-BH-123: két phải có trừ tiền mặt mang đi bằng phiếu chuyển tiền trong ca (kế toán trả thêm; bản cũ không có) (đóng góp)
 type ShiftTransfers = { cashTransferOut?: number; cashTransferIn?: number; cashTransfers?: { docNo: string; amount: number }[] }
-export type ShiftSummary = S['ShiftSummary'] & ShiftTransfers
-export type ShiftCloseDraft = S['ShiftCloseDraft']
-export type ShiftReport = S['ShiftReport'] & ShiftTransfers
+// [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6: phiếu tồn đọng (warnings, không chặn) + đếm tiền theo mệnh giá gửi kèm khi chốt; kế toán bản cũ không có / bỏ qua (đóng góp)
+/** Việc chuyển ca sau (không chặn chốt): einvoice_waiting, transfer_receive_pending, online_open, held_tabs… — hiện bằng `message`. */
+export type ShiftWarning = { kind: string; count: number; message: string }
+/** Một dòng đếm két: mệnh giá × số tờ. */
+export type CashCountLine = { denom: number; qty: number }
+type ShiftCashCount = { cashCount?: CashCountLine[]; cashOther?: number }
+export type ShiftSummary = S['ShiftSummary'] & ShiftTransfers & { warnings?: ShiftWarning[] }
+export type ShiftCloseDraft = S['ShiftCloseDraft'] & ShiftCashCount
+export type ShiftReport = S['ShiftReport'] & ShiftTransfers & { warnings?: ShiftWarning[] } & ShiftCashCount
 export type Dashboard = S['Dashboard']
 export type MethodAmount = S['MethodAmount']
 

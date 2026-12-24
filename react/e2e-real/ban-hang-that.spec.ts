@@ -98,15 +98,15 @@ test.describe.serial('bán thật qua kế toán', () => {
 
   test('ca bán thật: mở ca 1.000.000 → bán 1 hộp tiền mặt → két phải có 1.014.000 → chốt ca (NT-BH-007)', async ({ page }) => {
     await openRealSale(page)
-    // Thẻ nhân viên kiểu màn cũ → "Chốt ca cuối ngày" mở màn Chốt ca của máy bán.
-    await page.locator('.pos-compact-menu__group-toggle:has(.pos-compact-account__avatar)').click()
-    await page.locator('.pos-shift-close').click()
+    // [2026-12-23 Võ Hoàng] Chốt 23/12 mục 6: nút Mở ca / Chốt ca dưới thẻ nhân viên mở hộp thoại ca (chưa có ca thì POS tự bật hộp).
+    const dialog = page.getByRole('dialog')
+    if (!(await dialog.isVisible())) await page.locator('.pos-shift-close').click()
     const cash = page.getByRole('textbox', { name: 'Tiền đầu ca' })
     const closeBtn = page.getByRole('button', { name: /^(Vẫn chốt ca|Chốt ca)$/ })
     await expect(cash.or(closeBtn)).toBeVisible({ timeout: 20_000 })
     // Lần chạy trước để lại ca mở: chốt ca đó trước (ghi lý do nếu còn việc dở).
     if (await closeBtn.isVisible()) {
-      const old = page.getByRole('textbox', { name: 'Tiền mặt đếm được' })
+      const old = page.getByRole('textbox', { name: 'Tiền lẻ khác' })
       await old.fill('0')
       await old.press('Enter')
       await page.getByRole('textbox', { name: 'Ghi chú chốt ca' }).fill('E2E dọn ca cũ')
@@ -118,22 +118,22 @@ test.describe.serial('bán thật qua kế toán', () => {
     const opened = page.waitForResponse((r) => isModule(r, 'POST', /\/shifts\/open$/))
     await page.getByRole('button', { name: 'Mở ca' }).click()
     expect((await opened).status()).toBe(201)
-    await expect(page.getByText('Két phải có').locator('..')).toContainText('1.000.000')
+    await expect(dialog).toBeHidden()
 
-    // Chốt ca mở thành tab (H1): về tab Bán hàng (giỏ hàng vẫn ở đó).
-    await page.locator('.pos-page-tab', { hasText: 'Bán hàng' }).first().click()
     await scan(page, SKU.kun)
     const done = await payCash(page)
     await skipEinvoice(page)
     await expect(done).toContainText('Đã chốt đơn')
     await done.getByRole('button', { name: /Bán đơn mới/ }).click()
 
-    await page.locator('.pos-compact-menu__group-toggle:has(.pos-compact-account__avatar)').click()
     await page.locator('.pos-shift-close').click()
-    await expect(page.getByText('Két phải có').locator('..')).toContainText('1.014.000')
-    const counted = page.getByRole('textbox', { name: 'Tiền mặt đếm được' })
-    await counted.fill('1014000')
-    await counted.press('Enter')
+    await expect(dialog.getByText('Két phải có').locator('..')).toContainText('1.014.000')
+    // 1.014.000 = 2×500.000 + 1×10.000 + 2×2.000
+    for (const [d, n] of [['500.000', '2'], ['10.000', '1'], ['2.000', '2']] as const) {
+      const cell = dialog.getByRole('textbox', { name: `Số tờ ${d}` })
+      await cell.fill(n)
+      await cell.press('Enter')
+    }
     const closed = page.waitForResponse((r) => isModule(r, 'POST', /\/shifts\/close$/))
     await page.getByRole('button', { name: 'Chốt ca', exact: true }).click()
     expect((await closed).status()).toBe(200)

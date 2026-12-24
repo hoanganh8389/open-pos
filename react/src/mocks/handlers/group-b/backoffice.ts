@@ -334,6 +334,7 @@ function shiftSummary(): ShiftSummary | null {
     blockers: orders
       .filter((o) => o.status === 'awaiting_payment')
       .map((o) => ({ kind: 'awaiting_payment' as const, ref: o.code, message: `Đơn ${o.code} đang chờ khách quét QR` })),
+    ...(db.shiftWarnings.length ? { warnings: db.shiftWarnings } : {}),
   }
 }
 
@@ -510,6 +511,9 @@ export const backofficeHandlers = [
         difference: Math.round(d.countedCash) - s.expectedCash,
         forced: !!d.force && s.blockers.length > 0,
         ...(d.note?.trim() ? { note: d.note.trim() } : {}),
+        // [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6: kế toán lưu bảng đếm két theo mệnh giá, trả lại trong phiếu (đóng góp)
+        ...(d.cashCount ? { cashCount: d.cashCount } : {}),
+        ...(d.cashOther !== undefined ? { cashOther: d.cashOther } : {}),
       }
       db.closedShifts.push(report)
       db.shift = null

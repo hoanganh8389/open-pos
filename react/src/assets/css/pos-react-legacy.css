@@ -15,6 +15,18 @@
 }
 .pos-compact-menu__btn.pos-shift-close:hover { background: #FFEDD5 !important; }
 .pos-compact-menu__btn.pos-shift-close:disabled { opacity: .65; cursor: wait; }
+/* [2026-12-23 10:58 PM Võ Hoàng] Chốt 23/12 mục 6: nút Mở ca / Chốt ca luôn hiện ngay dưới thẻ "Nhân viên phụ trách". */
+.pos-compact-menu__group--account.has-shift-btn {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+.pos-compact-menu__group--account.has-shift-btn > .pos-shift-close {
+  justify-content: center;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  min-height: 0;
+}
 
 /* Ô SL: màn cũ là <span> bấm mới thành ô nhập; ở đây là ô nhập luôn nhưng trông như số. */
 .pos-compact-qty-control input.pos-compact-qty-display {
