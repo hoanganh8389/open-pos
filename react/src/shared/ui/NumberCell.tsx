@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { formatVnd, parseVnd } from '@tgs/pos-core'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { parseQty } from './parseQty'
 
 // Ô số sửa tại chỗ trong bảng: focus thì bôi đen để gõ đè, Enter / rời ô thì lưu, Esc thì trả lại số cũ.
 // Số lẻ không cho phép (POS bán theo đơn vị nguyên); tiền hiển thị kiểu 1.234.567.
@@ -21,16 +22,6 @@ type Props = {
   'aria-label': string
   /** Ô số lượng: số chữ số lẻ cho phép (0 = chỉ số nguyên). Tiền / % không dùng. */
   decimals?: number
-}
-
-/** Số lượng gõ tay: dấu phẩy hoặc chấm là phần lẻ. Sai dạng hoặc lẻ quá `decimals` chữ số → null (giữ số cũ). */
-export function parseQty(text: string, decimals = 0): number | null {
-  const t = text.trim().replace(/\s/g, '')
-  if (!/^-?\d+([.,]\d+)?$/.test(t)) return null
-  const [, frac = ''] = t.split(/[.,]/)
-  const significant = frac.replace(/0+$/, '')
-  if (significant.length > decimals) return null
-  return Number(t.replace(',', '.'))
 }
 
 const show = (v: number | undefined, format: Props['format']) =>
