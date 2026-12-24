@@ -343,6 +343,14 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
   - Ví dụ việc kiểm: máy gửi đơn 3 hộp SUA400 tổng 1.000đ (bị sửa) thì WP tính lại theo bảng giá ra 648.000đ và từ chối.
   - Luật kiểm đơn (giá theo bảng giá, thuế, tổng, quyền giảm tay, quà phải có chương trình) để thành hàm thuần trong `pos-core`.
   - **Bộ ~1.000 giỏ mẫu** (golden set, JSON) chạy trên cả TS và PHP. Lệch **1 đồng** ở bất kỳ giỏ nào là cổng đỏ, không được gộp.
+  - **[24/12/2026, chốt anh Hoàng ý 3] Giảm tay / quà tay ở shop `local`:**
+    - Theo luật chốt 04/12: quyền theo vai trò, không trần, lý do gõ tự do (≤ 200 ký tự), hạ quà chương trình bắt lý do (không cần quyền), hạch toán như KM mã lý do riêng, kho KKM.
+    - Cùng nghĩa với quyền `manualPromo` của kế toán (`modules/pos/api/domain/manual-promo.ts`): quà tay = quà `giftKey` `tay:…` không chương trình; giảm tay = dòng bán có `manualDiscount` > 0.
+    - WP giữ danh sách **vai trò** được quyền: tuỳ chọn mạng `tgs_pos_local_manual_roles`, mặc định rỗng; chỉ quản trị mạng đổi ở màn mạng "POS React"; có nhật ký.
+    - "Mọi người được giảm tay" của kế toán (`manualPromoAll`) vẫn tính.
+    - Bootstrap shop `local` trả `manualPromo` theo quyền này; `POST /pos/orders` của WP kiểm lại bằng cùng luật. Dòng chứng từ ghi chú "Quà ngoài CTKM: …" / "Giảm tay: …" như kế toán.
+    - Máy bán chạy `orderRules` của `pos-core` trên danh mục máy trước khi gửi, cùng bảng câu báo `RULE_MESSAGES` (`tests/golden-carts/cau-bao.json`), nên thu ngân thấy lỗi trước khi bấm gửi.
+    - Bộ giỏ mẫu thêm 200 giỏ giảm tay / quà tay (1.200 giỏ, TS == PHP).
   - App máy tính sau này chạy thẳng bản TS.
 
 ### 4.5 App cài máy tính (sau, giai đoạn G11)
