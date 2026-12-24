@@ -27,6 +27,8 @@ foreach (array_merge(glob(__DIR__ . '/../includes/class-tgs-pos-*-rest.php'), [
     __DIR__ . '/../includes/class-tgs-pos-local-sequence.php',
     __DIR__ . '/../includes/class-tgs-pos-local-shift.php',
     __DIR__ . '/../includes/class-tgs-pos-local-orders.php',
+    __DIR__ . '/../includes/class-tgs-pos-local-outbox.php',
+    __DIR__ . '/../includes/class-tgs-pos-local-reconcile.php',
 ]) as $file) {
     require_once $file;
 }
