@@ -10,8 +10,12 @@
  * Luật:
  *  - Dạng mã GIỮ NGUYÊN `codeFormat` hiện có: shop (mã chi nhánh 1–5 chữ hoa / số) → {shop}BT{5 số} chia dải BT…ZZ như module pos kế toán
  *    và chế độ 'bt' của WP (TGS_POS_Sale_Code); mã chi nhánh khác → HD{yyMM}{6 số}.
- *  - Bộ đếm theo shop × loại × NĂM (bảng tgs_pos_counters). Dạng shop không có năm trong mã: năm mới NỐI TIẾP số cuối năm trước (đặt lại
- *    về 10000 sẽ cấp trùng mã đã bán) — câu còn mở, ghi ở báo cáo G5. Dạng HD có tháng trong mã nên số đặt lại theo năm không trùng.
+ *  - Dạng shop {shop}BT{5 số}: MỘT bộ đếm chạy mãi theo shop × loại (bảng tgs_pos_counters, kỳ = 'all'), KHÔNG BAO GIỜ đặt lại theo năm
+ *    (chốt anh Hoàng 24/12 ý 1: mã không có năm, đặt lại sẽ cấp trùng mã đã bán). Dòng kỳ năm ('2026') của bản G5 đầu (nếu đã có) chỉ còn
+ *    làm sàn khi dựng dòng 'all' — số vẫn nối tiếp. Dạng HD{yyMM}{6 số} có năm trong mã nên vẫn đếm theo năm (không trùng).
+ *  - Đổi shop ketoan → local (chốt 24/12 ý 2): bộ đếm WP bắt đầu từ số cuối 'bt' của shop ở website (website_last) — số website đã giao
+ *    hoặc kế toán đã báo về (NT-BH-027) không bị cấp lại. Chiều ngược: kế toán nhận đơn WP qua hộp thư đi (mang reservedCode) thì nâng
+ *    sàn bộ đếm của nó lên ≥ số đó (việc ở open-ketoan / cầu nối), nên shop quay về ketoan không trùng số WP đã dùng.
  *  - Mỗi máy giữ 200 số (một dải), dải hết hạn sau 7 ngày. Máy xin lại khi còn < 20 số chưa dùng; còn đủ thì trả lại chính các số đó
  *    (không cấp thừa). Một máy tối đa MAX_LIVE_RANGES dải còn hạn.
  *  - Số không bao giờ cấp lại: bộ đếm chỉ tăng, khoá dòng bộ đếm (SELECT … FOR UPDATE) trong giao dịch.
@@ -35,6 +39,8 @@ final class TGS_POS_Local_Sequence
     const SHOP_SALE_FIRST = 10000;
     const SHOP_SERIES_SIZE = 99999;
     const LEGACY_MAX = 999999;
+    /** Kỳ của bộ đếm dạng shop: một dòng duy nhất, không theo năm (chốt 24/12 ý 1). */
+    const SHOP_PERIOD = 'all';
 
     public static function init()
     {
@@ -114,9 +120,10 @@ final class TGS_POS_Local_Sequence
         return ['period' => '20' . $m[1], 'no' => (int) $m[3]];
     }
 
-    public static function period_of($business_date)
+    /** Kỳ của bộ đếm: dạng shop luôn SHOP_PERIOD (không đặt lại theo năm); dạng HD theo năm của ngày bán. */
+    public static function period_of($business_date, array $scheme = ['mode' => 'legacy'])
     {
-        return substr((string) $business_date, 0, 4);
+        return $scheme['mode'] === 'shop' ? self::SHOP_PERIOD : substr((string) $business_date, 0, 4);
     }
 
     /* ------------------------------------------------------------------ */
@@ -137,6 +144,7 @@ final class TGS_POS_Local_Sequence
         global $wpdb;
         $t = TGS_POS_Local_Api::table('counters');
         if ($scheme['mode'] === 'shop') {
+            // Mọi dòng bán đã có (kể cả dòng kỳ năm của bản G5 đầu) làm sàn: số nối tiếp, không về 10000.
             $max = (int) $wpdb->get_var($wpdb->prepare("SELECT MAX(last_no) FROM {$t} WHERE kind = %s", 'sale'));
             return max(self::SHOP_SALE_FIRST - 1, $max, self::website_last($scheme));
         }
@@ -225,7 +233,7 @@ final class TGS_POS_Local_Sequence
         if ($device === '') return new WP_Error('VALIDATION_ERROR', 'Thiếu mã máy bán (deviceId).', ['status' => 422]);
         TGS_POS_Local_Api::ensure_schema();
         $scheme = self::scheme($branch);
-        $period = self::period_of($business_date);
+        $period = self::period_of($business_date, $scheme);
         $now_utc = gmdate('Y-m-d H:i:s');
         $new_range = null;
 
@@ -319,7 +327,7 @@ final class TGS_POS_Local_Sequence
     public static function issue_one($order_id, $device, $business_date)
     {
         $scheme = self::scheme(TGS_POS_Local_Api::branch_code());
-        $taken = self::take($scheme, self::period_of($business_date), 1);
+        $taken = self::take($scheme, self::period_of($business_date, $scheme), 1);
         if (is_wp_error($taken)) return $taken;
         $code = self::format_code($scheme, $taken['from'], $business_date);
         if (!self::mark_used($code, $order_id, $device, 0)) {

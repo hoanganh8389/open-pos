@@ -277,7 +277,11 @@ Ký hiệu cột "Kế toán chết": **Có** = vẫn chạy; **Hẹp** = chỉ 
 
 **Số phiếu (chốt Q2).**
 
-- Bộ đếm theo shop ở WP (`{prefix}tgs_pos_counters`, khoá `kind + business_date/năm`).
+- Bộ đếm theo shop ở WP (`{prefix}tgs_pos_counters`, khoá `kind + period`).
+  - **Dạng `{shop}BT{5 số}`: một bộ đếm chạy mãi (kỳ `all`), không bao giờ đặt lại theo năm** — chốt anh Hoàng 24/12/2026 ý 1. Mã không có năm nên đặt lại sẽ cấp trùng mã đã bán; hết dải `BT` thì sang `BU`… như module pos kế toán.
+  - Dạng `HD{yyMM}{6 số}` (mã chi nhánh không hợp dạng shop) có năm trong mã nên vẫn đếm theo năm.
+- **Đổi shop `ketoan` → `local` (chốt anh Hoàng 24/12/2026 ý 2):** bộ đếm WP bắt đầu từ **số cuối `bt` của shop ở website** (số website đã cấp / kế toán đã báo về theo NT-BH-027) + 1. Mỗi lần WP cấp dải, số `bt` của website được nâng lên hết dải.
+  - Chiều ngược (việc của kế toán / cầu nối, không làm ở repo này): **kế toán nhận đơn WP qua hộp thư đi (mang `reservedCode`) thì nâng sàn bộ đếm của nó lên ≥ số đó**, để khi shop quay về `ketoan` kế toán không cấp lại số WP đã dùng.
 - WP cấp **dải cho từng máy** (giống `code_reservations`: máy, hết hạn, đã dùng). Ví dụ máy Q1 của CN01 giữ số thứ 201–250 của dãy POS. Máy mất mạng dùng dải đã giữ; hết dải mới dùng mã tạm `DP…` (giữ cơ chế NT-BH-077).
 - Số WP cấp là số chính thức. Kế toán **nhận số của POS**, không cấp lại.
 - **Hai dãy không giao nhau.** POS dùng dãy số đơn POS (theo `codeFormat` hiện có). Kế toán khi bán lúc WP sập dùng **số BH10 sẵn có**: `BH` + yyMM + 6 số, theo cửa hàng × loại × tháng, bộ đếm `code_counters` của module phieu-ban (open-ketoan `modules/phieu-ban/README.md:14`); phiếu trả BH11 là `TL` + yyMM + 6 số. Không cần dãy mới, không cần chủ repo open-ketoan đổi bộ đếm. WP từ chối ghi đơn POS mang số dạng `BH…`/`TL…` ở đường POS.

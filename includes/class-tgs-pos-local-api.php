@@ -136,7 +136,8 @@ final class TGS_POS_Local_Api
         $c = $wpdb->get_charset_collate();
         $t = static function ($n) { return self::table($n); };
         $sql = [
-            // Bộ đếm số phiếu theo loại × kỳ (năm). Dạng mã shop không có năm trong mã nên năm mới nối tiếp năm cũ (xem TGS_POS_Local_Sequence).
+            // Bộ đếm số phiếu theo loại × kỳ. Dạng mã shop: một kỳ 'all', không bao giờ đặt lại theo năm (chốt 24/12 ý 1); dạng HD: kỳ = năm
+            // (xem TGS_POS_Local_Sequence).
             "CREATE TABLE {$t('counters')} (
                 kind varchar(16) NOT NULL,
                 period varchar(8) NOT NULL,
