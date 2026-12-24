@@ -80,6 +80,11 @@ add_filter('tgs_pos_local_outbox_transport', static function () use (&$calls, &$
         if ($m === 'down-403') return ['ok' => false, 'status' => 403, 'error' => 'FORBIDDEN'];
         if ($m === 'down-timeout') return ['ok' => false, 'error' => 'cURL error 28: Operation timed out'];
         if ($m === 'down-nc') return ['ok' => false, 'unreachable' => true, 'error' => 'NOT_CONNECTED: shop chưa nối kế toán'];
+        // Đúng khuôn cầu nối open-ketoan-bridge (TGS_Acc_Pos_Local::send / classify): không có `status`, mã HTTP nằm trong error.
+        if ($m === 'bridge-502') return ['ok' => false, 'error' => 'ketoan_error HTTP 502'];
+        if ($m === 'bridge-net') return ['ok' => false, 'error' => 'http_request_failed (không tới được kế toán)'];
+        if ($m === 'bridge-nc') return ['ok' => false, 'error' => 'KETOAN_NOT_CONFIGURED: blog chưa có URL / khoá kế toán / khoá đăng nhập WordPress'];
+        if ($m === 'bridge-401') return ['ok' => false, 'error' => 'UNAUTHORIZED HTTP 401'];
         if ($m === 'mismatch') return ['ok' => true, 'receipt' => ['status' => 'accepted', 'codeMatch' => false, 'code' => 'BH2612000777']];
         if ($m === 'othercode') return ['ok' => true, 'receipt' => ['status' => 'accepted', 'order' => ['code' => 'KHAC00001']]];
         if ($m === 'perm') return ['ok' => false, 'permanent' => true, 'error' => 'VALIDATION_ERROR: mã hàng lạ'];
@@ -138,17 +143,24 @@ check('thống kê: 3 sent, 0 chờ', $st['sent'] === 3 && $st['pending'] === 0 
 /* ---------------- kế toán sập lâu (chốt 24/12 mục B) ---------------- */
 // [2026-12-24 Võ Hoàng] G6 — chưa tới được kế toán thì dòng chờ, không tính vào MAX_ATTEMPTS; chỉ từ chối nghiệp vụ hẳn mới dead (đóng góp)
 $U = static function ($res) use ($O) { return $O::unreachable($res); };
-check('phân loại "chưa tới được kế toán": lỗi mạng WP, 5xx, 401, 403, 404, 408, quá giờ, chưa nối, NO_TRANSPORT',
+check('phân loại "chưa tới được kế toán": lỗi mạng WP, 5xx, 401, 403, 408, quá giờ, chưa nối, NO_TRANSPORT',
     $U(new WP_Error('http_request_failed', 'x')) && $U(['ok' => false, 'status' => 502]) && $U(['ok' => false, 'status' => 401]) && $U(['ok' => false, 'status' => 403])
-    && $U(['ok' => false, 'status' => 404]) && $U(['ok' => false, 'status' => 408]) && $U(['ok' => false, 'error' => 'cURL error 28: Operation timed out'])
+    && $U(['ok' => false, 'status' => 408]) && $U(['ok' => false, 'error' => 'cURL error 28: Operation timed out'])
     && $U(['ok' => false, 'unreachable' => true]) && $U(['ok' => false, 'error' => 'NOT_CONNECTED']) && $U(['ok' => false, 'code' => 'NO_TRANSPORT']));
 check('phân loại: kế toán trả lời (409 / 422 / 429) hoặc từ chối hẳn (permanent, kể cả kèm 503) → không phải "chưa tới được"',
     !$U(['ok' => false, 'status' => 409]) && !$U(['ok' => false, 'status' => 422, 'error' => 'VALIDATION']) && !$U(['ok' => false, 'status' => 429])
-    && !$U(['ok' => false, 'permanent' => true, 'status' => 503]) && !$U(['ok' => true]) && !$U(new WP_Error('POS_X', 'y', ['status' => 422])) && !$U('lạ'));
+    && !$U(['ok' => false, 'status' => 404]) && !$U(['ok' => false, 'permanent' => true, 'status' => 503]) && !$U(['ok' => true]) && !$U(new WP_Error('POS_X', 'y', ['status' => 422])) && !$U('lạ'));
+check('phân loại theo khuôn lỗi cầu nối ("HTTP nnn" / chưa nối / "không tới được kế toán" trong error): chờ (chưa nối thắng mọi mã HTTP); 409 / 422 / 404 hay PERIOD_LOCKED → tính lần thử',
+    $U(['ok' => false, 'error' => 'ketoan_error HTTP 503']) && $U(['ok' => false, 'error' => 'UNAUTHORIZED HTTP 401']) && $U(['ok' => false, 'error' => 'FORBIDDEN HTTP 403 BRANCH_OUT_OF_SCOPE'])
+    && $U(['ok' => false, 'error' => 'KETOAN_NOT_CONFIGURED: blog chưa có URL']) && $U(['ok' => false, 'error' => 'BLOG_NOT_LINKED HTTP 0'])
+    && $U(['ok' => false, 'error' => 'ketoan_error HTTP 409 BLOG_UNKNOWN'])
+    && $U(['ok' => false, 'error' => 'KETOAN_SESSION_BACKOFF (không tới được kế toán)']) && $U(['ok' => false, 'error' => 'http_request_failed (không tới được kế toán)'])
+    && !$U(['ok' => false, 'error' => 'POS_ORDER_IN_PROGRESS HTTP 409']) && !$U(['ok' => false, 'error' => 'VALIDATION_ERROR HTTP 422'])
+    && !$U(['ok' => false, 'error' => 'NOT_FOUND HTTP 404']) && !$U(['ok' => false, 'error' => 'PERIOD_LOCKED HTTP 409 PERIOD_LOCKED']));
 $wpdb->insert($T, ['topic' => 'pos.order', 'ref_id' => 'a5e-sap', 'ref_code' => 'G5TSAP', 'payload' => wp_json_encode(['draft' => ['reservedCode' => 'G5TSAP', 'codeSource' => 'wp']]),
     'status' => 'pending', 'attempts' => 0, 'next_at' => gmdate('Y-m-d H:i:s', time() - 1), 'created_at' => gmdate('Y-m-d H:i:s')]);
 $sap = (int) $wpdb->insert_id;
-$downs = ['down-net', 'down-503', 'down-401', 'down-403', 'down-timeout', 'down-nc'];
+$downs = ['down-net', 'down-503', 'down-401', 'down-403', 'down-timeout', 'down-nc', 'bridge-502', 'bridge-net', 'bridge-nc', 'bridge-401'];
 $waited = 0; $rounds = 0; $maxGap = 0; $okRound = true;
 while ($waited < 28 * 3600 && $rounds < 400) {
     $mode['a5e-sap'] = $downs[$rounds % count($downs)];
@@ -161,7 +173,7 @@ while ($waited < 28 * 3600 && $rounds < 400) {
     $waited += $gap;
     if ($r['waiting'] !== 1 || $x['status'] !== 'pending' || (int) $x['attempts'] !== 0 || (int) $x['waits'] !== $rounds) { $okRound = false; break; }
 }
-check("kế toán sập > 27 giờ ({$rounds} lượt, cộng dồn " . round($waited / 3600, 1) . " giờ chờ, đủ 6 kiểu lỗi): dòng vẫn pending, lần thử 0, không dead",
+check("kế toán sập > 27 giờ ({$rounds} lượt, cộng dồn " . round($waited / 3600, 1) . " giờ chờ, đủ 10 kiểu lỗi, có khuôn cầu nối): dòng vẫn pending, lần thử 0, không dead",
     $okRound && $waited >= 27 * 3600 && $rounds > $O::MAX_ATTEMPTS, wp_json_encode($x));
 check('giãn cách khi chờ kế toán có trần 1 giờ', $maxGap <= 3600 + 2 && $maxGap >= 3600 - 2, (string) $maxGap);
 $mode['a5e-sap'] = 'ok';

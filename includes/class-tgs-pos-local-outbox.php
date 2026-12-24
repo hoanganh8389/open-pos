@@ -37,8 +37,8 @@ final class TGS_POS_Local_Outbox
     /** Giây chờ trước lần thử thứ n (1-based); quá mảng → phần tử cuối. */
     const BACKOFF = [10, 30, 60, 300, 900, 1800, 3600];
     const STATUSES = ['pending', 'sending', 'sent', 'dead'];
-    /** Mã HTTP coi là "chưa tới được kế toán" (ngoài 5xx). */
-    const UNREACHABLE_HTTP = [0, 401, 403, 404, 408, 502, 503, 504];
+    /** Mã HTTP coi là "chưa tới được kế toán" (ngoài 5xx): 0 = không có trả lời, 401 / 403 = chưa nối / vé hết hạn, 408 = quá giờ. */
+    const UNREACHABLE_HTTP = [0, 401, 403, 408];
 
     public static function init()
     {
@@ -123,8 +123,9 @@ final class TGS_POS_Local_Outbox
 
     /**
      * Kết quả gửi thuộc loại "chưa tới được kế toán" (chốt 24/12 mục B) — không tính vào MAX_ATTEMPTS. Hàm thuần.
-     * Đường gửi trả `unreachable: true`, hoặc `status` (mã HTTP) 0 / 401 / 403 / 404 / 408 / 5xx, hoặc WP_Error (lỗi mạng của WP HTTP,
-     * lỗi trong đường gửi) không mang mã HTTP 4xx khác, hoặc lỗi có mã NO_TRANSPORT / NOT_CONNECTED / timeout / cURL. `permanent` luôn thắng.
+     * Đường gửi trả `unreachable: true`, hoặc `status` (mã HTTP; hoặc "HTTP nnn" trong error như cầu nối ghi) 0 / 401 / 403 / 408 / 5xx,
+     * hoặc WP_Error (lỗi mạng của WP HTTP, lỗi trong đường gửi) không mang mã HTTP 4xx khác, hoặc lỗi chưa nối / mạng / quá giờ (xem regex).
+     * `permanent` luôn thắng. 404 tính lần thử (cầu nối coi 404 là lỗi hẳn).
      */
     public static function unreachable($res)
     {
@@ -141,11 +142,17 @@ final class TGS_POS_Local_Outbox
             if (!empty($res['unreachable'])) return true;
             $status = isset($res['status']) && is_numeric($res['status']) ? (int) $res['status'] : null;
             $text = (string) ($res['code'] ?? '') . ' ' . (string) ($res['error'] ?? '');
+            // Cầu nối open-ketoan-bridge (TGS_Acc_Pos_Local::classify) không trả `status` mà ghi "… HTTP 503 …" trong error.
+            if ($status === null && preg_match('/\bHTTP (\d{3})\b/', $text, $m)) $status = (int) $m[1];
         } else {
             return false;
         }
         if ($status !== null && ($status >= 500 || in_array($status, self::UNREACHABLE_HTTP, true))) return true;
-        return (bool) preg_match('/NO_TRANSPORT|NOT_CONNECTED|ACC_NOT_READY|http_request_failed|timed? ?out|cURL error|ECONNREFUSED|Could not resolve/i', $text);
+        // Chưa nối — kế toán chưa biết / chưa nối blog (BLOG_NOT_LINKED / BLOG_UNKNOWN, mã HTTP nào cũng vậy), cầu nối chưa khai URL / khoá.
+        if (preg_match('/NO_TRANSPORT|NOT_CONNECTED|ACC_NOT_READY|KETOAN_NOT_CONFIGURED|BLOG_NOT_LINKED|BLOG_UNKNOWN/i', $text)) return true;
+        if ($status !== null && $status !== 0) return false; // kế toán đã trả lời mã khác (409, 422, 429, 404 …) → tính lần thử
+        // Lỗi mạng, quá giờ, chưa đổi được vé lấy phiên (KETOAN_SESSION_*); cầu nối ghi "(không tới được kế toán)" khi không có mã HTTP.
+        return (bool) preg_match('/KETOAN_SESSION_|http_request_failed|timed? ?out|cURL error|ECONNREFUSED|Could not resolve|không tới được kế toán/iu', $text);
     }
 
     /** Ghi kết quả một lần gửi. @return string 'sent' | 'retry' | 'dead' */
