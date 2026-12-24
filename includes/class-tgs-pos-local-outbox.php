@@ -10,6 +10,8 @@
  *      chưa tới được kế toán (chốt anh Hoàng 24/12, mục B: không đường gửi / lỗi mạng / quá giờ / 5xx / 401 / 403 / chưa nối — xem
  *                  unreachable()) → 'pending', KHÔNG tính vào attempts (waits + 1), next_at giãn cách BACKOFF theo waits (tối đa 1 giờ):
  *                  kế toán sập bao lâu dòng cũng chờ, không thành 'dead';
+ *      kỳ kế toán đã khoá (PERIOD_LOCKED, chốt 24/12) → như trên: chờ, không tính lần thử, không dead; lỗi ghi đầu 'PERIOD_LOCKED: ';
+ *      kế toán trả HTML / không phải JSON (ketoan_bad_response) → chưa tới được kế toán;
  *      lỗi tạm   → (kế toán đã trả lời mà chưa nhận, vd. 409 / 429 / 422 không chắc chắn) 'pending', attempts + 1, giãn cách BACKOFF;
  *                  quá MAX_ATTEMPTS → 'dead';
  *      lỗi hẳn   → 'dead' (permanent: kế toán từ chối nội dung; người quản trị xem lại rồi gửi lại);
@@ -37,6 +39,8 @@ final class TGS_POS_Local_Outbox
     /** Giây chờ trước lần thử thứ n (1-based); quá mảng → phần tử cuối. */
     const BACKOFF = [10, 30, 60, 300, 900, 1800, 3600];
     const STATUSES = ['pending', 'sending', 'sent', 'dead'];
+    /** Đầu lỗi của dòng chờ vì kỳ kế toán đã khoá (đối soát đọc để báo outbox_period_locked). */
+    const PERIOD_LOCKED_PREFIX = 'PERIOD_LOCKED: ';
     /** Mã HTTP coi là "chưa tới được kế toán" (ngoài 5xx): 0 = không có trả lời, 401 / 403 = chưa nối / vé hết hạn, 408 = quá giờ. */
     const UNREACHABLE_HTTP = [0, 401, 403, 408];
 
@@ -149,10 +153,30 @@ final class TGS_POS_Local_Outbox
         }
         if ($status !== null && ($status >= 500 || in_array($status, self::UNREACHABLE_HTTP, true))) return true;
         // Chưa nối — kế toán chưa biết / chưa nối blog (BLOG_NOT_LINKED / BLOG_UNKNOWN, mã HTTP nào cũng vậy), cầu nối chưa khai URL / khoá.
-        if (preg_match('/NO_TRANSPORT|NOT_CONNECTED|ACC_NOT_READY|KETOAN_NOT_CONFIGURED|BLOG_NOT_LINKED|BLOG_UNKNOWN/i', $text)) return true;
+        // [2026-12-24 Võ Hoàng] chốt 24/12 (câu mở): kế toán trả HTML / không phải JSON (ketoan_bad_response — proxy, trang lỗi) cũng là
+        // chưa tới được kế toán (đóng góp)
+        if (preg_match('/NO_TRANSPORT|NOT_CONNECTED|ACC_NOT_READY|KETOAN_NOT_CONFIGURED|BLOG_NOT_LINKED|BLOG_UNKNOWN|ketoan_bad_response/i', $text)) return true;
         if ($status !== null && $status !== 0) return false; // kế toán đã trả lời mã khác (409, 422, 429, 404 …) → tính lần thử
         // Lỗi mạng, quá giờ, chưa đổi được vé lấy phiên (KETOAN_SESSION_*); cầu nối ghi "(không tới được kế toán)" khi không có mã HTTP.
         return (bool) preg_match('/KETOAN_SESSION_|http_request_failed|timed? ?out|cURL error|ECONNREFUSED|Could not resolve|không tới được kế toán/iu', $text);
+    }
+
+    /**
+     * [2026-12-24 Võ Hoàng] Kỳ kế toán đã khoá (PERIOD_LOCKED) — chốt 24/12 (câu mở): chờ, không tính lần thử, không bao giờ dead; kế toán
+     * mở lại kỳ thì dòng tự gửi được. Đối soát đêm báo riêng (outbox_period_locked) khi chờ quá 24 giờ. `permanent` vẫn thắng. Hàm thuần. (đóng góp)
+     */
+    public static function period_locked($res)
+    {
+        if (is_array($res) && (!empty($res['permanent']) || !empty($res['ok']))) return false;
+        if (is_wp_error($res)) {
+            $data = $res->get_error_data();
+            $text = $res->get_error_code() . ' ' . $res->get_error_message() . ' ' . (is_array($data) ? (string) ($data['reason'] ?? '') : '');
+        } elseif (is_array($res)) {
+            $text = (string) ($res['code'] ?? '') . ' ' . (string) ($res['error'] ?? '') . ' ' . (string) ($res['reason'] ?? '');
+        } else {
+            return false;
+        }
+        return strpos($text, 'PERIOD_LOCKED') !== false;
     }
 
     /** Ghi kết quả một lần gửi. @return string 'sent' | 'retry' | 'dead' */
@@ -168,11 +192,12 @@ final class TGS_POS_Local_Outbox
             return 'sent';
         }
         $error = is_wp_error($res) ? $res->get_error_code() . ': ' . $res->get_error_message() : (is_array($res) ? (string) ($res['error'] ?? 'lỗi không rõ') : 'đường gửi trả kết quả lạ');
-        if (self::unreachable($res)) {
+        $locked = self::period_locked($res);
+        if ($locked || self::unreachable($res)) {
             // Chưa tới được kế toán: chờ, không tính lần thử (chốt 24/12 mục B). Giãn cách theo số lượt chờ, tối đa 1 giờ.
             $w = (int) $waits + 1;
             $wpdb->update($t, [
-                'status' => 'pending', 'waits' => $w, 'last_error' => mb_substr('UNREACHABLE: ' . $error, 0, 2000),
+                'status' => 'pending', 'waits' => $w, 'last_error' => mb_substr(($locked ? self::PERIOD_LOCKED_PREFIX : 'UNREACHABLE: ') . $error, 0, 2000),
                 'next_at' => gmdate('Y-m-d H:i:s', time() + self::backoff($w)),
             ], ['outbox_id' => $id]);
             return 'waiting';

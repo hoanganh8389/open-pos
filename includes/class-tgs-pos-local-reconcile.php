@@ -10,6 +10,7 @@
  *  - ketoan_code    : phiếu bán gốc WP mang số dạng kế toán BH… / TL… (ADR G0 §5 — không được có);
  *  - missing_outbox : đơn gốc WP không có dòng hộp thư đi;
  *  - outbox_stale   : dòng hộp thư chờ quá 24 giờ; outbox_dead: dòng hỏng chờ người xem;
+ *  - outbox_period_locked : (chốt 24/12) dòng chờ quá 24 giờ vì kế toán báo kỳ đã khoá (PERIOD_LOCKED) — kế toán phải mở lại kỳ;
  *  - unused_codes   : số đã cấp cho máy mà chưa đơn nào dùng (dải hết hạn / còn hạn) — báo cáo "Số bill bị thiếu", không phải lỗi;
  *  - code_mismatch  : (chốt 24/12 mục D) dòng đã gửi mà biên nhận kế toán báo codeMatch = false hoặc số kế toán ≠ số WP (nháp mang
  *    codeSource "wp", open-ketoan NT-BH-140 giữ số WP) — báo, không tự sửa;
@@ -130,7 +131,10 @@ final class TGS_POS_Local_Reconcile
                 "SELECT outbox_id, ref_id, ref_code, status, attempts, last_error, created_at FROM {$outbox}
                   WHERE status = 'dead' OR (status IN ('pending', 'sending') AND created_at < %s) ORDER BY outbox_id", gmdate('Y-m-d H:i:s', time() - self::STALE_AFTER)
             ), ARRAY_A) as $b) {
-                $add($b['status'] === 'dead' ? 'outbox_dead' : 'outbox_stale', ['outboxId' => (int) $b['outbox_id'], 'orderId' => $b['ref_id'], 'code' => $b['ref_code'], 'attempts' => (int) $b['attempts'], 'error' => (string) $b['last_error']]);
+                // [2026-12-24 Võ Hoàng] chờ quá 24 giờ vì kỳ kế toán đã khoá → mã riêng, để kế toán biết phải mở lại kỳ (chốt 24/12) (đóng góp)
+                $kind = $b['status'] === 'dead' ? 'outbox_dead'
+                    : (strpos((string) $b['last_error'], 'PERIOD_LOCKED: ') === 0 ? 'outbox_period_locked' : 'outbox_stale');
+                $add($kind, ['outboxId' => (int) $b['outbox_id'], 'orderId' => $b['ref_id'], 'code' => $b['ref_code'], 'attempts' => (int) $b['attempts'], 'error' => (string) $b['last_error']]);
             }
         }
         // [2026-12-24 Võ Hoàng] G6 — số kế toán ghi khác số WP (chốt 24/12 mục D) (đóng góp)

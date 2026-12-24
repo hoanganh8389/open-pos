@@ -85,6 +85,10 @@ add_filter('tgs_pos_local_outbox_transport', static function () use (&$calls, &$
         if ($m === 'bridge-net') return ['ok' => false, 'error' => 'http_request_failed (không tới được kế toán)'];
         if ($m === 'bridge-nc') return ['ok' => false, 'error' => 'KETOAN_NOT_CONFIGURED: blog chưa có URL / khoá kế toán / khoá đăng nhập WordPress'];
         if ($m === 'bridge-401') return ['ok' => false, 'error' => 'UNAUTHORIZED HTTP 401'];
+        // Chốt 24/12 (câu mở): kế toán trả HTML → chờ; lỗi cấu hình phía WP (thu ngân bị xoá …) → chờ mãi; kỳ đã khoá → chờ, mã riêng.
+        if ($m === 'bridge-html') return ['ok' => false, 'error' => 'ketoan_bad_response (kế toán trả không phải JSON)'];
+        if ($m === 'bridge-nouser') return ['ok' => false, 'error' => 'KETOAN_SESSION_NO_USER (không tới được kế toán)'];
+        if ($m === 'locked') return ['ok' => false, 'error' => 'PERIOD_LOCKED HTTP 409 PERIOD_LOCKED'];
         if ($m === 'mismatch') return ['ok' => true, 'receipt' => ['status' => 'accepted', 'codeMatch' => false, 'code' => 'BH2612000777']];
         if ($m === 'othercode') return ['ok' => true, 'receipt' => ['status' => 'accepted', 'order' => ['code' => 'KHAC00001']]];
         if ($m === 'perm') return ['ok' => false, 'permanent' => true, 'error' => 'VALIDATION_ERROR: mã hàng lạ'];
@@ -150,17 +154,24 @@ check('phân loại "chưa tới được kế toán": lỗi mạng WP, 5xx, 401
 check('phân loại: kế toán trả lời (409 / 422 / 429) hoặc từ chối hẳn (permanent, kể cả kèm 503) → không phải "chưa tới được"',
     !$U(['ok' => false, 'status' => 409]) && !$U(['ok' => false, 'status' => 422, 'error' => 'VALIDATION']) && !$U(['ok' => false, 'status' => 429])
     && !$U(['ok' => false, 'status' => 404]) && !$U(['ok' => false, 'permanent' => true, 'status' => 503]) && !$U(['ok' => true]) && !$U(new WP_Error('POS_X', 'y', ['status' => 422])) && !$U('lạ'));
-check('phân loại theo khuôn lỗi cầu nối ("HTTP nnn" / chưa nối / "không tới được kế toán" trong error): chờ (chưa nối thắng mọi mã HTTP); 409 / 422 / 404 hay PERIOD_LOCKED → tính lần thử',
+check('phân loại theo khuôn lỗi cầu nối ("HTTP nnn" / chưa nối / "không tới được kế toán" trong error): chờ (chưa nối thắng mọi mã HTTP; HTML / không phải JSON cũng chờ); 409 / 422 / 404 → tính lần thử; PERIOD_LOCKED không thuộc nhóm này (nhóm riêng bên dưới)',
     $U(['ok' => false, 'error' => 'ketoan_error HTTP 503']) && $U(['ok' => false, 'error' => 'UNAUTHORIZED HTTP 401']) && $U(['ok' => false, 'error' => 'FORBIDDEN HTTP 403 BRANCH_OUT_OF_SCOPE'])
     && $U(['ok' => false, 'error' => 'KETOAN_NOT_CONFIGURED: blog chưa có URL']) && $U(['ok' => false, 'error' => 'BLOG_NOT_LINKED HTTP 0'])
     && $U(['ok' => false, 'error' => 'ketoan_error HTTP 409 BLOG_UNKNOWN'])
     && $U(['ok' => false, 'error' => 'KETOAN_SESSION_BACKOFF (không tới được kế toán)']) && $U(['ok' => false, 'error' => 'http_request_failed (không tới được kế toán)'])
     && !$U(['ok' => false, 'error' => 'POS_ORDER_IN_PROGRESS HTTP 409']) && !$U(['ok' => false, 'error' => 'VALIDATION_ERROR HTTP 422'])
+    && $U(['ok' => false, 'error' => 'ketoan_bad_response (kế toán trả không phải JSON)']) && $U(new WP_Error('ketoan_bad_response', 'Phần mềm kế toán trả về không phải JSON (HTTP 200)'))
+    && $U(['ok' => false, 'error' => 'ketoan_bad_response HTTP 502'])
     && !$U(['ok' => false, 'error' => 'NOT_FOUND HTTP 404']) && !$U(['ok' => false, 'error' => 'PERIOD_LOCKED HTTP 409 PERIOD_LOCKED']));
+$L = static function ($res) use ($O) { return $O::period_locked($res); };
+check('kỳ kế toán đã khoá (PERIOD_LOCKED, mã / lý do, WP_Error hay khuôn cầu nối) → nhóm chờ riêng; permanent / ok / lỗi khác → không',
+    $L(['ok' => false, 'error' => 'PERIOD_LOCKED HTTP 409 PERIOD_LOCKED']) && $L(new WP_Error('PERIOD_LOCKED', 'Kỳ đã khoá', ['status' => 409]))
+    && $L(new WP_Error('ketoan_error', 'x', ['status' => 409, 'reason' => 'PERIOD_LOCKED'])) && !$L(['ok' => false, 'permanent' => true, 'error' => 'PERIOD_LOCKED'])
+    && !$L(['ok' => true]) && !$L(['ok' => false, 'error' => 'POS_ORDER_IN_PROGRESS HTTP 409']) && !$L('lạ'));
 $wpdb->insert($T, ['topic' => 'pos.order', 'ref_id' => 'a5e-sap', 'ref_code' => 'G5TSAP', 'payload' => wp_json_encode(['draft' => ['reservedCode' => 'G5TSAP', 'codeSource' => 'wp']]),
     'status' => 'pending', 'attempts' => 0, 'next_at' => gmdate('Y-m-d H:i:s', time() - 1), 'created_at' => gmdate('Y-m-d H:i:s')]);
 $sap = (int) $wpdb->insert_id;
-$downs = ['down-net', 'down-503', 'down-401', 'down-403', 'down-timeout', 'down-nc', 'bridge-502', 'bridge-net', 'bridge-nc', 'bridge-401'];
+$downs = ['down-net', 'down-503', 'down-401', 'down-403', 'down-timeout', 'down-nc', 'bridge-502', 'bridge-net', 'bridge-nc', 'bridge-401', 'bridge-html', 'bridge-nouser'];
 $waited = 0; $rounds = 0; $maxGap = 0; $okRound = true;
 while ($waited < 28 * 3600 && $rounds < 400) {
     $mode['a5e-sap'] = $downs[$rounds % count($downs)];
@@ -173,7 +184,7 @@ while ($waited < 28 * 3600 && $rounds < 400) {
     $waited += $gap;
     if ($r['waiting'] !== 1 || $x['status'] !== 'pending' || (int) $x['attempts'] !== 0 || (int) $x['waits'] !== $rounds) { $okRound = false; break; }
 }
-check("kế toán sập > 27 giờ ({$rounds} lượt, cộng dồn " . round($waited / 3600, 1) . " giờ chờ, đủ 10 kiểu lỗi, có khuôn cầu nối): dòng vẫn pending, lần thử 0, không dead",
+check("kế toán sập > 27 giờ ({$rounds} lượt, cộng dồn " . round($waited / 3600, 1) . " giờ chờ, đủ 12 kiểu lỗi, có khuôn cầu nối, HTML, thu ngân bị xoá): dòng vẫn pending, lần thử 0, không dead",
     $okRound && $waited >= 27 * 3600 && $rounds > $O::MAX_ATTEMPTS, wp_json_encode($x));
 check('giãn cách khi chờ kế toán có trần 1 giờ', $maxGap <= 3600 + 2 && $maxGap >= 3600 - 2, (string) $maxGap);
 $mode['a5e-sap'] = 'ok';
@@ -182,6 +193,28 @@ $r = $O::run();
 $x = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$T} WHERE outbox_id = %d", $sap), ARRAY_A);
 check('kế toán sống lại → gửi được ngay lượt đầu (sent, lần thử 1)', $r['sent'] === 1 && $x['status'] === 'sent' && (int) $x['attempts'] === 1, wp_json_encode($x));
 $wpdb->delete($T, ['outbox_id' => $sap]);
+
+// [2026-12-24 Võ Hoàng] kỳ kế toán khoá > 27 giờ: chờ, không tính lần thử, không dead, lỗi đầu PERIOD_LOCKED (chốt 24/12) (đóng góp)
+$wpdb->insert($T, ['topic' => 'pos.order', 'ref_id' => 'a5e-khoa', 'ref_code' => 'G5TKHOA', 'payload' => wp_json_encode(['draft' => ['reservedCode' => 'G5TKHOA', 'codeSource' => 'wp']]),
+    'status' => 'pending', 'attempts' => 0, 'next_at' => gmdate('Y-m-d H:i:s', time() - 1), 'created_at' => gmdate('Y-m-d H:i:s')]);
+$khoa = (int) $wpdb->insert_id;
+$mode['a5e-khoa'] = 'locked';
+$waited = 0; $rounds = 0; $okRound = true;
+while ($waited < 28 * 3600 && $rounds < 400) {
+    $wpdb->update($T, ['next_at' => gmdate('Y-m-d H:i:s', time() - 1)], ['outbox_id' => $khoa]);
+    $r = $O::run();
+    $rounds++;
+    $x = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$T} WHERE outbox_id = %d", $khoa), ARRAY_A);
+    $waited += strtotime($x['next_at'] . ' UTC') - time();
+    if ($r['waiting'] !== 1 || $x['status'] !== 'pending' || (int) $x['attempts'] !== 0 || strpos((string) $x['last_error'], $O::PERIOD_LOCKED_PREFIX) !== 0) { $okRound = false; break; }
+}
+check("kỳ kế toán khoá > 27 giờ ({$rounds} lượt): dòng vẫn pending, lần thử 0, không dead, lỗi đầu PERIOD_LOCKED",
+    $okRound && $waited >= 27 * 3600 && $rounds > $O::MAX_ATTEMPTS, wp_json_encode($x));
+$mode['a5e-khoa'] = 'ok';
+$wpdb->update($T, ['next_at' => gmdate('Y-m-d H:i:s', time() - 1)], ['outbox_id' => $khoa]);
+$r = $O::run();
+check('kế toán mở lại kỳ → gửi được (sent)', $r['sent'] === 1 && $wpdb->get_var($wpdb->prepare("SELECT status FROM {$T} WHERE outbox_id = %d", $khoa)) === 'sent');
+$wpdb->delete($T, ['outbox_id' => $khoa]);
 
 /* ---------------- đối soát ---------------- */
 $today = $A::today();
@@ -195,6 +228,8 @@ $wpdb->delete($T, ['ref_id' => $orders[2]['id']]);
 $wpdb->delete($A::table('local_orders'), ['order_id' => $orders[3]['id']]);
 $now = current_time('mysql');
 $wpdb->insert("{$p}local_ledger", ['local_ledger_code' => $orders[2]['code'], 'local_ledger_type' => 10, 'local_ledger_approver_status' => 1, 'local_ledger_source_id' => 'pg:a5e-trung', 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now]);
+$wpdb->insert($T, ['topic' => 'pos.order', 'ref_id' => 'a5e-khoa2', 'ref_code' => 'G5TK2', 'payload' => '{}', 'status' => 'pending', 'attempts' => 0, 'waits' => 40, 'next_at' => $now, 'created_at' => gmdate('Y-m-d H:i:s', time() - 2 * 86400), 'last_error' => 'PERIOD_LOCKED: PERIOD_LOCKED HTTP 409 PERIOD_LOCKED']);
+$wpdb->insert($T, ['topic' => 'pos.order', 'ref_id' => 'a5e-cauhinh', 'ref_code' => 'G5TCH', 'payload' => '{}', 'status' => 'pending', 'attempts' => 0, 'waits' => 40, 'next_at' => $now, 'created_at' => gmdate('Y-m-d H:i:s', time() - 2 * 86400), 'last_error' => 'UNREACHABLE: KETOAN_SESSION_NO_USER (không tới được kế toán)']);
 $wpdb->insert($T, ['topic' => 'pos.order', 'ref_id' => 'a5e-cu', 'ref_code' => 'G5TX', 'payload' => '{}', 'status' => 'pending', 'attempts' => 3, 'next_at' => $now, 'created_at' => gmdate('Y-m-d H:i:s', time() - 2 * 86400)]);
 $wpdb->insert($T, ['topic' => 'pos.order', 'ref_id' => 'a5e-hong', 'ref_code' => 'G5TY', 'payload' => '{}', 'status' => 'dead', 'attempts' => 30, 'next_at' => $now, 'created_at' => $now, 'last_error' => 'x']);
 if ($fence) add_filter('query', ['TGS_POS_Write_Fence', 'on_query'], 5);
@@ -208,7 +243,8 @@ check('thiếu sổ: đơn 1 (phiếu bán đã xoá)', $kinds('missing_ledger')
 check('thiếu hộp thư: đơn 2', $kinds('missing_outbox') === [$orders[2]['id']]);
 check('sổ mồ côi: phiếu của đơn 3 không còn dòng đơn', $kinds('orphan_ledger') === [$orders[3]['id']], wp_json_encode($rep['issues']['orphan_ledger'] ?? []));
 check('trùng số: số của đơn 2 có 2 phiếu bán', ($rep['issues']['duplicate_code'][0]['code'] ?? '') === $orders[2]['code'] && $rep['issues']['duplicate_code'][0]['count'] === 2);
-check('hộp thư chờ quá 24 giờ + dòng hỏng', $kinds('outbox_stale') === ['a5e-cu'] && $kinds('outbox_dead') === ['a5e-hong']);
+check('hộp thư chờ quá 24 giờ (kể cả lỗi cấu hình WP) + dòng hỏng; chờ vì kỳ khoá → mã riêng outbox_period_locked', $kinds('outbox_stale') === ['a5e-cauhinh', 'a5e-cu'] && $kinds('outbox_dead') === ['a5e-hong']
+    && $kinds('outbox_period_locked') === ['a5e-khoa2'], wp_json_encode(array_intersect_key($rep['issues'], array_flip(['outbox_stale', 'outbox_dead', 'outbox_period_locked']))));
 check('không có số dạng kế toán (BH/TL)', empty($rep['issues']['ketoan_code']));
 check('số chưa dùng: dải hết hạn → 197 range_expired', $rep['counts']['unusedCodes']['range_expired'] === 197 && $rep['counts']['unusedCodes']['reserved_unused'] === 0);
 $saved = get_option($R::OPTION);
