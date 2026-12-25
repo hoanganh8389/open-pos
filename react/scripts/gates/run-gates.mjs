@@ -31,6 +31,8 @@ function composed(ctx) {
       [ctx.php, ['-n', '../tests/test-price-rules.php']],
       // G5 — cổng TG: luật kiểm đơn PHP == TS trên ~1.000 giỏ mẫu (tests/golden-carts/gio-mau.json).
       [ctx.php, ['-n', '../tests/test-gio-mau.php']],
+      // G7 — cổng khuyến mãi tại chỗ: 12 khuôn Core + evaluatePolicies PHP == TS (vectors Core + ~1.000 giỏ BH18, tests/golden-carts/km-*.json).
+      [ctx.php, ['-n', '../tests/test-km-mau.php']],
       [ctx.php, ['-n', '../tests/test-legacy-route-parity.php']],
     ],
     cwd: react,
