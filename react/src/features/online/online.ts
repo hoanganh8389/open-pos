@@ -120,9 +120,10 @@ export function feedbackText(o: Pick<OnlineOrder, 'unseen' | 'lastFeedbackKind'>
   return n > 1 ? `${head} (+${n - 1})` : head
 }
 /** Nguồn đơn kèm fanpage / nhân viên trực page: "FB · Page X · Lan". */
-export function sourceText(o: Pick<OnlineOrder, 'source' | 'pageName' | 'agentName'>): string {
+// [2026-12-25 01:54 PM Võ Hoàng] NGHIEM-THU — NT-BH-148: đơn tự chia ghi thêm "tự chia: <người bật>" (đóng góp)
+export function sourceText(o: Pick<OnlineOrder, 'source' | 'pageName' | 'agentName'> & Partial<Pick<OnlineOrder, 'assignedAuto' | 'assignedByName'>>): string {
   const src = o.source === ONLINE_MANUAL_SOURCE ? 'Lập tay' : o.source
-  return [src, o.pageName, o.agentName].filter(Boolean).join(' · ')
+  return [src, o.pageName, o.agentName, o.assignedAuto ? `tự chia: ${o.assignedByName ?? ''}` : null].filter(Boolean).join(' · ')
 }
 /** Đơn còn sửa được ở máy bán: Mới / Đã xác nhận (đang giao thì khách xin sửa qua bot, shop duyệt yêu cầu). */
 export const canEdit = (status: OnlineStatus) => status === 'new' || status === 'confirmed'
@@ -134,7 +135,7 @@ export function eventText(e: Pick<OnlineEvent, 'kind' | 'side' | 'data' | 'actor
   const head = typeof d.kindLabel === 'string' ? `${EVENT_LABEL[e.kind] ?? e.kind} (${d.kindLabel})`
     : e.kind === 'request_resolved' ? (d.accepted ? 'Duyệt yêu cầu' : 'Từ chối yêu cầu') : (EVENT_LABEL[e.kind] ?? e.kind)
   if (e.kind === 'rescheduled' && typeof d.at === 'string') return `${who}: ${appointmentText(d.at, typeof d.note === 'string' ? d.note : '')}`
-  if (e.kind === 'assigned' && typeof d.to === 'string') return `${who}: ${typeof d.from === 'string' && d.from ? `Chuyển đơn từ cửa hàng ${d.from} sang ${d.to}` : `Chia đơn cho cửa hàng ${d.to}`}${extra ? ` — ${extra}` : ''}`
+  if (e.kind === 'assigned' && typeof d.to === 'string') return `${who}: ${typeof d.from === 'string' && d.from ? `Chuyển đơn từ cửa hàng ${d.from} sang ${d.to}` : `${d.auto === true ? 'Tự chia theo bot cho' : 'Chia đơn cho'} cửa hàng ${d.to}`}${extra ? ` — ${extra}` : ''}`
   return `${who}: ${head}${extra ? ` — ${extra}` : ''}`
 }
 

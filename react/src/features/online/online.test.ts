@@ -156,6 +156,7 @@ describe('NT-BH-145 / 146 / 147 — phản hồi khách, nguồn, chia đơn', (
   it('nguồn kèm fanpage / nhân viên trực page; lập tay', () => {
     expect(sourceText({ source: 'FB', pageName: 'Sữa Mẹ Bé', agentName: 'Lan' })).toBe('FB · Sữa Mẹ Bé · Lan')
     expect(sourceText({ source: 'FB', pageName: null, agentName: null })).toBe('FB')
+    expect(sourceText({ source: 'FB', pageName: 'Page A', agentName: null, assignedAuto: true, assignedByName: 'Hoàng' })).toBe('FB · Page A · tự chia: Hoàng')
     expect(sourceText({ source: 'tay' })).toBe('Lập tay')
   })
   it('sửa đơn chỉ khi Mới / Đã xác nhận', () => {
