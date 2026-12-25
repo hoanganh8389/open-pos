@@ -1,5 +1,5 @@
 import { lineNet, lineNetExact, type CartLineAmountInput } from './cart'
-import { toVnd, type Vnd } from './money'
+import { roundMoneyVnd, toVnd, type Vnd } from './money'
 
 // Giá bán là GIÁ NIÊM YẾT ĐÃ GỒM THUẾ, như POS hiện tại (tgs_pos class-tgs-pos-global-products.php: giá lấy từ
 // bảng giá website, giá chưa thuế = giá / (1 + thuế suất)). Thuế tách ngược từ thành tiền của dòng:
@@ -22,6 +22,11 @@ export type LineAmounts = { gross: Vnd; net: Vnd; tax: Vnd }
 /** Tiền chưa thuế tách từ một số tiền đã gồm thuế. */
 export function netFromGross(gross: Vnd, taxRate: number): Vnd {
   return toVnd(gross / (1 + taxRate / 100))
+}
+
+// [2026-12-25 Võ Hoàng] G8 — tách chưa thuế như kế toán khi hoàn hàng (returns.ts: roundMoney(tiền hoàn ÷ (1 + thuế suất))), nửa xa số 0 (đóng góp)
+export function netFromGrossCore(gross: number, taxRate: number): number {
+  return roundMoneyVnd(gross / (1 + taxRate / 100))
 }
 
 export function lineAmounts(line: TaxedLineInput): LineAmounts {

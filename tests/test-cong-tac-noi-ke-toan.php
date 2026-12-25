@@ -578,6 +578,83 @@ try {
     if ($origRoles === null) delete_site_option($MAN::OPTION); else update_site_option($MAN::OPTION, $origRoles);
     if ($origRolesLog === null) delete_site_option($MAN::LOG); else update_site_option($MAN::LOG, $origRolesLog);
 
+    // [2026-12-25 Võ Hoàng] G8 — người duyệt trả / đổi ở shop local theo vai trò (chốt 25/12 ý 3): chỉ quản trị mạng, nonce, nhật ký (đóng góp)
+    $APR = 'TGS_POS_Local_Return_Approvers';
+    $origApr = get_site_option($APR::OPTION, null);
+    $origAprLog = get_site_option($APR::LOG, null);
+    delete_site_option($APR::OPTION);
+    switch_to_blog(get_main_site_id());
+    wp_set_current_user($super);
+    ob_start();
+    TGS_POS_React_Shell::render_network();
+    $h = (string) ob_get_clean();
+    restore_current_blog();
+    wp_set_current_user(0);
+    check('duyệt trả: hook admin-post có, không có bản nopriv', has_action('admin_post_' . $APR::ACTION) !== false && has_action('admin_post_nopriv_' . $APR::ACTION) === false);
+    check('màn mạng: mục người duyệt trả / đổi có form + nonce riêng, mặc định không chọn vai trò nào',
+        strpos($h, 'id="tgs-pos-return-approvers"') !== false && strpos($h, 'value="' . $APR::ACTION . '"') !== false
+        && !preg_match('/id="tgs-pos-return-approvers".*name="roles\\[\\]" value="[^"]+"\s+checked=/s', $h));
+    check('duyệt trả: mặc định không ai được duyệt (kể cả quản trị mạng, quản trị shop)', !$APR::allowed($super, $BLOG) && !$APR::allowed($admin2, $BLOG) && !$APR::allowed($editor2, $BLOG));
+    $apr = function ($user, array $roles, $nonce = 'ok') use ($APR) {
+        switch_to_blog(get_main_site_id());
+        wp_set_current_user($user);
+        $_POST = ['action' => $APR::ACTION, 'roles' => $roles, '_wpnonce' => $nonce === 'ok' ? wp_create_nonce($APR::ACTION) : 'sai'];
+        $_REQUEST = $_POST;
+        $out = ['kind' => 'none', 'msg' => ''];
+        try {
+            $APR::handle_save();
+        } catch (TgsTestDie $e) {
+            $out = ['kind' => 'die', 'msg' => $e->getMessage()];
+        } catch (TgsTestRedirect $e) {
+            $out = ['kind' => 'redirect', 'msg' => $e->getMessage()];
+        }
+        restore_current_blog();
+        wp_set_current_user(0);
+        $_POST = $_REQUEST = [];
+        return $out;
+    };
+    $o = $apr(0, ['editor']);
+    check('duyệt trả: ẩn danh → bị từ chối, không đổi', $o['kind'] === 'die' && $APR::roles() === [], json_encode($o));
+    $o = $apr($admin2, ['editor']);
+    check('duyệt trả: quản trị shop → bị từ chối, không đổi', $o['kind'] === 'die' && $APR::roles() === [], json_encode($o));
+    $o = $apr($super, ['editor'], 'sai');
+    check('duyệt trả: quản trị mạng, nonce sai → bị từ chối', $o['kind'] === 'die' && $APR::roles() === [], json_encode($o));
+    $o = $apr($super, ['editor', 'vai-tro-khong-co']);
+    check('duyệt trả: vai trò lạ → không đổi, về màn mạng kèm lỗi', $o['kind'] === 'redirect' && $APR::roles() === [] && strpos($o['msg'], 'tgs_return_approvers_error=tgs_pos_return_approvers_invalid') !== false, json_encode($o));
+    $r = $APR::set_roles(['editor'], $admin2);
+    check('duyệt trả: set_roles bởi quản trị shop → lỗi 403', is_wp_error($r) && $r->get_error_code() === 'tgs_pos_return_approvers_forbidden' && $APR::roles() === []);
+    $o = $apr($super, ['editor']);
+    check('duyệt trả: quản trị mạng + nonce đúng → lưu, nhật ký (cũ → mới, người), về đúng mục', $o['kind'] === 'redirect' && $APR::roles() === ['editor'] && strpos($o['msg'], 'tgs_saved=1') !== false
+        && strpos($o['msg'], '#tgs-pos-return-approvers') !== false && ($APR::log()[0]['to'] ?? null) === ['editor'] && ($APR::log()[0]['from'] ?? null) === [] && (int) ($APR::log()[0]['user'] ?? 0) === $super, json_encode($o));
+    $n = count($APR::log());
+    $APR::set_roles(['editor'], $super);
+    check('duyệt trả: lưu lại y nguyên → không thêm dòng nhật ký', count($APR::log()) === $n);
+    check('duyệt trả: vai trò Ở ĐÚNG SHOP quyết định (biên tập shop 2 được ở shop 2, không được ở shop 3; quản trị không tự có)',
+        $APR::allowed($editor2, $BLOG) && !$APR::allowed($editor2, $OTHER) && !$APR::allowed($admin2, $BLOG) && !$APR::allowed($super, $BLOG) && !$APR::allowed(0, $BLOG));
+    $f = function ($ok, $uid) use ($editor2) { return $uid === $editor2 ? false : $ok; };
+    add_filter('tgs_pos_local_return_approver', $f, 10, 2);
+    check('duyệt trả: bộ lọc tgs_pos_local_return_approver chạy cuối', !$APR::allowed($editor2, $BLOG));
+    remove_filter('tgs_pos_local_return_approver', $f, 10);
+    $_GET['tgs_return_approvers_error'] = 'tgs_pos_return_approvers_invalid';
+    switch_to_blog(get_main_site_id());
+    wp_set_current_user($super);
+    ob_start();
+    TGS_POS_React_Shell::render_network();
+    $h = (string) ob_get_clean();
+    wp_set_current_user($admin2);
+    ob_start();
+    $APR::render_network_section();
+    $h2 = (string) ob_get_clean();
+    restore_current_blog();
+    wp_set_current_user(0);
+    unset($_GET['tgs_return_approvers_error']);
+    $sec = (string) substr($h, (int) strpos($h, 'id="tgs-pos-return-approvers"'));
+    check('màn mạng: vai trò duyệt trả đã chọn hiện tick + nhật ký; lỗi lưu là câu cho người đọc', (bool) preg_match('/value="editor"\s+checked=/', $sec) && strpos($sec, 'Lần đổi gần nhất') !== false
+        && strpos($h, 'Không lưu được người duyệt trả / đổi') !== false);
+    check('mục người duyệt trả không hiện cho quản trị shop', $h2 === '');
+    if ($origApr === null) delete_site_option($APR::OPTION); else update_site_option($APR::OPTION, $origApr);
+    if ($origAprLog === null) delete_site_option($APR::LOG); else update_site_option($APR::LOG, $origAprLog);
+
     remove_filter('wp_die_handler', $dh, 99);
     remove_filter('wp_redirect', $rh, 1);
 } finally {
