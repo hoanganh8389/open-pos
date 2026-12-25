@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { LinePolicyRef, PolicyRef, PromoGift, PromoOutcome, Vnd } from '@tgs/pos-core'
 import { CORE_BASE, request } from '@/api/client'
+import { evaluateLocal, type LocalPromoData } from './localPromotions'
 import type { Product } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { useFallback } from '@/application/fallbackStore'
@@ -149,13 +150,14 @@ export function coreKeysToSend(full: Pick<CoreEvaluate, 'applied' | 'skipped'> |
  * Gọi Core khi giỏ đổi (khoá theo nội dung giỏ). [2026-12-01 01:00 PM Võ Hoàng] NT-BH-077 (L3): kết quả lưu theo giỏ; mất mạng / đang dự
  * phòng → kết quả gần nhất của đúng giỏ (offlinePromo.ts), không có thì không khuyến mại kèm `offline.source = 'none'` để giỏ báo rõ.
  */
-export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined, docDate: string, enabled: boolean, policies?: readonly string[], saleSources?: readonly SaleSourceKind[]) {
+// [2026-12-25 Võ Hoàng] G7 — `local`: shop nguồn local tính tại chỗ trên bộ chương trình đã kéo về WP (luật Core chép), không gọi kế toán (đóng góp)
+export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined, docDate: string, enabled: boolean, policies?: readonly string[], saleSources?: readonly SaleSourceKind[], local?: LocalPromoData | null) {
   // Khoá theo phút: đổi phút là tính lại (chương trình theo khung giờ).
   const at = promoClock()
   const body = branchCode ? coreEvaluateBody(tab, branchCode, docDate, at, policies, saleSources) : null
   return useQuery<EvaluatedPromo>({
-    queryKey: ['core-promotions', body],
-    enabled: enabled && !!body && body.lines.length > 0,
+    queryKey: local === undefined ? ['core-promotions', body] : ['local-promotions-eval', local?.version ?? null, local?.availability ?? null, body],
+    enabled: enabled && !!body && body.lines.length > 0 && local !== null,
     staleTime: 30_000,
     retry: false,
     // [2026-12-12 Võ Hoàng] Kết quả lấy từ bản lưu lúc mất mạng → thử lại định kỳ; có mạng lại là Core tính lại, câu báo "mất mạng" tự tắt (đóng góp)
@@ -163,6 +165,7 @@ export function useCoreEvaluate(tab: InvoiceTab, branchCode: string | undefined,
     refetchOnReconnect: 'always',
     queryFn: async ({ signal }): Promise<EvaluatedPromo> => {
       const b = body as Record<string, unknown>
+      if (local) return evaluateLocal(local, b)
       if (useFallback.getState().active) return (await recallPromo(b)) ?? noPromo(b)
       try {
         const data = (await request<CoreEvaluate>('/policies/evaluate', { method: 'POST', body, base: CORE_BASE, signal })).data

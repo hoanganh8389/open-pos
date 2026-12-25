@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-QTnfLwEv.js";import{pt as t}from"./button-DP3bKSHy.js";var n=e(t(),1);function r(){let e=(0,n.useRef)(!1),[t,r]=(0,n.useState)(!1);async function i(t){if(!e.current){e.current=!0,r(!0);try{await t()}finally{e.current=!1,r(!1)}}}return{busy:t,run:i,isPending:()=>e.current}}export{r as t};
