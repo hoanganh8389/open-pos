@@ -20,3 +20,10 @@ export function parseVnd(text: string): Vnd | null {
   if (!/^-?\d+$/.test(digits)) return null
   return Number(digits)
 }
+
+// [2026-12-25 Võ Hoàng] G8 — làm tròn tiền như kế toán (roundMoney của @bizcity/contracts), dùng cho luật hoàn / đổi chép từ kế toán (đóng góp)
+/** Làm tròn nửa xa số 0 (roundMoney của @bizcity/contracts, R-MONEY-2). */
+export function roundMoneyVnd(amount: number): number {
+  const r = Math.floor(Math.abs(amount) + 0.5)
+  return amount < 0 ? -r : r
+}

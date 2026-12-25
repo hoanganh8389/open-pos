@@ -1150,6 +1150,8 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     </table>
     <?php if (isset($_GET['tgs_manual_error']) && class_exists('TGS_POS_Local_Manual')) : ?><div class="notice notice-error"><p><?php echo esc_html(TGS_POS_Local_Manual::error_text(sanitize_key(wp_unslash($_GET['tgs_manual_error'])))); ?></p></div><?php endif; ?>
     <?php if (class_exists('TGS_POS_Local_Manual')) TGS_POS_Local_Manual::render_network_section(); ?>
+    <?php if (isset($_GET['tgs_return_approvers_error']) && class_exists('TGS_POS_Local_Return_Approvers')) : ?><div class="notice notice-error"><p><?php echo esc_html(TGS_POS_Local_Return_Approvers::error_text(sanitize_key(wp_unslash($_GET['tgs_return_approvers_error'])))); ?></p></div><?php endif; ?>
+    <?php if (class_exists('TGS_POS_Local_Return_Approvers')) TGS_POS_Local_Return_Approvers::render_network_section(); // G8 ?>
 </div>
         <?php
     }
