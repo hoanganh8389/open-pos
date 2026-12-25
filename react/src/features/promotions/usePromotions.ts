@@ -8,7 +8,8 @@ import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { useCart } from '@/features/cart/store'
 import { priceTab, promoCartLines, withLoyaltyVoucher, type PricedTab } from './pricing'
 import { buildPromoLookups, promoId, promoNow } from './promoLookups'
-import { KETOAN_MODULE } from '@/api/client'
+import { KETOAN_MODULE, LOCAL_SOURCE } from '@/api/client'
+import { LOCAL_PROMO_MISSING, useLocalPromoDefs } from './localPromotions'
 import { localBusinessDate } from '@/features/checkout/checkout'
 import { coreKeysToSend, coreOutcome, useCoreEvaluate, type CoreEvaluate } from './corePromotions'
 import { offlinePromoNote, usePolicySnapshot, type EvaluatedPromo } from './offlinePromo'
@@ -44,13 +45,16 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
   const boot = useBootstrap()
   const bySkuCore = useMemo(() => new Map((products ?? []).map((p) => [p.sku, p])), [products])
   // NT-BH-065: kênh bán + loại kênh (bootstrap) cho điều kiện kênh của chương trình; đổi kênh trên hoá đơn → tính lại.
-  const full = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE, undefined, boot.data?.saleSources)
-  // NT-BH-077 (L3): bản chiếu chính sách bán có phiên bản (kiểm kết quả lưu lúc mất mạng còn cùng bản).
-  usePolicySnapshot(boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE)
+  // [2026-12-25 Võ Hoàng] G7 — shop nguồn `local`: tính tại chỗ trên chương trình BH18 đã kéo về WP (null = đang tải bộ chương trình) (đóng góp)
+  const localDefs = useLocalPromoDefs(boot.data?.branch.code, KETOAN_MODULE && LOCAL_SOURCE)
+  const local = LOCAL_SOURCE ? (localDefs.data ?? null) : undefined
+  const full = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE, undefined, boot.data?.saleSources, local)
+  // NT-BH-077 (L3): bản chiếu chính sách bán có phiên bản (kiểm kết quả lưu lúc mất mạng còn cùng bản). Shop local không cần (không gọi Core).
+  usePolicySnapshot(boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE && !LOCAL_SOURCE)
   // Thu ngân bỏ tick chương trình ở hộp Khuyến mãi → gọi lại Core chỉ với chương trình còn tick (Core vẫn là bên tính tiền).
   const excluded = useMemo(() => tab.promo?.coreExcluded ?? [], [tab.promo?.coreExcluded])
   const keys = coreKeysToSend(full.data, excluded)
-  const filtered = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE && !!keys?.length, keys ?? undefined, boot.data?.saleSources)
+  const filtered = useCoreEvaluate(tab, boot.data?.branch.code, localBusinessDate(), KETOAN_MODULE && !!keys?.length, keys ?? undefined, boot.data?.saleSources, local)
   const current: EvaluatedPromo | undefined = keys === null ? full.data : keys.length ? filtered.data : NO_PROMOTIONS
   // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D5 / D6 / D8): phần còn lại của hạn mức SL quà / hàng được giảm; mất mạng dùng số đã biết (đóng góp).
   const giftZ = useGiftZ()
@@ -80,8 +84,10 @@ export function useTabPromotions(tab: InvoiceTab, products: readonly Product[] |
   }, [current, tab, bySkuCore, limits, giftZ])
   const legacy = useLegacyTabPromotions(tab, products, !KETOAN_MODULE)
   if (corePriced) {
-    const loading = full.isFetching || (!!keys?.length && filtered.isFetching)
-    return { ...corePriced, loading, core: { ...(full.data ? { full: full.data } : {}), ...(current ? { current } : {}), excluded } }
+    const loading = full.isFetching || (!!keys?.length && filtered.isFetching) || (LOCAL_SOURCE && localDefs.isPending && !!boot.data)
+    // G7: shop local chưa tải được bộ chương trình (website lỗi, máy chưa lưu bản nào) → báo rõ, bán giá thường.
+    const offlineNote = LOCAL_SOURCE && localDefs.isError && !localDefs.data ? LOCAL_PROMO_MISSING : corePriced.offlineNote
+    return { ...corePriced, offlineNote, loading, core: { ...(full.data ? { full: full.data } : {}), ...(current ? { current } : {}), excluded } }
   }
   return legacy
 }
