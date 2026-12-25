@@ -33,6 +33,8 @@ export type OnlineOrder = {
   pageName?: string | null; agentName?: string | null
   /** NT-BH-147: lần chia / chuyển cửa hàng gần nhất. */
   assignedAt?: string | null; assignedByName?: string | null
+  /** NT-BH-148: đơn tự chia theo cửa hàng bot gửi (người chia = người bật công tắc). */
+  assignedAuto?: boolean
 }
 export type OnlineFile = { id: string; fileName: string | null; contentType: string | null; stored: boolean; sourceUrl: string | null }
 export type OnlineMessage = { id: string; at: string; sender: 'customer' | 'bot' | 'staff' | string; text: string; file?: OnlineFile }
