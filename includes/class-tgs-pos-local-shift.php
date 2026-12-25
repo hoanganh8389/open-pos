@@ -87,11 +87,16 @@ final class TGS_POS_Local_Shift
         $m = self::cash_method();
         $by = [];
         $blockers = [];
+        $debt = 0;
+        $debt_n = 0;
         if (TGS_POS_Local_Api::has_table('local_orders')) {
-            foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT code, status, payments, cash_in FROM {$o} WHERE shift_id = %s AND status <> 'cancelled'", $row['shift_id']), ARRAY_A) as $r) {
+            foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT code, status, total, payments, cash_in FROM {$o} WHERE shift_id = %s AND status <> 'cancelled'", $row['shift_id']), ARRAY_A) as $r) {
                 if ($r['status'] === 'awaiting_payment') $blockers[] = ['kind' => 'awaiting_payment', 'ref' => (string) $r['code'], 'message' => 'Đơn ' . $r['code'] . ' còn chờ trả tiền'];
                 $pay = $r['payments'] === null ? [$m['code'] => (int) $r['cash_in']] : json_decode((string) $r['payments'], true); // đơn ghi trước G8: chỉ tiền mặt
                 foreach (is_array($pay) ? $pay : [] as $code => $amt) $by[(string) $code] = ($by[(string) $code] ?? 0) + (int) $amt;
+                // G8: đơn đã xong mà tiền thu < tổng = phần ghi nợ (công tắc BH17 sellOnCredit).
+                $left = $r['status'] === 'completed' && is_array($pay) ? (int) $r['total'] - (int) array_sum(array_map('intval', $pay)) : 0;
+                if ($left > 0) { $debt += $left; $debt_n++; }
             }
         }
         $names = class_exists('TGS_POS_Local_Orders') ? TGS_POS_Local_Orders::payment_names($m) : [$m['code'] => $m['name']];
@@ -112,8 +117,8 @@ final class TGS_POS_Local_Shift
             'returnCount' => 0,
             'cashRefunds' => 0,
             'expectedCash' => $opening + $cash,
-            'debtSales' => 0,
-            'debtOrderCount' => 0,
+            'debtSales' => $debt,
+            'debtOrderCount' => $debt_n,
             'debtCollected' => [],
             'cashDebtCollected' => 0,
             'shipCollected' => 0,

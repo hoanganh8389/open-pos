@@ -46,7 +46,9 @@ final class TGS_POS_Order_Rules
         'PAYMENT_METHOD_NOT_ALLOWED' => 'Hình thức thu này chưa dùng được ở chế độ bán độc lập.',
         'CASH_INSUFFICIENT' => 'Tiền khách đưa chưa đủ.',
         'PAYMENT_MISMATCH' => 'Các phần thanh toán không khớp tổng đơn.',
-        'DEBT_NOT_ALLOWED' => 'Không bán nợ.',
+        'DEBT_NOT_ALLOWED' => 'Cửa hàng chưa bật bán ghi nợ tại máy bán (BH17) — khách phải trả đủ.',
+        'DEBT_MISMATCH' => 'Ghi nợ thì tiền khách trả + nợ phải bằng số phải trả.',
+        'DEBT_NEED_CUSTOMER' => 'Ghi nợ phải có khách: nhập tên + SĐT người nợ.',
         'VOUCHER_NOT_AVAILABLE' => 'Voucher / đổi điểm tạm chưa dùng được ở chế độ bán độc lập.',
         'SHIP_COLLECT_NOT_ALLOWED' => 'Chưa thu hộ tiền ship ở chế độ bán độc lập.',
         'CODE_FROM_KETOAN' => 'Số phiếu của phần mềm kế toán không dùng ở đây.',
@@ -112,6 +114,7 @@ final class TGS_POS_Order_Rules
         $pay_methods = array_values(array_filter((array) ($ctx['payMethods'] ?? []), 'is_string'));
         $qr_methods = array_values(array_filter((array) ($ctx['qrMethods'] ?? []), 'is_string'));
         $min_total = self::num($ctx['minTotal'] ?? 0) ? $ctx['minTotal'] : 0;
+        $allow_debt = !empty($ctx['allowDebt']); // [2026-12-25 Võ Hoàng] G8: công tắc BH17 sellOnCredit đã kéo về (đóng góp)
 
         $lines = isset($draft['lines']) && is_array($draft['lines']) && array_values($draft['lines']) === $draft['lines'] ? $draft['lines'] : [];
         if (!$lines || count($lines) > self::MAX_LINES) $add('EMPTY_ORDER');
@@ -224,14 +227,25 @@ final class TGS_POS_Order_Rules
         $qr_parts = [];
         $p = isset($draft['payment']) && is_array($draft['payment']) ? $draft['payment'] : [];
         $mode = $p['mode'] ?? null;
+        // G8: ghi nợ (như kế toán order.ts: POS_DEBT_OFF / POS_DEBT_MISMATCH / POS_DEBT_NEED_CUSTOMER).
+        $raw_debt = $mode === 'cash' || $mode === 'split' ? ($p['debt'] ?? 0) : 0;
+        $debt = 0;
+        if (!self::is_zero($raw_debt)) {
+            if (!$allow_debt) $add('DEBT_NOT_ALLOWED');
+            elseif (!self::num($raw_debt) || $raw_debt < 0 || $raw_debt > $total) $add('DEBT_MISMATCH');
+            else {
+                $debt = $raw_debt;
+                if (($draft['debtorReady'] ?? null) !== true) $add('DEBT_NEED_CUSTOMER');
+            }
+        }
         if ($mode === 'cash') {
             if (!$cash_methods) $add('PAYMENT_METHOD_NOT_ALLOWED');
-            if (!self::is_zero($p['debt'] ?? 0)) $add('DEBT_NOT_ALLOWED');
+            $pay = $total - $debt;
             $given = $p['cashGiven'] ?? null;
-            if (!self::num($given) || $given < $total) $add('CASH_INSUFFICIENT');
-            else $change = $given - $total;
+            if (!self::num($given) || $given < $pay) $add('CASH_INSUFFICIENT');
+            elseif ($debt > 0 && (float) $given !== (float) $pay) $add('DEBT_MISMATCH');
+            else $change = $given - $pay;
         } elseif ($mode === 'split') {
-            if (!self::is_zero($p['debt'] ?? 0)) $add('DEBT_NOT_ALLOWED');
             $parts = isset($p['parts']) && is_array($p['parts']) && array_values($p['parts']) === $p['parts'] ? $p['parts'] : [];
             $seen = [];
             $sum = 0;
@@ -247,19 +261,19 @@ final class TGS_POS_Order_Rules
                 $sum += self::num($amount) ? $amount : 0;
                 if ($is_qr && self::num($amount) && $amount > 0) $qr_parts[] = ['method' => $method, 'amount' => $amount];
             }
-            if ($bad || !$parts || (float) $sum !== (float) $total) $add('PAYMENT_MISMATCH');
+            if ($bad || !$parts || (float) ($sum + $debt) !== (float) $total) $add('PAYMENT_MISMATCH');
             foreach ($qr_parts as $x) $qr_amount += $x['amount'];
         } elseif ($mode === 'qr' && $qr_methods) {
             // G8: trả hết bằng QR (như kế toán: hình thức QR đầu danh mục, đơn chờ trả tiền).
             $qr_amount = $total;
             $qr_parts = $total > 0 ? [['method' => $qr_methods[0], 'amount' => $total]] : [];
         } else {
-            // QR, ghi nợ: chưa có ở chế độ local (QR / chuyển khoản là G8; luật TGS không nợ).
+            // Hình thức khác (đổi điểm, công nợ trả sau…): chưa có ở chế độ local.
             $add('PAYMENT_METHOD_NOT_ALLOWED');
         }
 
         $issues = self::dedupe($issues);
-        return ['ok' => !$issues, 'issues' => $issues, 'lines' => $out_lines, 'subtotal' => $subtotal, 'taxTotal' => $tax_total, 'total' => $total, 'change' => $change, 'qrAmount' => $qr_amount, 'qrParts' => $qr_parts];
+        return ['ok' => !$issues, 'issues' => $issues, 'lines' => $out_lines, 'subtotal' => $subtotal, 'taxTotal' => $tax_total, 'total' => $total, 'change' => $change, 'qrAmount' => $qr_amount, 'qrParts' => $qr_parts, 'debt' => $debt];
     }
 
     /** Math.round của JS cho số hữu hạn: nửa làm tròn lên (về +∞), không "làm tròn trước" như round() của PHP. */
@@ -298,6 +312,12 @@ final class TGS_POS_Order_Rules
     private static function num($v)
     {
         return (is_int($v) || is_float($v)) && is_finite((float) $v);
+    }
+
+    /** G8: khách đủ để ghi nợ (= debtorReady của pos-core): tên bỏ khoảng trắng không rỗng và có SĐT. */
+    public static function debtor_ready($name, $phone)
+    {
+        return is_string($name) && trim($name) !== '' && is_string($phone) && $phone !== '';
     }
 
     private static function is_zero($v)
