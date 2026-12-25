@@ -30,6 +30,8 @@ export const WP_POS_BASE: string = `${(BOOT?.wpRest ?? '/wp-json/').replace(/\/?
 // [2026-12-25 Võ Hoàng] G8 — tra / kiểm khách theo SĐT ở WP (sổ khách shop + danh bạ mạng) khi nguồn `local` (đóng góp)
 const LOCAL_GET = new Set(['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/customers/lookup', '/pos/customers/check', '/pos/shifts/current', '/pos/promotions', '/pos/promo/limits'])
 const LOCAL_POST = new Set(['/pos/orders', '/pos/sequences/reserve', '/pos/shifts/open', '/pos/shifts/close'])
+// [2026-12-25 Võ Hoàng] G8 — đơn QR chờ tiền của shop `local` nằm ở WP: xác nhận đã nhận tiền / tạo mã mới / huỷ đi WP (đóng góp)
+const LOCAL_POST_PATTERNS = [/^\/pos\/orders\/[0-9a-f-]{8,64}\/qr\/(confirm|renew)$/i, /^\/pos\/orders\/[0-9a-f-]{8,64}\/cancel$/i]
 
 /**
  * Đường đi REST WP khi shop ở nguồn `local` (TGS_POS_Doc_Lap_Rest / Local_Sequence / Local_Orders / Local_Shift / Promo_Rest G7). Đường khác
@@ -37,7 +39,7 @@ const LOCAL_POST = new Set(['/pos/orders', '/pos/sequences/reserve', '/pos/shift
  */
 export function localRoute(path: string, method: RequestOptions['method'] = 'GET', enabled = LOCAL_SOURCE): boolean {
   if (!enabled) return false
-  return method === 'GET' ? LOCAL_GET.has(path) : method === 'POST' && LOCAL_POST.has(path)
+  return method === 'GET' ? LOCAL_GET.has(path) : method === 'POST' && (LOCAL_POST.has(path) || LOCAL_POST_PATTERNS.some((re) => re.test(path)))
 }
 
 /** Voucher / điểm thành viên (module loyalty / voucher của kế toán): chặn khi nguồn `local` (chốt 24/12 ý 8 — Khánh phụ trách). */

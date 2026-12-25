@@ -39,6 +39,14 @@ describe('localRoute / localBlocked', () => {
     expect(localRoute('/pos/orders', 'GET', true)).toBe(false)
     expect(localRoute('/pos/promotions/evaluate', 'POST', true)).toBe(false)
     expect(localRoute('/pos/returns', 'POST', true)).toBe(false)
+    expect(localRoute('/pos/customers/check', 'GET', false)).toBe(false)
+    // G8: đơn QR chờ tiền của shop local — xác nhận / tạo mã mới / huỷ đi WP; id lạ / đường khác vẫn đi kế toán.
+    const oid = '0193f6d2-1111-7000-8000-000000000001'
+    for (const p of [`/pos/orders/${oid}/qr/confirm`, `/pos/orders/${oid}/qr/renew`, `/pos/orders/${oid}/cancel`]) expect(localRoute(p, 'POST', true)).toBe(true)
+    expect(localRoute(`/pos/orders/${oid}/qr/confirm`, 'POST', false)).toBe(false)
+    expect(localRoute(`/pos/orders/${oid}/qr/confirm`, 'GET', true)).toBe(false)
+    expect(localRoute('/pos/orders/../x/cancel', 'POST', true)).toBe(false)
+    expect(localRoute(`/pos/orders/${oid}/returns`, 'POST', true)).toBe(false)
     expect(localRoute('/pos/orders', 'POST', false)).toBe(false)
   })
 
@@ -108,9 +116,11 @@ describe('localPayBlock', () => {
   it('tiền mặt đủ, không voucher → cho thanh toán', () => {
     expect(localPayBlock(tab(), cash)).toBeNull()
   })
-  it('QR / nhiều hình thức → chặn (chỉ tiền mặt trước G8)', () => {
-    expect(localPayBlock(tab(), { mode: 'qr' })).toContain('chỉ thu tiền mặt')
-    expect(localPayBlock(tab(), { mode: 'split', parts: [{ method: 'TM', amount: 1 }] } as never)).toContain('chỉ thu tiền mặt')
+  // [2026-12-25 Võ Hoàng] G8: QR / chia tiền đi WP (chốt 25/12 ý 2); hình thức khác (ghi nợ cả đơn) vẫn chặn (đóng góp)
+  it('G8: QR / nhiều hình thức → cho thanh toán (WP kiểm lại); ghi nợ cả đơn (credit) → chặn', () => {
+    expect(localPayBlock(tab(), { mode: 'qr' })).toBeNull()
+    expect(localPayBlock(tab(), { mode: 'split', parts: [{ method: 'TM', amount: 1 }, { method: 'QR', amount: 2 }] } as never)).toBeNull()
+    expect(localPayBlock(tab(), { mode: 'credit' } as never)).toContain('chưa dùng được')
   })
   it('voucher / đổi điểm → câu cho thu ngân', () => {
     expect(localPayBlock(tab(), cash, ['V1'])).toBe(LOCAL_VOUCHER_MESSAGE)

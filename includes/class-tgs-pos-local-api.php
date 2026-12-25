@@ -24,7 +24,7 @@ final class TGS_POS_Local_Api
 {
     const NS = 'tgs-pos/v1';
     /** Tăng khi đổi lược đồ bảng G5 (dbDelta chạy lại một lần). */
-    const SCHEMA_VERSION = '2026-12-24.3'; // .3: outbox.waits (lượt chờ kế toán, không tính vào MAX_ATTEMPTS)
+    const SCHEMA_VERSION = '2026-12-25.1'; // .3: outbox.waits (lượt chờ kế toán, không tính vào MAX_ATTEMPTS); 12-25.1: local_orders.status + payments (G8 QR)
     const SCHEMA_OPTION = 'tgs_pos_local_schema';
     const ERR_SOURCE = 'POS_SOURCE_KETOAN';
 
@@ -186,6 +186,8 @@ final class TGS_POS_Local_Api
                 business_date date NOT NULL,
                 total bigint NOT NULL DEFAULT 0,
                 cash_in bigint NOT NULL DEFAULT 0,
+                status varchar(20) NOT NULL DEFAULT 'completed',
+                payments text NULL,
                 ledger_sale_id bigint unsigned NOT NULL DEFAULT 0,
                 response longtext NOT NULL,
                 created_at datetime NOT NULL,

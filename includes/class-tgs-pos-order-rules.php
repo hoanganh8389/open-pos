@@ -43,7 +43,7 @@ final class TGS_POS_Order_Rules
         'PROMO_QTY_INVALID' => 'Số lượng khuyến mãi không hợp lệ',
         'TOTAL_MISMATCH' => 'Tổng tiền máy tính khác tổng cửa hàng tính lại — tải lại danh mục.',
         'BELOW_MIN_TOTAL' => 'Đơn dưới giá trị tối thiểu.',
-        'PAYMENT_METHOD_NOT_ALLOWED' => 'Chế độ bán độc lập hiện chỉ nhận tiền mặt.',
+        'PAYMENT_METHOD_NOT_ALLOWED' => 'Hình thức thu này chưa dùng được ở chế độ bán độc lập.',
         'CASH_INSUFFICIENT' => 'Tiền khách đưa chưa đủ.',
         'PAYMENT_MISMATCH' => 'Các phần thanh toán không khớp tổng đơn.',
         'DEBT_NOT_ALLOWED' => 'Không bán nợ.',
@@ -108,6 +108,9 @@ final class TGS_POS_Order_Rules
         $catalog = is_array($ctx['catalog'] ?? null) ? $ctx['catalog'] : [];
         $allow_manual = !empty($ctx['allowManual']);
         $cash_methods = array_values(array_filter((array) ($ctx['cashMethods'] ?? []), 'is_string'));
+        // [2026-12-25 Võ Hoàng] G8: hình thức thu ngay khác tiền mặt (CK, thẻ) + hình thức QR chờ tiền — như pos-core payMethods / qrMethods (đóng góp)
+        $pay_methods = array_values(array_filter((array) ($ctx['payMethods'] ?? []), 'is_string'));
+        $qr_methods = array_values(array_filter((array) ($ctx['qrMethods'] ?? []), 'is_string'));
         $min_total = self::num($ctx['minTotal'] ?? 0) ? $ctx['minTotal'] : 0;
 
         $lines = isset($draft['lines']) && is_array($draft['lines']) && array_values($draft['lines']) === $draft['lines'] ? $draft['lines'] : [];
@@ -217,6 +220,8 @@ final class TGS_POS_Order_Rules
         if ($min_total > 0 && $total < $min_total) $add('BELOW_MIN_TOTAL');
 
         $change = 0;
+        $qr_amount = 0;
+        $qr_parts = [];
         $p = isset($draft['payment']) && is_array($draft['payment']) ? $draft['payment'] : [];
         $mode = $p['mode'] ?? null;
         if ($mode === 'cash') {
@@ -234,20 +239,27 @@ final class TGS_POS_Order_Rules
             foreach ($parts as $part) {
                 $method = is_array($part) ? ($part['method'] ?? null) : null;
                 $amount = is_array($part) ? ($part['amount'] ?? null) : null;
-                if (!in_array($method, $cash_methods, true)) $add('PAYMENT_METHOD_NOT_ALLOWED');
+                $is_qr = in_array($method, $qr_methods, true);
+                if (!in_array($method, $cash_methods, true) && !in_array($method, $pay_methods, true) && !$is_qr) $add('PAYMENT_METHOD_NOT_ALLOWED');
                 $key = is_scalar($method) ? 's:' . $method : 'x';
                 if (isset($seen[$key]) || !self::num($amount) || $amount <= 0) $bad = true;
                 $seen[$key] = true;
                 $sum += self::num($amount) ? $amount : 0;
+                if ($is_qr && self::num($amount) && $amount > 0) $qr_parts[] = ['method' => $method, 'amount' => $amount];
             }
             if ($bad || !$parts || (float) $sum !== (float) $total) $add('PAYMENT_MISMATCH');
+            foreach ($qr_parts as $x) $qr_amount += $x['amount'];
+        } elseif ($mode === 'qr' && $qr_methods) {
+            // G8: trả hết bằng QR (như kế toán: hình thức QR đầu danh mục, đơn chờ trả tiền).
+            $qr_amount = $total;
+            $qr_parts = $total > 0 ? [['method' => $qr_methods[0], 'amount' => $total]] : [];
         } else {
             // QR, ghi nợ: chưa có ở chế độ local (QR / chuyển khoản là G8; luật TGS không nợ).
             $add('PAYMENT_METHOD_NOT_ALLOWED');
         }
 
         $issues = self::dedupe($issues);
-        return ['ok' => !$issues, 'issues' => $issues, 'lines' => $out_lines, 'subtotal' => $subtotal, 'taxTotal' => $tax_total, 'total' => $total, 'change' => $change];
+        return ['ok' => !$issues, 'issues' => $issues, 'lines' => $out_lines, 'subtotal' => $subtotal, 'taxTotal' => $tax_total, 'total' => $total, 'change' => $change, 'qrAmount' => $qr_amount, 'qrParts' => $qr_parts];
     }
 
     /** Math.round của JS cho số hữu hạn: nửa làm tròn lên (về +∞), không "làm tròn trước" như round() của PHP. */

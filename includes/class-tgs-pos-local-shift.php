@@ -79,11 +79,26 @@ final class TGS_POS_Local_Shift
     {
         global $wpdb;
         $o = TGS_POS_Local_Api::table('local_orders');
+        // [2026-12-25 Võ Hoàng] G8: bỏ đơn QR đã huỷ; tiền theo từng hình thức (cột payments); đơn QR còn chờ tiền chặn chốt ca như kế toán (đóng góp)
         $agg = TGS_POS_Local_Api::has_table('local_orders')
-            ? $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total, COALESCE(SUM(cash_in), 0) AS cash FROM {$o} WHERE shift_id = %s", $row['shift_id']), ARRAY_A)
+            ? $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total, COALESCE(SUM(cash_in), 0) AS cash FROM {$o} WHERE shift_id = %s AND status <> 'cancelled'", $row['shift_id']), ARRAY_A)
             : ['n' => 0, 'total' => 0, 'cash' => 0];
         $cash = (int) $agg['cash'];
         $m = self::cash_method();
+        $by = [];
+        $blockers = [];
+        if (TGS_POS_Local_Api::has_table('local_orders')) {
+            foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT code, status, payments, cash_in FROM {$o} WHERE shift_id = %s AND status <> 'cancelled'", $row['shift_id']), ARRAY_A) as $r) {
+                if ($r['status'] === 'awaiting_payment') $blockers[] = ['kind' => 'awaiting_payment', 'ref' => (string) $r['code'], 'message' => 'Đơn ' . $r['code'] . ' còn chờ trả tiền'];
+                $pay = $r['payments'] === null ? [$m['code'] => (int) $r['cash_in']] : json_decode((string) $r['payments'], true); // đơn ghi trước G8: chỉ tiền mặt
+                foreach (is_array($pay) ? $pay : [] as $code => $amt) $by[(string) $code] = ($by[(string) $code] ?? 0) + (int) $amt;
+            }
+        }
+        $names = class_exists('TGS_POS_Local_Orders') ? TGS_POS_Local_Orders::payment_names($m) : [$m['code'] => $m['name']];
+        $by_payment = [];
+        foreach ($by as $code => $amt) {
+            if ($amt > 0) $by_payment[] = ['method' => (string) $code, 'name' => (string) ($names[$code] ?? $code), 'amount' => (int) $amt];
+        }
         $opening = (int) $row['opening_cash'];
         return [
             'id' => (string) $row['shift_id'],
@@ -92,7 +107,7 @@ final class TGS_POS_Local_Shift
             'openingCash' => $opening,
             'orderCount' => (int) $agg['n'],
             'total' => (int) $agg['total'],
-            'byPayment' => $cash > 0 ? [['method' => $m['code'], 'name' => $m['name'], 'amount' => $cash]] : [],
+            'byPayment' => $by_payment,
             'cashSales' => $cash,
             'returnCount' => 0,
             'cashRefunds' => 0,
@@ -102,7 +117,7 @@ final class TGS_POS_Local_Shift
             'debtCollected' => [],
             'cashDebtCollected' => 0,
             'shipCollected' => 0,
-            'blockers' => [],
+            'blockers' => $blockers,
         ];
     }
 

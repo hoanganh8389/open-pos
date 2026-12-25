@@ -640,6 +640,34 @@ final class TGS_POS_Promo_Store
         return ['ok' => true, 'shorts' => $shorts, 'uses' => $need];
     }
 
+    // [2026-12-25 Võ Hoàng] G8 — huỷ đơn chờ QR của shop local trả lượt hạn mức như releaseUses của Core khi huỷ đơn (đóng góp)
+    /**
+     * Trả lượt hạn mức đã trừ cho $ref (đơn huỷ). Gọi trong giao dịch của người gọi. Gọi lại → không trả hai lần.
+     * @return int số mã đã trả
+     */
+    public static function release($ref)
+    {
+        global $wpdb;
+        $ref = substr((string) $ref, 0, 100);
+        if ($ref === '' || !self::has_schema()) return 0;
+        $ust = self::table('uses');
+        $ut = self::table('used');
+        $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT policy_key, branch_code, gift, discount_qty, program_qty FROM {$ust} WHERE ref_id = %s", $ref), ARRAY_A);
+        $now = self::now();
+        foreach ($rows as $r) {
+            foreach (['gift' => $r['gift'], 'discountQty' => $r['discount_qty'], 'program' => $r['program_qty']] as $kind => $n) {
+                if ((float) $n <= 0) continue;
+                $wpdb->query($wpdb->prepare("UPDATE {$ut} SET used = GREATEST(0, used - %f), updated_at = %s WHERE policy_key = %s AND kind = %s AND branch_code = %s",
+                    (float) $n, $now, $r['policy_key'], $kind, $r['branch_code']));
+            }
+        }
+        if ($rows) {
+            $wpdb->query($wpdb->prepare("DELETE FROM {$ust} WHERE ref_id = %s", $ref));
+            self::log('release', '', 0, ['ref' => $ref, 'keys' => array_column($rows, 'policy_key')], (string) $rows[0]['branch_code']);
+        }
+        return count($rows);
+    }
+
     /** limitShorts của Core: phần vượt phần còn lại. */
     private static function shorts_of(array $states, array $need)
     {
