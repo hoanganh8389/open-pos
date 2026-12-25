@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-QTnfLwEv.js";import{mt as t}from"./button-DrhixUii.js";import{n}from"./useLinkedSearchParams-BKS0TsWT.js";var r=e(t(),1);function i(e){let t=n();return(0,r.useState)(()=>({from:t.get(`from`)??e.from,to:t.get(`to`)??e.to}))}export{i as t};
