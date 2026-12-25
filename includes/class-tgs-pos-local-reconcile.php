@@ -14,6 +14,8 @@
  *  - unused_codes   : số đã cấp cho máy mà chưa đơn nào dùng (dải hết hạn / còn hạn) — báo cáo "Số bill bị thiếu", không phải lỗi;
  *  - code_mismatch  : (chốt 24/12 mục D) dòng đã gửi mà biên nhận kế toán báo codeMatch = false hoặc số kế toán ≠ số WP (nháp mang
  *    codeSource "wp", open-ketoan NT-BH-140 giữ số WP) — báo, không tự sửa;
+ *  - promo_limit_gap / promo_limit_over / promo_use_missing : (G7) sổ hạn mức khuyến mãi tại chỗ của shop — số đã dùng ở WP khác số kế toán
+ *    lần kéo gần nhất; đã dùng vượt mức (phiếu BH10 / lúc WP sập); đơn gốc WP có dòng khuyến mại mà sổ không có lượt trừ. Chỉ báo, không sửa.
  *  - fallback_missing_outbox : (chốt 24/12 ý 4) đơn dự phòng (POST /fallback-orders, bảng trạng thái entity fallback_order) còn ở sổ của
  *    shop mà không có dòng hộp thư đi — kế toán sẽ không bao giờ nhận. Quét MỌI ngày (đơn dự phòng có thể từ trước), không chỉ ngày đối soát.
  *    run() sửa: ghi một dòng hộp thư (pos.order, id đơn) trạng thái dead + lỗi FALLBACK_NO_PAYLOAD (sổ không giữ thân đơn để dựng lại nháp
@@ -144,6 +146,11 @@ final class TGS_POS_Local_Reconcile
         if (TGS_POS_Local_Api::is_local()) {
             foreach (self::fallback_without_outbox() as $f) $add('fallback_missing_outbox', $f);
         }
+        // [2026-12-25 Võ Hoàng] G7 — sổ hạn mức khuyến mãi tại chỗ: số WP khác số kế toán, vượt mức, đơn có khuyến mại mà chưa trừ hạn mức (đóng góp)
+        if (TGS_POS_Local_Api::is_local() && class_exists('TGS_POS_Promo_Store')) {
+            $rep = TGS_POS_Promo_Store::reconcile(TGS_POS_Local_Api::branch_code(), $has_orders ? self::promo_orders($date) : []);
+            foreach ($rep as $kind => $rows) foreach ($rows as $row) $add($kind, $row);
+        }
         $unused = class_exists('TGS_POS_Local_Sequence') && TGS_POS_Local_Api::has_table('code_ranges') ? TGS_POS_Local_Sequence::missing(5000) : [];
         $by = ['range_expired' => 0, 'reserved_unused' => 0];
         foreach ($unused as $u) $by[$u['reason']] = ($by[$u['reason']] ?? 0) + 1;
@@ -159,6 +166,21 @@ final class TGS_POS_Local_Reconcile
             'unusedCodes' => array_slice($unused, 0, self::LIST_MAX),
             'outbox' => class_exists('TGS_POS_Local_Outbox') ? TGS_POS_Local_Outbox::stats() : null,
         ];
+    }
+
+    /** G7: đơn gốc WP trong ngày có dòng khuyến mại theo chương trình (id đơn → dòng) — đối soát trừ hạn mức. */
+    private static function promo_orders($date)
+    {
+        global $wpdb;
+        $out = [];
+        foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT order_id, code, response FROM ' . TGS_POS_Local_Api::table('local_orders') . ' WHERE business_date = %s', $date), ARRAY_A) as $r) {
+            $resp = json_decode((string) $r['response'], true);
+            $lines = array_values(array_filter((array) ($resp['order']['lines'] ?? []), static function ($l) {
+                return is_array($l) && !empty($l['policyRef']['key']) && (!empty($l['isGift']) || (float) ($l['promoDiscount'] ?? 0) > 0);
+            }));
+            if ($lines) $out[(string) $r['order_id']] = ['code' => (string) $r['code'], 'lines' => $lines];
+        }
+        return $out;
     }
 
     /**
