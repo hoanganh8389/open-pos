@@ -65,6 +65,12 @@ final class TGS_POS_Customer_Gateway
         return true;
     }
 
+    /** G8: shop nguồn `local` (TGS_POS_Local_Api::is_local) và có lớp khách độc lập → đi đường WP trước. Shop `ketoan`: đường cũ. */
+    private static function local()
+    {
+        return class_exists('TGS_POS_Local_Customers') && class_exists('TGS_POS_Local_Api') && TGS_POS_Local_Api::is_local();
+    }
+
     /** SĐT về dạng 0xxxxxxxxx (bỏ ký tự khác số; +84 / 84 → 0). */
     public static function normalize_phone($raw)
     {
@@ -95,6 +101,8 @@ final class TGS_POS_Customer_Gateway
     /** @param WP_REST_Request $r */
     public static function create($r)
     {
+        // [2026-12-25 Võ Hoàng] G8: shop nguồn `local` tạo khách ở WP trước, gửi kế toán qua hộp thư đi (đóng góp)
+        if (self::local()) return TGS_POS_Local_Customers::create($r);
         $body = json_decode((string) $r->get_body(), true);
         $in = self::validate(is_array($body) ? $body : (array) $r->get_params());
         if (is_wp_error($in)) return $in;
@@ -177,6 +185,8 @@ final class TGS_POS_Customer_Gateway
     /** @param WP_REST_Request $r NT-BH-106: sửa thông tin khách (không đổi SĐT). */
     public static function update($r)
     {
+        // [2026-12-25 Võ Hoàng] G8: shop nguồn `local` sửa khách ở WP trước (công tắc BH17 theo bản cầu nối đã kéo) (đóng góp)
+        if (self::local()) return TGS_POS_Local_Customers::update($r);
         $code = trim(sanitize_text_field((string) $r->get_param('code')));
         $body = json_decode((string) $r->get_body(), true);
         $in = self::validate_edit(is_array($body) ? $body : (array) $r->get_params());

@@ -27,7 +27,8 @@ export const LOCAL_SOURCE: boolean = BOOT?.sourceMode === 'local'
 export const WP_POS_BASE: string = `${(BOOT?.wpRest ?? '/wp-json/').replace(/\/?$/, '/')}tgs-pos/v1`
 
 // [2026-12-25 Võ Hoàng] G7 — khuyến mãi tại chỗ: chương trình BH18 đã kéo về + hạn mức số lượng đọc ở WP (đóng góp)
-const LOCAL_GET = new Set(['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/shifts/current', '/pos/promotions', '/pos/promo/limits'])
+// [2026-12-25 Võ Hoàng] G8 — tra / kiểm khách theo SĐT ở WP (sổ khách shop + danh bạ mạng) khi nguồn `local` (đóng góp)
+const LOCAL_GET = new Set(['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/customers/lookup', '/pos/customers/check', '/pos/shifts/current', '/pos/promotions', '/pos/promo/limits'])
 const LOCAL_POST = new Set(['/pos/orders', '/pos/sequences/reserve', '/pos/shifts/open', '/pos/shifts/close'])
 
 /**
