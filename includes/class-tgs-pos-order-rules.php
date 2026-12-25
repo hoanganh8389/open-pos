@@ -43,7 +43,7 @@ final class TGS_POS_Order_Rules
         'PROMO_QTY_INVALID' => 'Số lượng khuyến mãi không hợp lệ',
         'TOTAL_MISMATCH' => 'Tổng tiền máy tính khác tổng cửa hàng tính lại — tải lại danh mục.',
         'BELOW_MIN_TOTAL' => 'Đơn dưới giá trị tối thiểu.',
-        'PAYMENT_METHOD_NOT_ALLOWED' => 'Chế độ bán độc lập hiện chỉ nhận tiền mặt.',
+        'PAYMENT_METHOD_NOT_ALLOWED' => 'Hình thức thu này chưa dùng được ở chế độ bán độc lập.',
         'CASH_INSUFFICIENT' => 'Tiền khách đưa chưa đủ.',
         'PAYMENT_MISMATCH' => 'Các phần thanh toán không khớp tổng đơn.',
         'DEBT_NOT_ALLOWED' => 'Không bán nợ.',
