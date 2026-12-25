@@ -11,7 +11,8 @@
  *  1. Khoá theo id đơn (GET_LOCK) + bảng tgs_pos_local_orders: gửi trùng / gửi song song không ghi hai đơn.
  *  2. Ca: bắt buộc mở ca (cài đặt BH17 requireOpenShift) mà chưa có ca WP → 409 SHIFT_NOT_OPEN.
  *  3. Luật: TGS_POS_Order_Rules::check (bản PHP của pos-core orderRules.ts, giỏ mẫu TS == PHP) trên danh mục / giá / thuế / ĐVT của shop
- *     (TGS_POS_Doc_Lap_Rest::catalog_items). Trước G8: CHỈ tiền mặt (chốt 24/12 ý 3); voucher / đổi điểm chặn (ý 8); giảm tay / quà tay
+ *     (TGS_POS_Doc_Lap_Rest::catalog_items). G8 (chốt 25/12 ý 2): tiền mặt, chia tiền TM / CK / thẻ / QR, trả hết bằng QR theo danh mục
+ *     hình thức kéo từ kế toán; có phần QR → đơn chờ trả tiền (awaiting_payment, TGS_POS_Local_Qr xác nhận / huỷ); voucher / đổi điểm chặn (ý 8); giảm tay / quà tay
  *     chỉ vai trò được cấp ở Mạng → POS React (TGS_POS_Local_Manual, chốt 04/12: không trần, lý do gõ tự do ≤ 200 ký tự, hạ quà bắt lý do).
  *     Lỗi → 422 mã luật đầu tiên + details.issues.
  *  4. Tồn: khoá từng mã (GET_LOCK theo thứ tự mã) rồi so tồn sổ (TGS_POS_Doc_Lap_Rest::stock_rows) — thiếu → 409 OUT_OF_STOCK
@@ -30,6 +31,53 @@ final class TGS_POS_Local_Orders
 {
     const TOPIC = 'pos.order';
     const LOCK_WAIT = 5;
+    /** G8: hạn giữ mã QR như kế toán QR_HOLD_MS (5 phút). */
+    const QR_HOLD = 300;
+
+    /** G8: khuôn payment của đơn theo nháp đã qua luật (tiền mặt: tiền khách đưa + thối; chia tiền: các phần; QR: trả hết bằng QR). */
+    public static function payment_of(array $p, array $res)
+    {
+        $mode = (string) ($p['mode'] ?? 'cash');
+        if ($mode === 'split') {
+            return ['mode' => 'split', 'parts' => array_values(array_map(static function ($x) { return ['method' => (string) $x['method'], 'amount' => (int) $x['amount']]; }, (array) ($p['parts'] ?? []))), 'change' => 0];
+        }
+        if ($mode === 'qr') return ['mode' => 'qr', 'change' => 0];
+        return ['mode' => 'cash', 'cashGiven' => (int) ($p['cashGiven'] ?? 0), 'change' => (int) $res['change']];
+    }
+
+    /**
+     * G8: tiền đã thu NGAY theo hình thức (không gồm phần QR chưa về): [mã => tiền]. Tiền mặt (mode cash) ghi theo mã tiền mặt $cash_code.
+     * Phần QR chỉ tính khi $qr_paid.
+     */
+    public static function received(array $order, $cash_code, $qr_paid = false)
+    {
+        $p = (array) ($order['payment'] ?? []);
+        $qr = [];
+        foreach ((array) ($order['qr']['parts'] ?? []) as $x) $qr[(string) $x['methodCode']] = true;
+        $out = [];
+        $mode = (string) ($p['mode'] ?? 'cash');
+        if ($mode === 'cash') {
+            $out[$cash_code] = (int) $order['total'];
+        } elseif ($mode === 'split') {
+            foreach ((array) ($p['parts'] ?? []) as $x) {
+                if (isset($qr[(string) $x['method']]) && !$qr_paid) continue;
+                $out[(string) $x['method']] = ($out[(string) $x['method']] ?? 0) + (int) $x['amount'];
+            }
+        } elseif ($mode === 'qr' && $qr_paid) {
+            foreach ((array) ($order['qr']['parts'] ?? []) as $x) $out[(string) $x['methodCode']] = (int) $x['amount'];
+        }
+        return array_filter($out, static function ($v) { return $v > 0; });
+    }
+
+    /** G8: tên hình thức theo mã (danh mục kéo từ kế toán) cho bản sao sổ. */
+    public static function payment_names(array $cash)
+    {
+        $names = ['cash' => $cash['name'], $cash['code'] => $cash['name']];
+        if (class_exists('TGS_POS_Doc_Lap_Rest')) {
+            foreach ((array) TGS_POS_Doc_Lap_Rest::payment_methods() as $m) $names[(string) $m['code']] = (string) $m['name'];
+        }
+        return $names;
+    }
 
     public static function init()
     {
@@ -148,10 +196,12 @@ final class TGS_POS_Local_Orders
             if ($note !== null) $line['note'] = $note;
             $lines[] = $line;
         }
+        // [2026-12-25 Võ Hoàng] G8: hình thức thu như máy gửi (tiền mặt / chia tiền / QR); có phần QR → đơn chờ trả tiền như kế toán (đóng góp)
+        $qr_amount = (int) ($res['qrAmount'] ?? 0);
         $order = [
             'id' => (string) $draft['id'],
             'code' => (string) $meta['code'],
-            'status' => 'completed',
+            'status' => $qr_amount > 0 ? 'awaiting_payment' : 'completed',
             'businessDate' => (string) $draft['businessDate'],
             'createdAt' => (string) $meta['createdAt'],
             'customer' => self::customer((array) ($draft['customer'] ?? [])),
@@ -159,7 +209,7 @@ final class TGS_POS_Local_Orders
             'subtotal' => (int) $res['subtotal'],
             'taxTotal' => (int) $res['taxTotal'],
             'total' => (int) $res['total'],
-            'payment' => ['mode' => 'cash', 'cashGiven' => (int) $draft['payment']['cashGiven'], 'change' => (int) $res['change']],
+            'payment' => self::payment_of((array) $draft['payment'], $res),
             'flags' => ['oversold' => false, 'promoMismatch' => false],
             'promotions' => [],
             'mirror' => ['status' => 'done'],
@@ -169,6 +219,10 @@ final class TGS_POS_Local_Orders
             'branch' => $meta['branch'],
             'saleSourceName' => (string) $meta['saleSourceName'],
         ];
+        if ($qr_amount > 0) {
+            $order['qr'] = ['amount' => $qr_amount, 'status' => 'waiting', 'expiresAt' => TGS_POS_Local_Api::iso_utc(gmdate('Y-m-d H:i:s', strtotime((string) $meta['createdAt']) + self::QR_HOLD)),
+                'parts' => array_map(static function ($x) { return ['methodCode' => (string) $x['method'], 'amount' => (int) $x['amount']]; }, (array) $res['qrParts'])];
+        }
         if (!empty($draft['saleSource'])) $order['saleSource'] = sanitize_text_field((string) $draft['saleSource']);
         if (isset($draft['note']) && is_scalar($draft['note']) && trim((string) $draft['note']) !== '') $order['note'] = sanitize_textarea_field((string) $draft['note']);
         if (!empty($draft['policyRefs']) && is_array($draft['policyRefs'])) $order['policyRefs'] = array_values($draft['policyRefs']);
@@ -179,6 +233,17 @@ final class TGS_POS_Local_Orders
     /* ------------------------------------------------------------------ */
     /* REST                                                               */
     /* ------------------------------------------------------------------ */
+
+    /** G8: mã hình thức của danh mục (kéo từ kế toán) theo loại. */
+    public static function methods_of_kind(array $kinds)
+    {
+        $out = [];
+        if (!class_exists('TGS_POS_Doc_Lap_Rest')) return $out;
+        foreach ((array) TGS_POS_Doc_Lap_Rest::payment_methods() as $m) {
+            if (in_array((string) ($m['kind'] ?? ''), $kinds, true)) $out[] = (string) $m['code'];
+        }
+        return $out;
+    }
 
     /** @param WP_REST_Request $req */
     public static function rest_create($req)
@@ -260,6 +325,9 @@ final class TGS_POS_Local_Orders
                 ? TGS_POS_Local_Manual::allowed(get_current_user_id(), !empty($set['manualPromo']))
                 : (bool) apply_filters('tgs_pos_local_allow_manual', false, get_current_user_id()),
             'cashMethods' => [$cash['code']],
+            // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 2): chuyển khoản / thẻ thu ngay + QR chờ tiền theo danh mục hình thức kéo từ kế toán (đóng góp)
+            'payMethods' => self::methods_of_kind(['transfer', 'card']),
+            'qrMethods' => self::methods_of_kind(['qr']),
             'minTotal' => 0,
         ];
         $res = TGS_POS_Order_Rules::check(self::rule_draft($draft), $ctx);
@@ -346,8 +414,9 @@ final class TGS_POS_Local_Orders
             'blog_id' => get_current_blog_id(),
             'user_id' => (int) $u->ID,
             'sale_source_name' => $source_name,
-            'payment_names' => ['cash' => $cash['name'], $cash['code'] => $cash['name']],
+            'payment_names' => self::payment_names($cash),
             'entity' => 'local_order',
+            'allow_awaiting' => true,
             'version' => 1,
         ]);
         if (is_wp_error($doc)) {
@@ -363,12 +432,14 @@ final class TGS_POS_Local_Orders
         // Số do WP cấp (ADR G0): kế toán giữ đúng số này khi nháp mang codeSource "wp" (open-ketoan NT-BH-140).
         $outbound['codeSource'] = 'wp';
         $hash = hash('sha256', (string) wp_json_encode($draft));
-        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $outbound, $now) {
+        $received = self::received($order, $cash['code']);
+        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $outbound, $now, $received, $cash) {
             $sale_id = (int) ($result['ledger_ids']['sale'] ?? 0);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('local_orders'), [
                 'order_id' => $id, 'idem_key' => $key, 'request_hash' => $hash, 'code' => $code, 'device_id' => $device,
                 'user_id' => get_current_user_id(), 'shift_id' => $shift_id, 'business_date' => $date, 'total' => (int) $order['total'],
-                'cash_in' => (int) $order['total'], 'ledger_sale_id' => $sale_id, 'response' => (string) wp_json_encode($response), 'created_at' => $now,
+                'cash_in' => (int) ($received[$cash['code']] ?? 0), 'status' => (string) $order['status'], 'payments' => (string) wp_json_encode($received),
+                'ledger_sale_id' => $sale_id, 'response' => (string) wp_json_encode($response), 'created_at' => $now,
             ]);
             if (!$ok) return new WP_Error('POS_LOCAL_ORDER_DB', 'Không ghi được đơn: ' . $wpdb->last_error, ['status' => 500]);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('outbox'), [

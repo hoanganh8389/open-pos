@@ -20,7 +20,7 @@ final class TGS_POS_Order_Mapper
 {
     /**
      * @param array $order Order (JSON đã giải mã)
-     * @param array $ctx   blog_id, user_id (thu ngân WP), sale_source_name, payment_names [code => tên], version, entity
+     * @param array $ctx   blog_id, user_id (thu ngân WP), sale_source_name, payment_names [code => tên], version, entity, allow_awaiting (G8 shop local)
      * @return array|WP_Error thân một chứng từ cho TGS_POS_Ledger_Mirror::apply
      */
     public static function to_mirror(array $order, array $ctx)
@@ -31,7 +31,9 @@ final class TGS_POS_Order_Mapper
         if ($id === '' || $code === '' || empty($order['lines']) && empty($order['zBill']['lines'])) {
             return new WP_Error('tgs_map_invalid', 'Đơn thiếu id / mã / dòng hàng', ['status' => 422]);
         }
-        if (($order['status'] ?? '') !== 'completed') {
+        // [2026-12-25 Võ Hoàng] G8 — đơn QR chờ tiền của shop local (ctx allow_awaiting) được ghi sổ để giữ tồn; đơn huỷ của shop local ghi để xoá phiếu; đơn kế toán vẫn chỉ ghi khi hoàn tất (đóng góp)
+        $st = (string) ($order['status'] ?? '');
+        if ($st !== 'completed' && !(in_array($st, ['awaiting_payment', 'cancelled'], true) && !empty($ctx['allow_awaiting']))) {
             return new WP_Error('tgs_map_not_completed', 'Chỉ ghi đơn đã hoàn tất (đơn chờ QR chưa ghi)', ['status' => 409]);
         }
         $blog_id = (int) ($ctx['blog_id'] ?? get_current_blog_id());
@@ -276,6 +278,13 @@ final class TGS_POS_Order_Mapper
         } elseif ($mode !== 'credit') {
             $parts[] = ['method' => $mode, 'amount' => (float) $order['total']];
         }
+        // [2026-12-25 Võ Hoàng] G8: đơn chờ trả tiền QR (đơn gốc WP của shop local) — phần QR chưa về không ghi phiếu thu; xác nhận đã nhận
+        // tiền thì đơn ghi lại (phiên bản sau) có phiếu thu QR. Như kế toán NT-BH-057: thu tiền QR ghi lúc xác nhận (đóng góp)
+        if (($order['status'] ?? '') === 'awaiting_payment') {
+            $qr = [];
+            foreach ((array) ($order['qr']['parts'] ?? []) as $x) $qr[(string) ($x['methodCode'] ?? '')] = true;
+            $parts = array_values(array_filter($parts, static function ($x) use ($qr, $mode) { return $mode !== 'qr' && !isset($qr[$x['method']]); }));
+        }
         $parts = array_values(array_filter($parts, static function ($x) { return $x['amount'] > 0; }));
         if (!$parts) return [['method' => 'cash', 'amount' => 0.0, 'receipt_method' => 'cash', 'label' => 'Tiền mặt', 'placeholder' => true]];
         $names = (array) ($ctx['payment_names'] ?? []);
@@ -315,7 +324,7 @@ final class TGS_POS_Order_Mapper
             'payment_receipts' => array_values($rows),
             'pending_payment_receipts' => [],
             'is_split_payment' => $split ? 1 : 0,
-            'payment_sync_status' => 'completed',
+            'payment_sync_status' => ($order['status'] ?? '') === 'awaiting_payment' ? 'pending' : 'completed',
         ];
         if (($p['mode'] ?? '') === 'credit') $meta['credit_sale'] = 1;
         $meta['checkout_token'] = (string) $order['id'];

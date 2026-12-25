@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkOrderDraft } from './orderRules'
-import { GOLDEN_COUNT, GOLDEN_MANUAL_COUNT, goldenCarts, type GoldenFile } from './orderRules.golden'
+import { GOLDEN_COUNT, GOLDEN_MANUAL_COUNT, GOLDEN_PAY_COUNT, goldenCarts, type GoldenFile } from './orderRules.golden'
 import { RULE_MESSAGES, ruleMessage } from './orderRules'
 
 // [2026-12-24 Võ Hoàng] G5 — cổng TG: bộ giỏ mẫu đóng băng phải ra đúng kết quả của luật TS hiện tại; PHP chạy cùng tệp ở
@@ -37,7 +37,7 @@ describe('giỏ mẫu luật kiểm đơn (TG)', () => {
   const golden = JSON.parse(readFileSync(FILE, 'utf8')) as GoldenFile
 
   it('đủ ~1.000 giỏ, bộ sinh tái lập đúng tệp đã đóng băng (không lẫn dữ liệu ngoài bộ sinh)', () => {
-    expect(golden.carts).toHaveLength(GOLDEN_COUNT + GOLDEN_MANUAL_COUNT)
+    expect(golden.carts).toHaveLength(GOLDEN_COUNT + GOLDEN_MANUAL_COUNT + GOLDEN_PAY_COUNT)
     const again = goldenCarts(golden.seed)
     expect(again.catalog).toEqual(golden.catalog)
     expect(again.carts.map((c) => c.draft)).toEqual(golden.carts.map((c) => c.draft))
@@ -70,6 +70,19 @@ describe('giỏ mẫu luật kiểm đơn (TG)', () => {
     expect(q.some((c) => manual(c) && !c.ctx.allowManual && c.expected.issues.some((i) => i.code === 'MANUAL_DISCOUNT'))).toBe(true)
     // Giảm 0đ / quà `tay:` có chương trình không phải giảm tay / quà tay: không cần quyền.
     expect(q.some((c) => !c.ctx.allowManual && c.expected.ok && c.draft.lines.some((l) => l.giftKey?.startsWith('tay:') || l.manualDiscount?.value === 0))).toBe(true)
+  })
+
+  // [2026-12-25 Võ Hoàng] G8: giỏ hình thức thu của shop local phủ QR chờ tiền, chia tiền có QR, hình thức không được dùng (đóng góp)
+  it('giỏ hình thức thu (G8): có QR trả hết, chia tiền có phần QR, chia CK / thẻ, và bị chặn khi danh mục không có hình thức', () => {
+    const p = golden.carts.filter((c) => c.id.startsWith('P'))
+    expect(p.some((c) => c.draft.payment.mode === 'qr' && c.expected.ok && c.expected.qrAmount === c.expected.total && c.expected.total > 0)).toBe(true)
+    expect(p.some((c) => c.draft.payment.mode === 'qr' && !c.ctx.qrMethods && c.expected.issues.some((i) => i.code === 'PAYMENT_METHOD_NOT_ALLOWED'))).toBe(true)
+    expect(p.some((c) => c.draft.payment.mode === 'split' && c.expected.ok && c.expected.qrAmount > 0 && c.expected.qrAmount < c.expected.total)).toBe(true)
+    expect(p.some((c) => c.draft.payment.mode === 'split' && c.expected.ok && c.expected.qrAmount === 0 && c.draft.payment.parts.some((x) => x.method === 'CK' || x.method === 'POS'))).toBe(true)
+    expect(p.some((c) => c.draft.payment.mode === 'split' && c.expected.issues.some((i) => i.code === 'PAYMENT_METHOD_NOT_ALLOWED'))).toBe(true)
+    expect(p.some((c) => c.expected.issues.some((i) => i.code === 'PAYMENT_MISMATCH'))).toBe(true)
+    // Giỏ cũ (trước G8, không khai qrMethods / payMethods): QR vẫn bị chặn như trước.
+    expect(golden.carts.filter((c) => c.id.startsWith('G') && c.draft.payment.mode === 'qr').every((c) => c.expected.issues.some((i) => i.code === 'PAYMENT_METHOD_NOT_ALLOWED') && c.expected.qrAmount === 0)).toBe(true)
   })
 
   it('câu báo: tệp cau-bao.json khớp bảng RULE_MESSAGES + cách ghép mã hàng (WP so cùng tệp)', () => {

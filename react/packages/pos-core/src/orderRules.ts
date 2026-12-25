@@ -72,6 +72,12 @@ export type RuleContext = {
   allowManual: boolean
   /** Mã hình thức thu được dùng (chế độ `local` trước G8: chỉ tiền mặt — chốt anh Hoàng 24/12). */
   cashMethods: readonly string[]
+  /**
+   * [2026-12-25 Võ Hoàng] G8: mã hình thức thu NGAY khác tiền mặt (chuyển khoản, thẻ) được dùng trong chia tiền; vắng = không có (đóng góp)
+   */
+  payMethods?: readonly string[]
+  /** G8: mã hình thức QR chờ tiền (như kế toán paymentKind 'qr'): trả hết bằng QR hoặc phần QR trong chia tiền → đơn chờ trả tiền. */
+  qrMethods?: readonly string[]
   /** Tổng tối thiểu của đơn (bootstrap.minTotal), 0 = không giới hạn. */
   minTotal: Vnd
 }
@@ -127,6 +133,9 @@ export type RuleResult = {
   total: Vnd
   /** Tiền thối (thu tiền mặt), 0 với hình thức khác. */
   change: Vnd
+  /** G8: phần QR chưa về tiền (như kế toán qrAmount) — > 0 thì đơn chờ trả tiền; các phần QR theo hình thức. */
+  qrAmount: Vnd
+  qrParts: { method: string; amount: Vnd }[]
 }
 
 /** Số dòng tối đa / số lượng tối đa một dòng — chặn đơn vô lý trước khi tính. */
@@ -248,6 +257,10 @@ export function checkOrderDraft(draft: RuleDraft, ctx: RuleContext): RuleResult 
   if (ctx.minTotal > 0 && total < ctx.minTotal) add('BELOW_MIN_TOTAL')
 
   let change = 0
+  let qrAmount = 0
+  let qrParts: { method: string; amount: Vnd }[] = []
+  const payMethods = ctx.payMethods ?? []
+  const qrMethods = ctx.qrMethods ?? []
   const p = draft.payment
   if (p.mode === 'cash') {
     if (!ctx.cashMethods.length) add('PAYMENT_METHOD_NOT_ALLOWED')
@@ -261,18 +274,25 @@ export function checkOrderDraft(draft: RuleDraft, ctx: RuleContext): RuleResult 
     let sum = 0
     let bad = false
     for (const part of parts) {
-      if (!ctx.cashMethods.includes(part.method)) add('PAYMENT_METHOD_NOT_ALLOWED')
+      const isQr = qrMethods.includes(part.method)
+      if (!ctx.cashMethods.includes(part.method) && !payMethods.includes(part.method) && !isQr) add('PAYMENT_METHOD_NOT_ALLOWED')
       if (seen.has(part.method) || !finite(part.amount) || part.amount <= 0) bad = true
       seen.add(part.method)
       sum += finite(part.amount) ? part.amount : 0
+      if (isQr && finite(part.amount) && part.amount > 0) qrParts.push({ method: part.method, amount: part.amount })
     }
     if (bad || !parts.length || sum !== total) add('PAYMENT_MISMATCH')
+    qrAmount = qrParts.reduce((t, x) => t + x.amount, 0)
+  } else if (p.mode === 'qr' && qrMethods.length) {
+    // G8: trả hết bằng QR (như kế toán: hình thức QR đầu danh mục, đơn chờ trả tiền).
+    qrAmount = total
+    qrParts = total > 0 ? [{ method: qrMethods[0]!, amount: total }] : []
   } else {
     // QR, ghi nợ: chưa có ở chế độ `local` (QR / chuyển khoản là G8; luật TGS không nợ).
     add('PAYMENT_METHOD_NOT_ALLOWED')
   }
 
-  return { ok: issues.length === 0, issues: dedupe(issues), lines, subtotal, taxTotal, total, change }
+  return { ok: issues.length === 0, issues: dedupe(issues), lines, subtotal, taxTotal, total, change, qrAmount, qrParts }
 }
 
 /** Bỏ mã lỗi trùng (cùng mã + cùng dòng + cùng mã hàng), giữ thứ tự gặp đầu tiên. */

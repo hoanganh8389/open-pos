@@ -161,6 +161,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
       const block = localRuleBlock(scopedDraft, cachedCatalog(data), {
         allowManual: data.manualPromo === true,
         cashMethods: data.paymentMethods.filter((m) => m.kind === 'cash').map((m) => m.code),
+        payMethods: data.paymentMethods.filter((m) => m.kind === 'transfer' || m.kind === 'card').map((m) => m.code), // G8
+        qrMethods: data.paymentMethods.filter((m) => m.kind === 'qr').map((m) => m.code), // G8
         minTotal: data.minTotal,
       })
       if (block) return void toast.error(block)

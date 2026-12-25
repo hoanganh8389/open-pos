@@ -334,6 +334,8 @@ if (file_exists($react_shell_file)) {
     // [2026-12-24 Võ Hoàng] G5 — ca bán + đơn bán ghi gốc ở WP cho shop nguồn `local` (sổ + hộp thư đi G6 một giao dịch) (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-shift.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-orders.php';
+    // [2026-12-25 Võ Hoàng] G8 — đơn QR chờ tiền của shop `local`: WP tự xác nhận khi khớp sao kê, xác nhận tay / huỷ / tạo mã mới (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-qr.php';
     // [2026-12-24 Võ Hoàng] G6 — hộp thư đi sang kế toán (đường gửi do cầu nối gắn) + đối soát hằng đêm của shop nguồn `local` (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-outbox.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-reconcile.php';

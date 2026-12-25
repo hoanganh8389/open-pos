@@ -37,7 +37,8 @@ export { localBusinessDate } from '@/core/businessDate'
 export function localPayBlock(tab: InvoiceTab, payment: PaymentDraft, vouchers: readonly string[] = []): string | null {
   if (tab.exchange) return 'Cửa hàng đang bán độc lập (đơn ghi ở website): đổi / hoàn hàng chưa làm được — chỉ bán mới.'
   if (vouchers.length || tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code))) return LOCAL_VOUCHER_MESSAGE
-  if (payment.mode !== 'cash') return 'Cửa hàng đang bán độc lập (đơn ghi ở website): chỉ thu tiền mặt — QR / chuyển khoản / nhiều hình thức chưa dùng được.'
+  // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 2): QR / chuyển khoản / nhiều hình thức đi WP — WP tự xác nhận QR khi khớp sao kê (đóng góp)
+  if (payment.mode !== 'cash' && payment.mode !== 'qr' && payment.mode !== 'split') return 'Cửa hàng đang bán độc lập (đơn ghi ở website): hình thức thu này chưa dùng được.'
   if ((payment.debt ?? 0) > 0) return 'Cửa hàng đang bán độc lập: không ghi nợ — khách trả đủ tiền mặt.'
   if (shipCollectAmount(tab, false) > 0) return 'Cửa hàng đang bán độc lập: không thu tiền ship thu hộ — chọn "Shop trả ship".'
   return null
@@ -59,7 +60,7 @@ export function ruleItemOf(p: Product): RuleItem {
 export function localRuleBlock(
   draft: OrderDraft,
   items: readonly Product[] | undefined,
-  opts: { allowManual: boolean; cashMethods: readonly string[]; minTotal: Vnd },
+  opts: { allowManual: boolean; cashMethods: readonly string[]; payMethods?: readonly string[]; qrMethods?: readonly string[]; minTotal: Vnd },
 ): string | null {
   if (!items) return null
   const bySku = new Map(items.map((p) => [p.sku, p]))
@@ -73,7 +74,7 @@ export function localRuleBlock(
   const src = draft as unknown as Record<string, unknown>
   const ruleDraft = { lines: draft.lines, payment: draft.payment, clientTotal: draft.clientTotal } as Record<string, unknown>
   for (const k of ['reservedCode', 'shipCollect', 'loyalty', 'giftEntitlements']) if (src[k] !== undefined && src[k] !== null) ruleDraft[k] = src[k]
-  const res = checkOrderDraft(ruleDraft as unknown as RuleDraft, { catalog, allowManual: opts.allowManual, cashMethods: opts.cashMethods, minTotal: opts.minTotal })
+  const res = checkOrderDraft(ruleDraft as unknown as RuleDraft, { catalog, allowManual: opts.allowManual, cashMethods: opts.cashMethods, payMethods: opts.payMethods ?? [], qrMethods: opts.qrMethods ?? [], minTotal: opts.minTotal })
   const first = res.issues[0]
   return res.ok || !first ? null : ruleMessage(first.code, first.sku ?? '')
 }

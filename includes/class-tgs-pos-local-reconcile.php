@@ -89,7 +89,7 @@ final class TGS_POS_Local_Reconcile
 
         if ($has_orders) {
             $rows = (array) $wpdb->get_results($wpdb->prepare(
-                "SELECT o.order_id, o.code, o.ledger_sale_id, l.local_ledger_id, l.is_deleted, b.outbox_id
+                "SELECT o.order_id, o.code, o.ledger_sale_id, o.status, l.local_ledger_id, l.is_deleted, b.outbox_id
                    FROM {$orders} o
               LEFT JOIN {$p}local_ledger l ON l.local_ledger_id = o.ledger_sale_id
               LEFT JOIN {$outbox} b ON b.topic = 'pos.order' AND b.ref_id = o.order_id
@@ -97,7 +97,9 @@ final class TGS_POS_Local_Reconcile
             ), ARRAY_A);
             $counts['orders'] = count($rows);
             foreach ($rows as $r) {
-                if (!$r['local_ledger_id'] || (int) $r['is_deleted'] === 1) $add('missing_ledger', ['orderId' => $r['order_id'], 'code' => $r['code']]);
+                // [2026-12-25 Võ Hoàng] G8: đơn QR đã huỷ thì phiếu bán đã xoá (đảo) — không phải thiếu sổ (đóng góp)
+                $cancelled = ($r['status'] ?? '') === 'cancelled';
+                if (!$cancelled && (!$r['local_ledger_id'] || (int) $r['is_deleted'] === 1)) $add('missing_ledger', ['orderId' => $r['order_id'], 'code' => $r['code']]);
                 if (!$r['outbox_id']) $add('missing_outbox', ['orderId' => $r['order_id'], 'code' => $r['code']]);
             }
         }
@@ -143,6 +145,12 @@ final class TGS_POS_Local_Reconcile
         // Chỉ shop đang `local`: shop `ketoan` thì máy bán tự gửi đơn dự phòng lên kế toán (D4), không qua hộp thư.
         if (TGS_POS_Local_Api::is_local()) {
             foreach (self::fallback_without_outbox() as $f) $add('fallback_missing_outbox', $f);
+        }
+        // [2026-12-25 Võ Hoàng] G8 — đơn QR còn chờ tiền / xác nhận tay mà không khớp sao kê (chốt anh Hoàng 25/12 ý 2) (đóng góp)
+        if (class_exists('TGS_POS_Local_Qr') && $has_orders) {
+            foreach (TGS_POS_Local_Qr::reconcile($date) as $kind => $list) {
+                foreach ($list as $row) $add($kind, $row);
+            }
         }
         $unused = class_exists('TGS_POS_Local_Sequence') && TGS_POS_Local_Api::has_table('code_ranges') ? TGS_POS_Local_Sequence::missing(5000) : [];
         $by = ['range_expired' => 0, 'reserved_unused' => 0];
