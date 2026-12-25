@@ -1,5 +1,5 @@
 import { applyLoyaltyVoucher, cartTotals, type CartTotals, type LoyaltyVoucher, type LinePolicyRef, type PolicyRef, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd } from '@tgs/pos-core'
-import type { ManualDiscount, OrderLineDraft, Product, PromotionSelection } from '@/api/types'
+import type { LineCombo, ManualDiscount, OrderLineDraft, Product, PromotionSelection } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { promoId } from './promoLookups'
 import { sendsTax } from '@/features/catalog/productUnits'
@@ -34,6 +34,8 @@ export type PricedLine = {
   policyRef?: LinePolicyRef
   /** NT-BH-064: lô được giảm + lô dự kiến cả dòng (Core) — máy chủ ghi lô lên phiếu bán. */
   lots?: { promoLots: LotPart[]; lotPlan: LotPart[] }
+  /** [2026-12-25 Võ Hoàng] NT-BH-144: bộ combo giá cố định dòng góp hàng vào (Core) — gửi `combo`, bill in "Combo <tên> × n"; không đổi tiền (đóng góp). */
+  combo?: LineCombo[]
   /** Tiền giảm của voucher đổi điểm chia vào dòng (gồm thuế, máy nối kế toán — NT-BH-020). Không gửi lên: máy chủ tự chia theo mã voucher. */
   voucherDiscount?: Vnd
   /** promotionId = 0: quà đổi điểm (giftKey lp:…). */
@@ -118,6 +120,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       promoDiscount: l.manualDiscount ? 0 : (outcome?.lineDiscounts[l.lineId] ?? 0),
       ...(!l.manualDiscount && core?.lines[l.lineId] ? { policyRef: core.lines[l.lineId] } : {}),
       ...(!l.manualDiscount && core?.lots?.[l.lineId] ? { lots: core.lots[l.lineId] } : {}),
+      ...(!l.manualDiscount && core?.combos?.[l.lineId]?.length ? { combo: core.combos[l.lineId] } : {}),
     })
   }
   for (const g of gifts) {
@@ -261,6 +264,8 @@ export function draftLines(priced: PricedTab, giftWarehouse?: string | null): Or
     ...(l.policyRef && l.promoDiscount > 0 && l.promoQty !== undefined ? { promoQty: l.promoQty } : {}),
     // [2026-11-29 02:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-064: dòng giảm theo lô gửi kèm lô Core đã tính (thu ngân không chọn lô) (đóng góp)
     ...(l.policyRef && l.promoDiscount > 0 && l.lots ? { promoLots: l.lots.promoLots, lotPlan: l.lots.lotPlan } : {}),
+    // [2026-12-25 Võ Hoàng] NGHIEM-THU — NT-BH-144: dòng thuộc bộ combo giá cố định — chỉ để in bill / truy vết (R-COMBO-4), tiền vẫn ở promoDiscount (đóng góp)
+    ...(l.policyRef && l.promoDiscount > 0 && l.combo?.length ? { combo: l.combo } : {}),
     ...(l.gift
       ? {
           isGift: true,

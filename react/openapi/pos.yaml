@@ -2705,6 +2705,12 @@ components:
           maxItems: 50
           description: 'NT-BH-064: lô dự kiến xuất của cả dòng (hạn gần trước) — đúng discounts[].plan Core trả.'
           items: { $ref: '#/components/schemas/LotPart' }
+        # [2026-12-25 Võ Hoàng] NT-BH-144: bộ combo giá cố định của dòng — chỉ để in bill / truy vết (R-COMBO-4), không đổi tiền (đóng góp)
+        combo:
+          type: array
+          maxItems: 20
+          description: 'NT-BH-144: dòng thuộc bộ nào của chương trình Combo giá cố định (sale.promo.combo@2) — chép detail.bundles Core trả. Chỉ để in bill "Combo <tên> × n" và truy vết; tiền giảm vẫn ở promoDiscount. Đơn cũ không có.'
+          items: { $ref: '#/components/schemas/LineCombo' }
 
     # [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 hạn mức số lượng quà / hàng được giảm (đóng góp)
     PromoLimit:
@@ -2722,6 +2728,17 @@ components:
           required: [remaining]
           properties:
             remaining: { type: [number, 'null'], minimum: 0, description: 'SL hàng còn được giảm (đơn vị gốc); null = không giới hạn' }
+
+    LineCombo:
+      type: object
+      description: 'NT-BH-144: một bộ combo giá cố định mà dòng góp hàng vào (định danh = mã chương trình + mã bộ, R-COMBO-2)'
+      required: [key, code, name, times]
+      properties:
+        key: { type: string, description: Mã chương trình bán (BH18) }
+        code: { type: string, maxLength: 32, description: Mã bộ trong chương trình }
+        name: { type: string, maxLength: 120, description: Tên bộ in trên bill }
+        times: { type: integer, minimum: 1, description: Số bộ của cả đơn }
+        qty: { type: number, minimum: 0, description: 'SL đơn vị nhỏ nhất của dòng thuộc bộ (phần dư bán giá thường)' }
 
     LotPart:
       type: object
