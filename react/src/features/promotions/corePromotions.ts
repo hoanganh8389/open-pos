@@ -38,17 +38,23 @@ export type CoreRefs = {
   zGifts?: Record<string, true>
   /** NT-BH-064: dòng giảm theo lô — lô được giảm + lô dự kiến cả dòng, gửi nguyên lên máy chủ (ghi lô trên phiếu bán). */
   lots?: Record<string, { promoLots: LotPart[]; lotPlan: LotPart[] }>
-  /** NT-BH-144: bộ combo giá cố định mỗi dòng góp hàng vào (theo lineId) — chỉ để in bill / truy vết, không đổi tiền. */
-  combos?: Record<string, LineCombo[]>
+  /** NT-BH-144: bộ combo giá cố định mỗi dòng góp hàng vào (theo lineId) — in bill / truy vết; `amount` để kẹp hạn mức theo trọn bộ. */
+  combos?: Record<string, PricedCombo[]>
 }
+
+/**
+ * [2026-12-25 Võ Hoàng] NT-BH-144 chốt 25/12 B2: bộ combo của dòng kèm `amount` = tiền giảm Core chia vào dòng cho bộ đó (detail.bundles[].lines[].amount).
+ * Chỉ dùng trên máy (kẹp hạn mức theo trọn bộ); dòng đơn gửi máy chủ bỏ `amount` (khuôn LineCombo không đổi) (đóng góp).
+ */
+export type PricedCombo = LineCombo & { amount?: number }
 
 // [2026-12-25 Võ Hoàng] NGHIEM-THU — NT-BH-144: Core trả `applied[].result.detail.bundles` của khuôn sale.promo.combo@2 — đọc ra bộ nào, mấy bộ,
 //   dòng nào góp hàng; máy bán không tự tính bộ (đóng góp)
-type CoreBundle = { code?: unknown; name?: unknown; times?: unknown; lines?: { lineKey?: unknown; qty?: unknown }[] }
+type CoreBundle = { code?: unknown; name?: unknown; times?: unknown; lines?: { lineKey?: unknown; qty?: unknown; amount?: unknown }[] }
 
 /** Bộ combo giá cố định theo dòng, từ các chương trình `sale.promo.combo@*` đã áp. Khuôn khác / thiếu chi tiết → rỗng. */
-export function comboLinesOf(applied: CoreEvaluate['applied'], keep?: ReadonlySet<string>): Record<string, LineCombo[]> {
-  const out: Record<string, LineCombo[]> = {}
+export function comboLinesOf(applied: CoreEvaluate['applied'], keep?: ReadonlySet<string>): Record<string, PricedCombo[]> {
+  const out: Record<string, PricedCombo[]> = {}
   for (const a of applied) {
     if (!a.ruleContract?.startsWith('sale.promo.combo@') || (keep && !keep.has(a.policyRef.key))) continue
     const bundles = (a.result?.detail as { bundles?: unknown } | undefined)?.bundles
@@ -60,7 +66,8 @@ export function comboLinesOf(applied: CoreEvaluate['applied'], keep?: ReadonlySe
       for (const l of b.lines) {
         if (typeof l.lineKey !== 'string') continue
         const qty = Number(l.qty)
-        ;(out[l.lineKey] ??= []).push({ key: a.policyRef.key, code: b.code, name, times, ...(qty > 0 ? { qty } : {}) })
+        const amount = Number(l.amount)
+        ;(out[l.lineKey] ??= []).push({ key: a.policyRef.key, code: b.code, name, times, ...(qty > 0 ? { qty } : {}), ...(Number.isFinite(amount) && amount >= 0 && l.amount !== undefined ? { amount } : {}) })
       }
     }
   }
