@@ -15,6 +15,9 @@
  *     hình thức kéo từ kế toán; có phần QR → đơn chờ trả tiền (awaiting_payment, TGS_POS_Local_Qr xác nhận / huỷ); voucher / đổi điểm chặn (ý 8); giảm tay / quà tay
  *     chỉ vai trò được cấp ở Mạng → POS React (TGS_POS_Local_Manual, chốt 04/12: không trần, lý do gõ tự do ≤ 200 ký tự, hạ quà bắt lý do).
  *     Lỗi → 422 mã luật đầu tiên + details.issues.
+ *  3b. Khuyến mại (G7): TGS_POS_Promo_Check tính lại bằng luật Core bản PHP trên chương trình đã kéo về bảng mạng — bản đổi → 422
+ *     PROMO_CHANGED; quà / tiền giảm vượt → 422 PROMO_INVALID; thiếu trường khách bắt buộc → 422 PROMO_CUSTOMER_REQUIRED. Trừ hạn mức
+ *     (TGS_POS_Promo_Store::consume) ở bước 6 CÙNG giao dịch; hết → 422 PROMO_QUOTA kèm phần còn lại, không ghi gì.
  *  4. Tồn: khoá từng mã (GET_LOCK theo thứ tự mã) rồi so tồn sổ (TGS_POS_Doc_Lap_Rest::stock_rows) — thiếu → 409 OUT_OF_STOCK
  *     (POS React chặn bán quá tồn, chốt 25/11).
  *  5. Số phiếu: số máy gửi (claim: đúng máy, còn hạn, chưa dùng) hoặc cấp ngay một số (issue_one) — không chặn bán vì số.
@@ -352,6 +355,14 @@ final class TGS_POS_Local_Orders
             $source_name = '';
         }
 
+        // [2026-12-25 Võ Hoàng] G7 — khuyến mãi tại chỗ: WP tính lại bằng luật Core bản PHP trên chương trình đã kéo về (TGS_POS_Promo_Check) (đóng góp)
+        $promo = self::promo_check($draft, $res, $branch, $date, $source);
+        if ($promo) return TGS_POS_Local_Api::fail($promo['code'], $promo['message'], $promo['status'], $promo['details']);
+        if (class_exists('TGS_POS_Promo_Store')) {
+            $shorts = TGS_POS_Promo_Store::shorts_for($branch, self::promo_lines($draft, $res));
+            if ($shorts) return TGS_POS_Local_Api::fail('PROMO_QUOTA', TGS_POS_Promo_Store::short_message($shorts, $branch), 422, $shorts);
+        }
+
         // Tồn: khoá từng mã theo thứ tự (hai đơn cùng mã không cùng thấy "còn đủ").
         $need = self::base_qty($draft['lines'], $res['lines']);
         $held = [];
@@ -433,7 +444,8 @@ final class TGS_POS_Local_Orders
         $outbound['codeSource'] = 'wp';
         $hash = hash('sha256', (string) wp_json_encode($draft));
         $received = self::received($order, $cash['code']);
-        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $outbound, $now, $received, $cash) {
+        $promo_lines = self::promo_lines($draft, $res);
+        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $outbound, $now, $received, $cash, $promo_lines, $branch) {
             $sale_id = (int) ($result['ledger_ids']['sale'] ?? 0);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('local_orders'), [
                 'order_id' => $id, 'idem_key' => $key, 'request_hash' => $hash, 'code' => $code, 'device_id' => $device,
@@ -448,12 +460,17 @@ final class TGS_POS_Local_Orders
                 'status' => 'pending', 'attempts' => 0, 'next_at' => $now, 'created_at' => $now,
             ]);
             if (!$ok) return new WP_Error('POS_OUTBOX_DB', 'Không ghi được hộp thư đi: ' . $wpdb->last_error, ['status' => 500]);
+            // [2026-12-25 Võ Hoàng] G7 — trừ hạn mức số lượng / chương trình bán ở sổ mạng CÙNG giao dịch (khoá dòng mức tới khi chốt); thiếu → huỷ cả đơn (đóng góp)
+            if ($promo_lines && class_exists('TGS_POS_Promo_Store')) {
+                $use = TGS_POS_Promo_Store::consume($branch, $promo_lines, 'pos:' . $id, ['source' => 'pos']);
+                if (!$use['ok']) return new WP_Error('PROMO_QUOTA', TGS_POS_Promo_Store::short_message($use['shorts'], $branch), ['status' => 422, 'details' => $use['shorts']]);
+            }
             return true;
         };
         $r = TGS_POS_Ledger_Mirror::apply($doc);
         if (is_wp_error($r)) {
             $d = $r->get_error_data();
-            return TGS_POS_Local_Api::fail($r->get_error_code(), $r->get_error_message(), is_array($d) && isset($d['status']) ? (int) $d['status'] : 500);
+            return TGS_POS_Local_Api::fail($r->get_error_code(), $r->get_error_message(), is_array($d) && isset($d['status']) ? (int) $d['status'] : 500, is_array($d) && isset($d['details']) ? $d['details'] : null);
         }
         if (!empty($r['skipped'])) {
             // Khoá pg:<id> đã có chứng từ (vd đơn dự phòng cùng id) mà chưa có dòng đơn gốc: không ghi đè, báo để đối chiếu.
@@ -461,6 +478,54 @@ final class TGS_POS_Local_Orders
         }
         do_action('tgs_pos_local_order_created', $order, $r['ledger_ids']);
         return TGS_POS_Local_Api::ok($response, 201);
+    }
+
+    /**
+     * G7: kiểm lại khuyến mại của đơn (chỉ khi đơn có dòng quà / dòng giảm theo chương trình). Bảng / lớp G7 chưa có → coi như không có
+     * chương trình nào (đơn mang chương trình sẽ bị PROMO_CHANGED, đơn không khuyến mại đi như cũ).
+     * @return array|null lỗi ['code', 'message', 'status', 'details'] hoặc null
+     */
+    public static function promo_check(array $draft, array $res, $branch, $date, $source)
+    {
+        if (!class_exists('TGS_POS_Promo_Check')) return null;
+        $ratio = [];
+        foreach ($res['lines'] as $l) $ratio[(string) $l['lineId']] = (float) $l['unitRatio'];
+        $has = false;
+        foreach ((array) $draft['lines'] as $l) {
+            if (is_array($l) && (TGS_POS_Promo_Check::is_program_gift($l) || TGS_POS_Promo_Check::is_program_discount($l))) { $has = true; break; }
+        }
+        if (!$has) return null;
+        $defs = class_exists('TGS_POS_Promo_Store') ? TGS_POS_Promo_Store::live_defs($date) : [];
+        // Kênh như máy bán (promoChannel): kênh đã chọn, chưa chọn = kênh đầu danh sách; không có danh sách → 'pos'.
+        $sources = class_exists('TGS_POS_Doc_Lap_Rest') ? TGS_POS_Doc_Lap_Rest::sale_sources() : [];
+        $channel = $source !== '' ? $source : (string) ($sources[0]['code'] ?? '');
+        $kind = '';
+        foreach ($sources as $s) if ($s['code'] === $channel) $kind = (string) ($s['kind'] ?? '');
+        try {
+            return TGS_POS_Promo_Check::check($draft, $ratio, $defs, [
+                'branch' => $branch, 'docDate' => $date, 'channel' => $channel, 'channelKind' => $kind,
+                'at' => ['time' => current_time('H:i'), 'weekday' => (int) current_time('N')],
+                'availability' => class_exists('TGS_POS_Promo_Store') ? TGS_POS_Promo_Store::availability_for($branch, $defs) : [],
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return ['code' => 'VALIDATION_ERROR', 'message' => $e->getMessage(), 'status' => 400, 'details' => ['field' => 'businessDate']];
+        }
+    }
+
+    /** Dòng đơn để trừ hạn mức (G7): dòng mang chương trình, kèm tỉ lệ ĐVT của luật. */
+    public static function promo_lines(array $draft, array $res)
+    {
+        $ratio = [];
+        foreach ($res['lines'] as $l) $ratio[(string) $l['lineId']] = (float) $l['unitRatio'];
+        $out = [];
+        foreach ((array) $draft['lines'] as $l) {
+            if (!is_array($l) || empty($l['policyRef']['key'])) continue;
+            if (class_exists('TGS_POS_Promo_Check') && !TGS_POS_Promo_Check::is_program_gift($l) && !TGS_POS_Promo_Check::is_program_discount($l)) continue;
+            $out[] = ['lineId' => (string) $l['lineId'], 'sku' => (string) $l['sku'], 'isGift' => !empty($l['isGift']), 'unitQty' => (float) $l['unitQty'],
+                'unitRatio' => $ratio[(string) $l['lineId']] ?? 1.0, 'promoDiscount' => (float) ($l['promoDiscount'] ?? 0),
+                'policyRef' => ['key' => (string) $l['policyRef']['key']]] + (isset($l['promoQty']) ? ['promoQty' => (float) $l['promoQty']] : []);
+        }
+        return $out;
     }
 
     /** Ghi chú dòng như kế toán lineNote (manual-promo.ts): máy gửi ghi chú riêng thì giữ; không thì "Quà ngoài CTKM: <lý do>" / "Giảm tay: <lý do>". */

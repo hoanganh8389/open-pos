@@ -22,6 +22,7 @@ if (!defined('ABSPATH')) {
 }
 
 require_once __DIR__ . '/class-tgs-pos-promo-store.php';
+require_once __DIR__ . '/class-tgs-pos-promo-check.php';
 
 final class TGS_POS_Promo_Rest
 {

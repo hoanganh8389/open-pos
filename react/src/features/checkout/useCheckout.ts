@@ -93,6 +93,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
         endCheckoutAttempt(tabId)
         // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D5): máy chủ chặn vì hết hạn mức → tải lại hạn mức, giỏ tự tính lại khuyến mại (đóng góp).
         if (isPromoLimitError(f.code, err instanceof ApiError ? err.details : undefined)) void queryClient.invalidateQueries({ queryKey: ['promo-limits'] })
+        // [2026-12-25 Võ Hoàng] G7: shop local — website báo chương trình đã đổi bản / khuyến mại không khớp → tải lại bộ chương trình, giỏ tự tính lại (đóng góp).
+        if (f.code === 'PROMO_CHANGED' || f.code === 'PROMO_INVALID') void queryClient.invalidateQueries({ queryKey: ['local-promotions'] })
         if (f.code === 'PRICE_CHANGED') {
           const catalog = posBranchScope(scope[1])
           void markCatalogOutdated(catalog).then(() => queryClient.invalidateQueries({ queryKey: ['catalog', 'snapshot', catalog] }))

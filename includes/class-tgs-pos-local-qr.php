@@ -212,6 +212,8 @@ final class TGS_POS_Local_Qr
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('outbox'), ['topic' => $topic, 'ref_id' => (string) $row['order_id'], 'ref_code' => (string) $order['code'],
                 'payload' => (string) wp_json_encode($payload, JSON_UNESCAPED_UNICODE), 'status' => 'pending', 'attempts' => 0, 'next_at' => $now, 'created_at' => $now]);
             if (!$ok) return new WP_Error('POS_OUTBOX_DB', 'Không ghi được hộp thư đi: ' . $wpdb->last_error, ['status' => 500]);
+            // Huỷ → trả lượt hạn mức khuyến mại đã trừ lúc bán (G7), như releaseUses của Core.
+            if ($topic === self::TOPIC_CANCEL && class_exists('TGS_POS_Promo_Store')) TGS_POS_Promo_Store::release('pos:' . $row['order_id']);
             return true;
         };
         $r = TGS_POS_Ledger_Mirror::apply($doc);

@@ -615,17 +615,7 @@ final class TGS_POS_Promo_Store
             return ['ok' => true, 'already' => true, 'shorts' => [], 'uses' => $need];
         }
         // Khoá mức của các mã (thứ tự mã cố định) → hai đơn cùng mã ở hai shop chạy nối tiếp, số tổng không vượt.
-        $states = self::states($branch, $keys, true);
-        $shorts = [];
-        foreach ($states as $s) {
-            foreach (self::KINDS as $kind) {
-                $k = $s[$kind];
-                $n = $need[$s['key']][$kind];
-                if ($k['remaining'] === null || $n <= 0 || $n <= $k['remaining'] + 1e-9) continue;
-                $shorts[] = ['policyKey' => $s['key'], 'kind' => $kind, 'remaining' => $k['remaining'], 'need' => $n, 'total' => $k['max']['total'], 'shop' => $k['max']['shop'], 'usedTotal' => $k['usedTotal'], 'usedShop' => $k['usedShop']];
-            }
-        }
-        usort($shorts, static function ($a, $b) { return TGS_POS_Promo_Js::locale_compare($a["policyKey"], $b["policyKey"]) ?: TGS_POS_Promo_Js::locale_compare($a["kind"], $b["kind"]); });
+        $shorts = self::shorts_of(self::states($branch, $keys, true), $need);
         if ($shorts && empty($opts['force'])) {
             if ($own) $wpdb->query('ROLLBACK');
             return ['ok' => false, 'shorts' => $shorts, 'uses' => $need];
@@ -650,6 +640,58 @@ final class TGS_POS_Promo_Store
         return ['ok' => true, 'shorts' => $shorts, 'uses' => $need];
     }
 
+    // [2026-12-25 Võ Hoàng] G8 — huỷ đơn chờ QR của shop local trả lượt hạn mức như releaseUses của Core khi huỷ đơn (đóng góp)
+    /**
+     * Trả lượt hạn mức đã trừ cho $ref (đơn huỷ). Gọi trong giao dịch của người gọi. Gọi lại → không trả hai lần.
+     * @return int số mã đã trả
+     */
+    public static function release($ref)
+    {
+        global $wpdb;
+        $ref = substr((string) $ref, 0, 100);
+        if ($ref === '' || !self::has_schema()) return 0;
+        $ust = self::table('uses');
+        $ut = self::table('used');
+        $rows = (array) $wpdb->get_results($wpdb->prepare("SELECT policy_key, branch_code, gift, discount_qty, program_qty FROM {$ust} WHERE ref_id = %s", $ref), ARRAY_A);
+        $now = self::now();
+        foreach ($rows as $r) {
+            foreach (['gift' => $r['gift'], 'discountQty' => $r['discount_qty'], 'program' => $r['program_qty']] as $kind => $n) {
+                if ((float) $n <= 0) continue;
+                $wpdb->query($wpdb->prepare("UPDATE {$ut} SET used = GREATEST(0, used - %f), updated_at = %s WHERE policy_key = %s AND kind = %s AND branch_code = %s",
+                    (float) $n, $now, $r['policy_key'], $kind, $r['branch_code']));
+            }
+        }
+        if ($rows) {
+            $wpdb->query($wpdb->prepare("DELETE FROM {$ust} WHERE ref_id = %s", $ref));
+            self::log('release', '', 0, ['ref' => $ref, 'keys' => array_column($rows, 'policy_key')], (string) $rows[0]['branch_code']);
+        }
+        return count($rows);
+    }
+
+    /** limitShorts của Core: phần vượt phần còn lại. */
+    private static function shorts_of(array $states, array $need)
+    {
+        $shorts = [];
+        foreach ($states as $s) {
+            foreach (self::KINDS as $kind) {
+                $k = $s[$kind];
+                $n = $need[$s['key']][$kind] ?? 0;
+                if ($k['remaining'] === null || $n <= 0 || $n <= $k['remaining'] + 1e-9) continue;
+                $shorts[] = ['policyKey' => $s['key'], 'kind' => $kind, 'remaining' => $k['remaining'], 'need' => $n, 'total' => $k['max']['total'], 'shop' => $k['max']['shop'], 'usedTotal' => $k['usedTotal'], 'usedShop' => $k['usedShop']];
+            }
+        }
+        usort($shorts, static function ($a, $b) { return TGS_POS_Promo_Js::locale_compare($a['policyKey'], $b['policyKey']) ?: TGS_POS_Promo_Js::locale_compare($a['kind'], $b['kind']); });
+        return $shorts;
+    }
+
+    /** Kiểm trước (không khoá) phần vượt hạn mức của đơn — để từ chối sớm, trước khi cấp số phiếu. Số chốt vẫn do consume() trong giao dịch. */
+    public static function shorts_for($branch, array $lines)
+    {
+        $need = self::qty_uses($lines);
+        if (!$need || !self::has_schema()) return [];
+        return self::shorts_of(self::states((string) $branch, array_keys($need)), $need);
+    }
+
     /** Mã là chương trình bán BH12 (có hạn mức theo shop đã kéo về). */
     private static function program_keys(array $keys)
     {
@@ -668,6 +710,37 @@ final class TGS_POS_Promo_Store
             return $s['policyKey'] . ' — ' . $label[$s['kind']] . ' còn ' . TGS_POS_Promo_Js::vnd($s['remaining']) . ', đơn ' . TGS_POS_Promo_Js::vnd($s['need']);
         }, $shorts);
         return 'Chương trình khuyến mại hết hạn mức số lượng ở ' . $branch . ': ' . implode('; ', $parts) . ' — tặng / giảm tới phần còn lại (hoặc bỏ khuyến mại đó) rồi thanh toán lại';
+    }
+
+    /**
+     * Đối soát đêm (G7) cho một shop — chỉ đọc. $orders: id đơn gốc WP → ['code', 'lines'] (đơn có dòng khuyến mại theo chương trình).
+     * @return array{promo_limit_gap: array, promo_limit_over: array, promo_use_missing: array}
+     */
+    public static function reconcile($branch, array $orders = [])
+    {
+        global $wpdb;
+        $out = ['promo_limit_gap' => [], 'promo_limit_over' => [], 'promo_use_missing' => []];
+        if (!self::has_schema() || (string) $branch === '') return $out;
+        $ut = self::table('used');
+        foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT policy_key, kind, used, ketoan_used, ketoan_at FROM {$ut} WHERE branch_code = %s AND ketoan_used IS NOT NULL AND ABS(used - ketoan_used) > 0.00001 ORDER BY policy_key, kind", $branch), ARRAY_A) as $r) {
+            $out['promo_limit_gap'][] = ['policyKey' => $r['policy_key'], 'kind' => $r['kind'], 'wpUsed' => (float) $r['used'], 'ketoanUsed' => (float) $r['ketoan_used'], 'ketoanAt' => (string) $r['ketoan_at']];
+        }
+        foreach (self::states((string) $branch) as $s) {
+            foreach (self::KINDS as $kind) {
+                $k = $s[$kind];
+                $over_shop = $k['max']['shop'] !== null && $k['usedShop'] > $k['max']['shop'] + 1e-9;
+                $over_total = $k['max']['total'] !== null && $k['usedTotal'] > $k['max']['total'] + 1e-9;
+                if ($over_shop || $over_total) $out['promo_limit_over'][] = ['policyKey' => $s['key'], 'kind' => $kind, 'usedShop' => $k['usedShop'], 'shopMax' => $k['max']['shop'], 'usedTotal' => $k['usedTotal'], 'totalMax' => $k['max']['total']];
+            }
+        }
+        if ($orders) {
+            $refs = array_map(static function ($id) { return 'pos:' . $id; }, array_keys($orders));
+            $have = array_flip((array) $wpdb->get_col($wpdb->prepare('SELECT DISTINCT ref_id FROM ' . self::table('uses') . ' WHERE ref_id IN (' . implode(',', array_fill(0, count($refs), '%s')) . ')', $refs)));
+            foreach ($orders as $id => $o) {
+                if (!isset($have['pos:' . $id])) $out['promo_use_missing'][] = ['orderId' => (string) $id, 'code' => $o['code'], 'keys' => array_values(array_unique(array_map(static function ($l) { return (string) $l['policyRef']['key']; }, $o['lines'])))];
+            }
+        }
+        return $out;
     }
 
     /** Trạng thái cho quản trị mạng: lần kéo gần nhất, số bản, nhật ký mới nhất. */

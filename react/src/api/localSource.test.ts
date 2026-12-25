@@ -34,7 +34,7 @@ describe('localRoute / localBlocked', () => {
   })
 
   it('chỉ các đường bán WP làm được đi WP; đường khác vẫn đi kế toán', () => {
-    for (const p of ['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/customers/lookup', '/pos/customers/check', '/pos/shifts/current']) expect(localRoute(p, 'GET', true)).toBe(true)
+    for (const p of ['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/customers/lookup', '/pos/customers/check', '/pos/shifts/current', '/pos/promotions', '/pos/promo/limits']) expect(localRoute(p, 'GET', true)).toBe(true)
     for (const p of ['/pos/orders', '/pos/sequences/reserve', '/pos/shifts/open', '/pos/shifts/close']) expect(localRoute(p, 'POST', true)).toBe(true)
     expect(localRoute('/pos/orders', 'GET', true)).toBe(false)
     expect(localRoute('/pos/promotions/evaluate', 'POST', true)).toBe(false)

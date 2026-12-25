@@ -153,7 +153,20 @@ try {
     check('tạo mã mới trong ngày → hạn mới ≈ bây giờ + 5 phút', $st === 200 && abs(strtotime($d['data']['qr']['expiresAt'] ?? '') - time() - 300) <= 2, "$st " . wp_json_encode($d));
     $sum = TGS_POS_Local_Shift::summary(['shift_id' => $o8['shiftId'], 'opened_at' => gmdate('Y-m-d H:i:s'), 'cashier' => 'x', 'opening_cash' => 0]);
     check('ca: đơn QR còn chờ chặn chốt ca (blockers awaiting_payment)', in_array($o8['code'], array_column($sum['blockers'], 'ref'), true), $sum['blockers']);
+    // Lượt hạn mức khuyến mại (G7) đã trừ cho đơn 808 — giả lập bằng dòng sổ hạn mức mã thử G8Q-KM.
+    $PS = 'TGS_POS_Promo_Store';
+    $PS::ensure_schema();
+    $br = (string) TGS_POS_Local_Api::branch_code();
+    $PU = $PS::table('uses'); $PD = $PS::table('used'); $PL = $PS::table('log');
+    $wpdb->query("DELETE FROM {$PU} WHERE policy_key = 'G8Q-KM'");
+    $wpdb->query("DELETE FROM {$PD} WHERE policy_key = 'G8Q-KM'");
+    $wpdb->insert($PU, ['ref_id' => 'pos:' . $id(808), 'policy_key' => 'G8Q-KM', 'branch_code' => $br, 'source' => 'pos', 'gift' => 2, 'discount_qty' => 0, 'program_qty' => 0, 'created_at' => current_time('mysql')]);
+    $wpdb->insert($PD, ['policy_key' => 'G8Q-KM', 'kind' => 'gift', 'branch_code' => $br, 'used' => 5, 'updated_at' => current_time('mysql')]);
     [$st, $d] = g5_rest('POST', "/pos/orders/{$id(808)}/cancel", ['reason' => 'Khách đổi ý']);
+    check('huỷ đơn chờ → trả lượt hạn mức khuyến mại đã trừ (5 − 2 = 3), xoá dòng lượt của đơn', (float) $wpdb->get_var("SELECT used FROM {$PD} WHERE policy_key = 'G8Q-KM'") === 3.0
+        && !(int) $wpdb->get_var("SELECT COUNT(*) FROM {$PU} WHERE policy_key = 'G8Q-KM'"));
+    $wpdb->query("DELETE FROM {$PD} WHERE policy_key = 'G8Q-KM'");
+    $wpdb->query("DELETE FROM {$PL} WHERE detail LIKE '%G8Q-KM%'");
     $live = array_filter($ledgers($o8['code']), static function ($l) { return (int) $l['is_deleted'] === 0; });
     check('huỷ đơn chờ → 200 cancelled; phiếu của đơn đã xoá; tồn nhả lại', $st === 200 && ($d['data']['status'] ?? '') === 'cancelled' && !$live && abs($stock('G5T-SP1') - $sp1) < 0.001, "$st " . wp_json_encode($live));
     $bc = $box($id(808), 'pos.cancel');
