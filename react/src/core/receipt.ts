@@ -18,7 +18,7 @@ export type ReceiptModel = {
   title: string
   meta: ReceiptRow[]
   /** `unit`: ĐVT lúc bán — SL và đơn giá in theo ĐVT này (POS cũ GIA_VA_DON_VI_TINH.md §6b). */
-  items: { name: string; sku: string; unit: string; qty: string; price: string; discount: string; total: string }[]
+  items: { name: string; sku: string; unit: string; qty: string; price: string; discount: string; total: string; combos?: string[] }[]
   summary: ReceiptRow[]
   payment: ReceiptRow[]
   /** Điểm thành viên của đơn (khách có hồ sơ điểm): tích, dùng, còn lại, voucher phát hành. Rỗng = không in. */
@@ -48,11 +48,25 @@ export type ReceiptCtx = {
   methodName?: (code: string) => string
 }
 
+// [2026-12-25 Võ Hoàng] NGHIEM-THU — NT-BH-144: bill in một dòng "Combo <tên bộ> × <số bộ>" cho mỗi bộ combo giá cố định đã áp — đặt dưới dòng hàng
+//   CUỐI CÙNG của bộ (đọc `lines[].combo`). Không in mã bộ như một mặt hàng, không đổi tiền / cột CK. Đơn không có combo → bill như cũ (đóng góp)
+/** Nhãn combo theo chỉ số dòng: mỗi bộ (mã chương trình + mã bộ) in một lần, dưới dòng cuối có bộ đó. */
+export function comboLabels(lines: readonly { combo?: { key: string; code: string; name: string; times: number }[] }[]): Map<number, string[]> {
+  const last = new Map<string, { at: number; label: string }>()
+  lines.forEach((l, i) => {
+    for (const c of l.combo ?? []) last.set(`${c.key}\u0000${c.code}`, { at: i, label: `Combo ${c.name} × ${formatQty(c.times)}` })
+  })
+  const out = new Map<number, string[]>()
+  for (const { at, label } of last.values()) out.set(at, [...(out.get(at) ?? []), label])
+  return out
+}
+
 export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
   const phone = ctx.store.phone?.trim() ?? ''
   const website = ctx.store.website?.trim() ?? ''
   let gross = 0
-  const items = order.lines.map((l) => {
+  const combos = comboLabels(order.lines)
+  const items = order.lines.map((l, i) => {
     // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: số lượng lẻ in đúng (0,3 không còn thành "0"), tiền dòng làm tròn đồng — mọi shop (đóng góp)
     const lineGross = Math.round(l.unitPrice * l.unitQty)
     const lineTotal = l.amount + l.taxAmount
@@ -65,6 +79,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
       price: formatVnd(l.unitPrice),
       discount: formatVnd(lineGross - lineTotal),
       total: formatVnd(lineTotal),
+      ...(combos.has(i) ? { combos: combos.get(i)! } : {}),
     }
   })
   const discount = gross - order.total
@@ -192,6 +207,7 @@ export const RECEIPT_CSS = `
 .receipt td { text-align: right; vertical-align: top; padding: 2px 0; }
 .receipt th + th, .receipt td + td { padding-left: 4px; white-space: nowrap; }
 .receipt .r-sub { font-size: 9px; }
+.receipt td.r-combo { text-align: left; font-style: italic; padding-top: 0; }
 .receipt .r-foot { text-align: center; font-size: 10px; margin-top: 4px; }
 .receipt .r-foot div + div { margin-top: 1px; }
 .receipt .r-foot > div { margin-bottom: 4px; }
@@ -203,7 +219,8 @@ export function renderReceiptHtml(m: ReceiptModel): string {
   const items = m.items
     .map(
       (i) =>
-        `<tr><td><div>${esc(i.name)}</div><div class="r-sub">${esc(i.sku)} · ${esc(i.unit)}</div></td><td>${i.qty}</td><td>${i.price}</td><td>${i.discount}</td><td>${i.total}</td></tr>`,
+        `<tr><td><div>${esc(i.name)}</div><div class="r-sub">${esc(i.sku)} · ${esc(i.unit)}</div></td><td>${i.qty}</td><td>${i.price}</td><td>${i.discount}</td><td>${i.total}</td></tr>` +
+        (i.combos ?? []).map((c) => `<tr><td class="r-combo" colspan="5">${esc(c)}</td></tr>`).join(''),
     )
     .join('')
   return `<div class="receipt">
