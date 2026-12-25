@@ -39,7 +39,7 @@ export function localPayBlock(tab: InvoiceTab, payment: PaymentDraft, vouchers: 
   if (vouchers.length || tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code))) return LOCAL_VOUCHER_MESSAGE
   // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 2): QR / chuyển khoản / nhiều hình thức đi WP — WP tự xác nhận QR khi khớp sao kê (đóng góp)
   if (payment.mode !== 'cash' && payment.mode !== 'qr' && payment.mode !== 'split') return 'Cửa hàng đang bán độc lập (đơn ghi ở website): hình thức thu này chưa dùng được.'
-  if ((payment.debt ?? 0) > 0) return 'Cửa hàng đang bán độc lập: không ghi nợ — khách trả đủ tiền mặt.'
+  if (('debt' in payment ? (payment.debt ?? 0) : 0) > 0) return 'Cửa hàng đang bán độc lập: không ghi nợ — khách trả đủ tiền mặt.'
   if (shipCollectAmount(tab, false) > 0) return 'Cửa hàng đang bán độc lập: không thu tiền ship thu hộ — chọn "Shop trả ship".'
   return null
 }

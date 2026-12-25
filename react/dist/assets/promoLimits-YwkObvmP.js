@@ -1,0 +1,1 @@
+var e=e=>typeof e==`number`&&Number.isFinite(e)?Math.max(0,Math.floor(e)):null;function t(t){return Array.isArray(t)?t.flatMap(t=>{let n=t;return!n||typeof n.policyKey!=`string`||!n.policyKey?[]:[{policyKey:n.policyKey,gift:{remaining:e(n.gift?.remaining)},discountQty:{remaining:e(n.discountQty?.remaining)}}]}):[]}export{t as n,e as t};
