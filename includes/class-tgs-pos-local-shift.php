@@ -90,12 +90,14 @@ final class TGS_POS_Local_Shift
         $debt = 0;
         $debt_n = 0;
         if (TGS_POS_Local_Api::has_table('local_orders')) {
-            foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT code, status, total, payments, cash_in FROM {$o} WHERE shift_id = %s AND status <> 'cancelled'", $row['shift_id']), ARRAY_A) as $r) {
+            $off = $wpdb->get_var($wpdb->prepare('SHOW COLUMNS FROM ' . $o . ' LIKE %s', 'offset_in')) ? 'offset_in' : '0 AS offset_in';
+            foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT code, status, total, payments, cash_in, {$off} FROM {$o} WHERE shift_id = %s AND status <> 'cancelled'", $row['shift_id']), ARRAY_A) as $r) {
                 if ($r['status'] === 'awaiting_payment') $blockers[] = ['kind' => 'awaiting_payment', 'ref' => (string) $r['code'], 'message' => 'Đơn ' . $r['code'] . ' còn chờ trả tiền'];
                 $pay = $r['payments'] === null ? [$m['code'] => (int) $r['cash_in']] : json_decode((string) $r['payments'], true); // đơn ghi trước G8: chỉ tiền mặt
                 foreach (is_array($pay) ? $pay : [] as $code => $amt) $by[(string) $code] = ($by[(string) $code] ?? 0) + (int) $amt;
                 // G8: đơn đã xong mà tiền thu < tổng = phần ghi nợ (công tắc BH17 sellOnCredit).
-                $left = $r['status'] === 'completed' && is_array($pay) ? (int) $r['total'] - (int) array_sum(array_map('intval', $pay)) : 0;
+                // G8: phần đối trừ của đơn đổi hàng (offset_in) không phải nợ.
+                $left = $r['status'] === 'completed' && is_array($pay) ? (int) $r['total'] - (int) array_sum(array_map('intval', $pay)) - (int) $r['offset_in'] : 0;
                 if ($left > 0) { $debt += $left; $debt_n++; }
             }
         }
@@ -104,6 +106,11 @@ final class TGS_POS_Local_Shift
         foreach ($by as $code => $amt) {
             if ($amt > 0) $by_payment[] = ['method' => (string) $code, 'name' => (string) ($names[$code] ?? $code), 'amount' => (int) $amt];
         }
+        // [2026-12-25 Võ Hoàng] G8 — phiếu trả gốc WP trong ca: số phiếu, tiền mặt hoàn khách (trừ vào tiền mặt phải có, như kế toán) (đóng góp)
+        $ret = TGS_POS_Local_Api::has_table('local_returns')
+            ? $wpdb->get_row($wpdb->prepare('SELECT COUNT(*) AS n, COALESCE(SUM(refund_cash), 0) AS cash FROM ' . TGS_POS_Local_Api::table('local_returns') . ' WHERE shift_id = %s', $row['shift_id']), ARRAY_A)
+            : ['n' => 0, 'cash' => 0];
+        $refunds = (int) $ret['cash'];
         $opening = (int) $row['opening_cash'];
         return [
             'id' => (string) $row['shift_id'],
@@ -114,9 +121,9 @@ final class TGS_POS_Local_Shift
             'total' => (int) $agg['total'],
             'byPayment' => $by_payment,
             'cashSales' => $cash,
-            'returnCount' => 0,
-            'cashRefunds' => 0,
-            'expectedCash' => $opening + $cash,
+            'returnCount' => (int) $ret['n'],
+            'cashRefunds' => $refunds,
+            'expectedCash' => $opening + $cash - $refunds,
             'debtSales' => $debt,
             'debtOrderCount' => $debt_n,
             'debtCollected' => [],

@@ -94,7 +94,7 @@ final class TGS_POS_Local_Reconcile
                 "SELECT o.order_id, o.code, o.ledger_sale_id, o.status, l.local_ledger_id, l.is_deleted, b.outbox_id
                    FROM {$orders} o
               LEFT JOIN {$p}local_ledger l ON l.local_ledger_id = o.ledger_sale_id
-              LEFT JOIN {$outbox} b ON b.topic = 'pos.order' AND b.ref_id = o.order_id
+              LEFT JOIN {$outbox} b ON b.topic IN ('pos.order', 'pos.exchange') AND b.ref_id = o.order_id
                   WHERE o.business_date = %s", $date
             ), ARRAY_A);
             $counts['orders'] = count($rows);

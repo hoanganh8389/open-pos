@@ -36,7 +36,7 @@ export { localBusinessDate } from '@/core/businessDate'
  */
 // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 4): ghi nợ theo công tắc BH17 đã kéo về (`allowDebt` = bootstrap features.sellOnCredit; TGS tắt) (đóng góp)
 export function localPayBlock(tab: InvoiceTab, payment: PaymentDraft, vouchers: readonly string[] = [], allowDebt = false): string | null {
-  if (tab.exchange) return 'Cửa hàng đang bán độc lập (đơn ghi ở website): đổi / hoàn hàng chưa làm được — chỉ bán mới.'
+  // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 3): đổi hàng đi WP (POST /pos/exchanges) — phần chênh không QR (exchangePayment), WP kiểm lại (đóng góp)
   if (vouchers.length || tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code))) return LOCAL_VOUCHER_MESSAGE
   // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 2): QR / chuyển khoản / nhiều hình thức đi WP — WP tự xác nhận QR khi khớp sao kê (đóng góp)
   if (payment.mode !== 'cash' && payment.mode !== 'qr' && payment.mode !== 'split') return 'Cửa hàng đang bán độc lập (đơn ghi ở website): hình thức thu này chưa dùng được.'

@@ -31,7 +31,7 @@ if (!defined('ABSPATH')) {
 final class TGS_POS_Ketoan_Guard
 {
     // [2026-12-24 Võ Hoàng] G5 — local_order: đơn ghi gốc ở WP của shop nguồn local (đóng góp)
-    const POS_ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order', 'local_order'];
+    const POS_ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order', 'local_order', 'local_return']; // G8: local_return = phiếu trả / đổi gốc WP
     const KETOAN_ENTITIES = ['manual_sale', 'manual_return'];
 
     const R_CROSS = 'cross-source';

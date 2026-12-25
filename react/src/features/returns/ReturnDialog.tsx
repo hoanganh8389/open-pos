@@ -115,6 +115,8 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
   const approvalOk = !needApproval || approved !== null
   const canRequest = needApproval && !blocked && (!pendingReq || pendingReq.status === 'rejected')
   const reqLabel = crossNeed ? 'trả / đổi khác shop' : 'trả quá hạn'
+  // [2026-12-25 Võ Hoàng] G8 — đơn gốc WP (shop bán độc lập): người duyệt là người được giao ở trang "Duyệt trả / đổi" của shop (đóng góp)
+  const approver = (info.data as { source?: string } | undefined)?.source === 'wp-local' ? 'người được giao duyệt (trang Duyệt trả / đổi)' : 'kế toán trưởng'
   const [requesting, setRequesting] = useState(false)
 
   const pickedLines = () => picked.map((l) => ({ lineId: l.lineId, qty: effQty(l.lineId), condition: condOf(l.lineId) }))
@@ -141,7 +143,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
         id: uuidv7(), orderId, lines: pickedLines(), refundMethod, reason: reason.trim(), ...(note.trim() ? { note: note.trim() } : {}),
       }
       await request<ReturnApprovalRequest>('/pos/return-approvals', { method: 'POST', body, idempotencyKey: uuidv7() })
-      toast.success(`Đã gửi yêu cầu ${reqLabel} — chờ kế toán trưởng duyệt.`)
+      toast.success(`Đã gửi yêu cầu ${reqLabel} — chờ ${approver} duyệt.`)
       await info.refetch()
     } catch (e) {
       toast.error(e instanceof ApiError ? (returnErrorMessage(e.code, e.details) ?? e.message) : 'Không gửi được yêu cầu, thử lại.')
@@ -154,7 +156,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
     if (blocked) return
     if (!picked.length) return void toast.error('Chọn hàng khách trả.')
     if (!reasonText) return void toast.error('Nhập lý do đổi.')
-    if (!approvalOk) return void toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ kế toán trưởng duyệt.`)
+    if (!approvalOk) return void toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ ${approver} duyệt.`)
     // Giỏ phải nạp xong trước khi mở hoá đơn đổi hàng — không thì giỏ đã lưu nạp sau đè mất hoá đơn này.
     await hydrateCart()
     useCart.getState().startExchange({ returnDraft: draftFor('doi_tru'), credit: total, orderCode: info.data?.order.code ?? '' })
@@ -168,7 +170,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
     if (blocked) return
     if (!picked.length) return void toast.error('Chọn số lượng cần hoàn.')
     if (!reasonText) return void toast.error('Nhập lý do hoàn.')
-    if (!approvalOk) return void toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ kế toán trưởng duyệt.`)
+    if (!approvalOk) return void toast.error(`Cần duyệt: gửi yêu cầu ${reqLabel}, chờ ${approver} duyệt.`)
     setSending(true)
     try {
       const body = draftFor(refundMethod)
@@ -214,7 +216,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
           {crossNotice}
         </p>
       )}
-      {needApproval && !blocked && <ApprovalStatus request={pendingReq} approved={approved} label={reqLabel} onRefresh={() => void info.refetch()} />}
+      {needApproval && !blocked && <ApprovalStatus request={pendingReq} approved={approved} label={reqLabel} approver={approver} onRefresh={() => void info.refetch()} />}
       {info.data?.warnings.map((w) => (
         <p key={w} role="note" className="rounded-md bg-warning/20 px-3 py-2 text-sm">
           {w}
@@ -337,7 +339,7 @@ function ReturnForm({ orderId, onClose, onDone }: { orderId: string; onClose: ()
 }
 
 /** Trạng thái yêu cầu trả quá hạn (NT-BH-030) / trả, đổi khác shop (NT-BH-070): chưa gửi / chờ duyệt / đã duyệt / bị từ chối kèm lý do. */
-function ApprovalStatus({ request, approved, label, onRefresh }: { request: ReturnApprovalRequest | null; approved: ReturnApprovalRequest | null; label: string; onRefresh: () => void }) {
+function ApprovalStatus({ request, approved, label, approver = 'kế toán trưởng', onRefresh }: { request: ReturnApprovalRequest | null; approved: ReturnApprovalRequest | null; label: string; approver?: string; onRefresh: () => void }) {
   if (approved) {
     return (
       <p role="status" className="rounded-md bg-success/15 px-3 py-2 text-sm">
@@ -348,7 +350,7 @@ function ApprovalStatus({ request, approved, label, onRefresh }: { request: Retu
   if (request?.status === 'pending') {
     return (
       <div role="status" className="flex items-center gap-2 rounded-md bg-warning/20 px-3 py-2 text-sm">
-        <span className="mr-auto">Đã gửi yêu cầu {label} — chờ kế toán trưởng duyệt. Chưa duyệt thì không hoàn tất được phiếu.</span>
+        <span className="mr-auto">Đã gửi yêu cầu {label} — chờ {approver} duyệt. Chưa duyệt thì không hoàn tất được phiếu.</span>
         <Button size="sm" variant="outline" onClick={onRefresh}>
           Kiểm tra lại
         </Button>
@@ -363,8 +365,8 @@ function ApprovalStatus({ request, approved, label, onRefresh }: { request: Retu
         </p>
       )}
       <p>
-        {label === 'trả quá hạn' ? 'Quá hạn đổi trả' : 'Shop này không nhận trả / đổi hàng shop khác'}: chọn hàng, ghi lý do rồi bấm "Gửi yêu cầu {label}" — kế toán
-        trưởng duyệt xong mới hoàn / đổi được.
+        {label === 'trả quá hạn' ? 'Quá hạn đổi trả' : 'Shop này không nhận trả / đổi hàng shop khác'}: chọn hàng, ghi lý do rồi bấm "Gửi yêu cầu {label}" — {approver}
+        duyệt xong mới hoàn / đổi được.
       </p>
     </div>
   )

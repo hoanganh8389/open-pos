@@ -7,7 +7,7 @@ vi.mock('@/infrastructure/posBoot', async importOriginal => ({
   BOOT: { basename: '/pos', sourceMode: 'local', wpRest: '/wp-json/', wpNonce: 'nonce-1', blogId: 2 },
 }))
 
-import { ApiError, LOCAL_SOURCE, LOCAL_VOUCHER_MESSAGE, WP_POS_BASE, api, localBlocked, localRoute } from './client'
+import { ApiError, LOCAL_ORDER_NOT_FOUND, LOCAL_SOURCE, LOCAL_VOUCHER_MESSAGE, WP_POS_BASE, api, localBlocked, localFallsBack, localRoute } from './client'
 import { useSession } from './session'
 import { kvKey } from '@/features/fallback/codePool'
 import { canMirrorFallback } from '@/application/fallbackStore'
@@ -38,7 +38,15 @@ describe('localRoute / localBlocked', () => {
     for (const p of ['/pos/orders', '/pos/sequences/reserve', '/pos/shifts/open', '/pos/shifts/close']) expect(localRoute(p, 'POST', true)).toBe(true)
     expect(localRoute('/pos/orders', 'GET', true)).toBe(false)
     expect(localRoute('/pos/promotions/evaluate', 'POST', true)).toBe(false)
-    expect(localRoute('/pos/returns', 'POST', true)).toBe(false)
+    // G8 (chốt 25/12 ý 3): hoàn / đổi / xin duyệt trả muộn + tra đơn gốc đi WP; WP không có đơn → kế toán (localFallsBack)
+    for (const p of ['/pos/returns', '/pos/return-approvals', '/pos/exchanges']) {
+      expect(localRoute(p, 'POST', true)).toBe(true)
+      expect(localRoute(p, 'POST', false)).toBe(false)
+    }
+    expect(localRoute('/pos/orders/lookup', 'GET', true)).toBe(true)
+    expect(localRoute('/pos/orders/0193f6d2-1111-7000-8000-000000000001/returnable', 'GET', true)).toBe(true)
+    expect(localRoute('/pos/orders/../x/returnable', 'GET', true)).toBe(false)
+    expect(localRoute('/pos/return-approvals/a1', 'GET', true)).toBe(false)
     expect(localRoute('/pos/customers/check', 'GET', false)).toBe(false)
     // G8: đơn QR chờ tiền của shop local — xác nhận / tạo mã mới / huỷ đi WP; id lạ / đường khác vẫn đi kế toán.
     const oid = '0193f6d2-1111-7000-8000-000000000001'
@@ -92,6 +100,31 @@ describe('send() khi nguồn local', () => {
   })
 })
 
+describe('G8 hoàn / đổi: WP không có đơn gốc → hỏi kế toán', () => {
+  it('404 POS_LOCAL_ORDER_NOT_FOUND ở WP → gửi lại kế toán với JWT', async () => {
+    fetchMock.mockResolvedValueOnce(errorResponse(404, LOCAL_ORDER_NOT_FOUND))
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, data: { id: 'o9' } }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    await api.get('/pos/orders/lookup', { code: 'X.BL00001' }).catch(() => null)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const [u1, i1] = fetchMock.mock.calls[0] as [string, RequestInit & { headers: Record<string, string> }]
+    const [u2, i2] = fetchMock.mock.calls[1] as [string, RequestInit & { headers: Record<string, string> }]
+    expect(u1).toContain('/wp-json/tgs-pos/v1/pos/orders/lookup')
+    expect(i1.headers.Authorization).toBeUndefined()
+    expect(u2).not.toContain('/wp-json/')
+    expect(i2.headers.Authorization).toBe('Bearer jwt-ketoan')
+  })
+
+  it('lỗi khác (409 hết hạn, 404 mã khác) → không gửi lại', () => {
+    const nf = new ApiError(404, { code: LOCAL_ORDER_NOT_FOUND, message: 'x' })
+    expect(localFallsBack('/pos/returns', nf, true)).toBe(true)
+    expect(localFallsBack('/pos/orders/o1/returnable', nf, true)).toBe(true)
+    expect(localFallsBack('/pos/returns', nf, false)).toBe(false)
+    expect(localFallsBack('/pos/orders', nf, true)).toBe(false)
+    expect(localFallsBack('/pos/returns', new ApiError(404, { code: 'NOT_FOUND', message: 'x' }), true)).toBe(false)
+    expect(localFallsBack('/pos/returns', new ApiError(409, { code: LOCAL_ORDER_NOT_FOUND, message: 'x' }), true)).toBe(false)
+  })
+})
+
 describe('khuyến mại / dải số / bản dự phòng khi local', () => {
   it('kế toán không trả lời → không dùng kết quả khuyến mại đã nhớ (chốt 24/12 ý 2), câu báo riêng', async () => {
     expect(await recallPromo({ docDate: '2026-12-24', branchCode: 'CNTES', lines: [] }, Date.now(), true)).toBeNull()
@@ -130,6 +163,7 @@ describe('localPayBlock', () => {
     expect(localPayBlock(tab(), { ...cash, debt: 1_000 })).toContain('không ghi nợ')
     // G8: công tắc BH17 sellOnCredit đã kéo về bật (Ớt Chuông) → máy cho ghi nợ, luật (khách đủ tên + SĐT, tiền + nợ = phải trả) kiểm ở localRuleBlock + WP
     expect(localPayBlock(tab(), { ...cash, debt: 1_000 }, [], true)).toBeNull()
-    expect(localPayBlock(tab({ exchange: {} } as never), cash)).toContain('đổi / hoàn')
+    // G8 (chốt 25/12 ý 3): đổi hàng đi WP (phần đối trừ kiểm ở localRuleBlock + WP) → không chặn ở đây
+    expect(localPayBlock(tab({ exchange: {} } as never), cash)).toBeNull()
   })
 })

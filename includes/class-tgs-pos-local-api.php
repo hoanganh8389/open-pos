@@ -24,7 +24,7 @@ final class TGS_POS_Local_Api
 {
     const NS = 'tgs-pos/v1';
     /** Tăng khi đổi lược đồ bảng G5 (dbDelta chạy lại một lần). */
-    const SCHEMA_VERSION = '2026-12-25.1'; // .3: outbox.waits (lượt chờ kế toán, không tính vào MAX_ATTEMPTS); 12-25.1: local_orders.status + payments (G8 QR)
+    const SCHEMA_VERSION = '2026-12-25.2'; // 12-25.2: local_returns + return_approvals + local_orders.offset_in (G8 hoàn / đổi); .3: outbox.waits (lượt chờ kế toán, không tính vào MAX_ATTEMPTS); 12-25.1: local_orders.status + payments (G8 QR)
     const SCHEMA_OPTION = 'tgs_pos_local_schema';
     const ERR_SOURCE = 'POS_SOURCE_KETOAN';
 
@@ -186,6 +186,7 @@ final class TGS_POS_Local_Api
                 business_date date NOT NULL,
                 total bigint NOT NULL DEFAULT 0,
                 cash_in bigint NOT NULL DEFAULT 0,
+                offset_in bigint NOT NULL DEFAULT 0,
                 status varchar(20) NOT NULL DEFAULT 'completed',
                 payments text NULL,
                 ledger_sale_id bigint unsigned NOT NULL DEFAULT 0,
@@ -214,6 +215,57 @@ final class TGS_POS_Local_Api
                 PRIMARY KEY  (outbox_id),
                 UNIQUE KEY topic_ref (topic, ref_id),
                 KEY status_next (status, next_at)
+            ) {$c};",
+            // [2026-12-25 Võ Hoàng] G8 — phiếu trả / đổi ghi gốc ở WP (TGS_POS_Local_Returns): một id phiếu một dòng, gửi trùng trả lại phản hồi cũ (đóng góp)
+            "CREATE TABLE {$t('local_returns')} (
+                return_id varchar(64) NOT NULL,
+                request_hash char(64) NOT NULL DEFAULT '',
+                code varchar(32) NOT NULL,
+                order_id varchar(64) NOT NULL,
+                exchange_order_id varchar(64) NOT NULL DEFAULT '',
+                approval_id varchar(64) NOT NULL DEFAULT '',
+                user_id bigint unsigned NOT NULL DEFAULT 0,
+                shift_id varchar(64) NOT NULL DEFAULT '',
+                business_date date NOT NULL,
+                refund_method varchar(32) NOT NULL DEFAULT '',
+                refund_total bigint NOT NULL DEFAULT 0,
+                refund_cash bigint NOT NULL DEFAULT 0,
+                line_items longtext NOT NULL,
+                ledger_return_id bigint unsigned NOT NULL DEFAULT 0,
+                response longtext NOT NULL,
+                created_at datetime NOT NULL,
+                PRIMARY KEY  (return_id),
+                UNIQUE KEY code (code),
+                KEY order_id (order_id),
+                KEY shift_id (shift_id),
+                KEY business_date (business_date)
+            ) {$c};",
+            // G8 — yêu cầu trả quá hạn ở shop nguồn `local`: người có vai trò duyệt (TGS_POS_Local_Return_Approvers), không phải người gửi.
+            "CREATE TABLE {$t('return_approvals')} (
+                approval_id varchar(64) NOT NULL,
+                request_hash char(64) NOT NULL DEFAULT '',
+                order_id varchar(64) NOT NULL,
+                status varchar(16) NOT NULL DEFAULT 'pending',
+                line_items longtext NOT NULL,
+                refund_method varchar(32) NOT NULL DEFAULT '',
+                refund_total bigint NOT NULL DEFAULT 0,
+                reason varchar(500) NOT NULL DEFAULT '',
+                note text NULL,
+                deadline date NULL,
+                snapshot longtext NOT NULL,
+                requested_by bigint unsigned NOT NULL DEFAULT 0,
+                requested_name varchar(191) NOT NULL DEFAULT '',
+                requested_at datetime NOT NULL,
+                decided_by bigint unsigned NOT NULL DEFAULT 0,
+                decided_name varchar(191) NOT NULL DEFAULT '',
+                decided_at datetime NULL,
+                decision_note varchar(500) NOT NULL DEFAULT '',
+                reject_reason varchar(500) NOT NULL DEFAULT '',
+                return_id varchar(64) NOT NULL DEFAULT '',
+                used_at datetime NULL,
+                PRIMARY KEY  (approval_id),
+                KEY order_status (order_id, status),
+                KEY status (status)
             ) {$c};",
             // Ca bán của shop nguồn `local` (chốt 24/12 ý 5: chốt ca ở WP). open_slot = 1 khi mở, NULL khi đã chốt: khoá duy nhất → một ca mở / shop.
             "CREATE TABLE {$t('shifts')} (

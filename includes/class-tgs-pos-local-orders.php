@@ -65,12 +65,22 @@ final class TGS_POS_Local_Orders
         } elseif ($mode === 'split') {
             foreach ((array) ($p['parts'] ?? []) as $x) {
                 if (isset($qr[(string) $x['method']]) && !$qr_paid) continue;
+                if (TGS_POS_Return_Rules::is_offset((string) $x['method'])) continue; // G8: phần đối trừ của đổi hàng không phải tiền thu
                 $out[(string) $x['method']] = ($out[(string) $x['method']] ?? 0) + (int) $x['amount'];
             }
         } elseif ($mode === 'qr' && $qr_paid) {
             foreach ((array) ($order['qr']['parts'] ?? []) as $x) $out[(string) $x['methodCode']] = (int) $x['amount'];
         }
         return array_filter($out, static function ($v) { return $v > 0; });
+    }
+
+    /** G8: phần đối trừ (doi_tru) của đơn đổi hàng. */
+    public static function offset_of(array $order)
+    {
+        $n = 0;
+        if ((string) ($order['payment']['mode'] ?? '') !== 'split') return 0;
+        foreach ((array) ($order['payment']['parts'] ?? []) as $x) if (TGS_POS_Return_Rules::is_offset((string) ($x['method'] ?? ''))) $n += (int) $x['amount'];
+        return $n;
     }
 
     /** G8: tên hình thức theo mã (danh mục kéo từ kế toán) cho bản sao sổ. */
@@ -313,6 +323,38 @@ final class TGS_POS_Local_Orders
         }
     }
 
+    /**
+     * [2026-12-25 Võ Hoàng] G8 — đơn mới của đổi hàng (TGS_POS_Local_Returns::rest_exchange): cùng đường ghi đơn, thêm phần đối trừ = tiền hàng
+     * trả; phiếu trả ghi CÙNG giao dịch ($exchange['write']); hộp thư đi một dòng pos.exchange (thay pos.order). Phản hồi { return, order } (đóng góp)
+     */
+    public static function create_exchange(array $draft, $device, $key, array $exchange)
+    {
+        $id = (string) ($draft['id'] ?? '');
+        $date = TGS_POS_Local_Api::date_or_empty($draft['businessDate'] ?? '');
+        if ($date === '') return TGS_POS_Local_Api::fail('VALIDATION_ERROR', 'Ngày bán không hợp lệ.', 400, ['field' => 'order.businessDate']);
+        if (!isset($draft['lines']) || !is_array($draft['lines']) || !$draft['lines'] || !isset($draft['payment']) || !is_array($draft['payment'])) {
+            return TGS_POS_Local_Api::fail('VALIDATION_ERROR', 'Thiếu dòng hàng / thanh toán của đơn mới.', 400);
+        }
+        foreach ($draft['lines'] as $l) {
+            if (!is_array($l) || !is_string($l['lineId'] ?? null) || !is_string($l['sku'] ?? null) || !is_string($l['unitName'] ?? null)) {
+                return TGS_POS_Local_Api::fail('VALIDATION_ERROR', 'Dòng hàng thiếu lineId / sku / unitName.', 400, ['field' => 'order.lines']);
+            }
+        }
+        global $wpdb;
+        $lock = 'tgs_pos_order_' . get_current_blog_id() . '_' . md5($id);
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, self::LOCK_WAIT)) !== 1) {
+            return TGS_POS_Local_Api::fail('IN_PROGRESS', 'Đơn đang được ghi ở yêu cầu khác — thử lại sau giây lát.', 409);
+        }
+        try {
+            if ($wpdb->get_var($wpdb->prepare('SELECT 1 FROM ' . TGS_POS_Local_Api::table('local_orders') . ' WHERE order_id = %s', $id))) {
+                return TGS_POS_Local_Api::fail('CONFLICT', 'Id đơn mới đã dùng cho đơn khác — lập lại hoá đơn đổi hàng.', 409, ['reason' => 'POS_ORDER_ID_REUSED']);
+            }
+            return self::create_locked($draft, $id, $date, (string) $device, (string) $key, $exchange);
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+    }
+
     private static function replay($id)
     {
         global $wpdb;
@@ -322,10 +364,10 @@ final class TGS_POS_Local_Orders
         return TGS_POS_Local_Api::ok(is_array($data) ? $data : [], 200, ['Idempotent-Replayed' => 'true']);
     }
 
-    private static function create_locked(array $draft, $id, $date, $device, $key)
+    private static function create_locked(array $draft, $id, $date, $device, $key, ?array $exchange = null)
     {
         global $wpdb;
-        $again = self::replay($id);
+        $again = $exchange ? null : self::replay($id);
         if ($again) return $again;
 
         $branch = TGS_POS_Local_Api::branch_code();
@@ -361,7 +403,7 @@ final class TGS_POS_Local_Orders
                 : (bool) apply_filters('tgs_pos_local_allow_manual', false, get_current_user_id()),
             'cashMethods' => [$cash['code']],
             // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 2): chuyển khoản / thẻ thu ngay + QR chờ tiền theo danh mục hình thức kéo từ kế toán (đóng góp)
-            'payMethods' => self::methods_of_kind(['transfer', 'card']),
+            'payMethods' => array_merge(self::methods_of_kind(['transfer', 'card']), $exchange ? [(string) $exchange['offset']] : []), // G8: đổi hàng thêm phần đối trừ
             'qrMethods' => self::methods_of_kind(['qr']),
             'minTotal' => 0,
             // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 4): ghi nợ theo công tắc BH17 sellOnCredit đã kéo về; kế toán sập → bản kéo cuối; chưa kéo bao giờ = tắt (đóng góp)
@@ -378,6 +420,24 @@ final class TGS_POS_Local_Orders
                 if ($i['code'] === $first['code'] && isset($i['sku'])) $items[] = ['sku' => (string) $i['sku'], 'lineId' => (string) ($i['lineId'] ?? '')];
             }
             return TGS_POS_Local_Api::fail((string) $first['code'], self::rule_message((string) $first['code'], $first['sku'] ?? ''), 422, ['reason' => 'POS_' . $first['code'], 'items' => $items, 'issues' => $res['issues']]);
+        }
+
+        // [2026-12-25 Võ Hoàng] G8 — đổi hàng: đúng một phần đối trừ = tiền hàng trả (đơn mới ≥ hàng trả); phần chênh không dùng QR (như máy bán exchangePayment) (đóng góp)
+        if ($exchange) {
+            $offset = 0;
+            $n = 0;
+            if ((string) ($draft['payment']['mode'] ?? '') === 'split') {
+                foreach ((array) ($draft['payment']['parts'] ?? []) as $x) if (is_array($x) && (string) ($x['method'] ?? '') === (string) $exchange['offset']) { $offset += (int) $x['amount']; $n++; }
+            }
+            if ((int) $res['total'] < (int) $exchange['credit']) {
+                return TGS_POS_Local_Api::fail('VALIDATION_ERROR', 'Đổi hàng phải bằng hoặc cao hơn giá trị hàng trả. Trường hợp đặc biệt: hoàn tiền rồi bán đơn mới.', 422, ['reason' => 'POS_EXCHANGE_LESS']);
+            }
+            if ($n !== 1 || $offset !== (int) $exchange['credit']) {
+                return TGS_POS_Local_Api::fail('VALIDATION_ERROR', 'Đổi hàng: phần đối trừ phải đúng bằng tiền hàng trả (' . (int) $exchange['credit'] . ').', 422, ['reason' => 'POS_EXCHANGE_OFFSET', 'credit' => (int) $exchange['credit']]);
+            }
+            if ((int) ($res['qrAmount'] ?? 0) > 0) {
+                return TGS_POS_Local_Api::fail('VALIDATION_ERROR', 'Đổi hàng: thanh toán phần chênh bằng tiền mặt hoặc nhiều hình thức (không dùng QR).', 422, ['reason' => 'POS_EXCHANGE_PAYMENT']);
+            }
         }
 
         // Kênh bán (NT-BH-031): mã lạ / đã ngừng → 400 như kế toán; không gửi = kênh đầu danh sách (Gần shop).
@@ -419,13 +479,13 @@ final class TGS_POS_Local_Orders
                 // Như kế toán NT-BH-021 (POS_STOCK_SHORT, items { sku, need, have }): máy bán ghép tên hàng, số cần / tồn.
                 return TGS_POS_Local_Api::fail('OUT_OF_STOCK', 'Không đủ tồn: ' . implode(', ', array_column($short, 'sku')) . '.', 409, ['reason' => 'POS_STOCK_SHORT', 'items' => $short]);
             }
-            return self::write($draft, $id, $date, $device, $key, $res, $products, $shift_id, $branch, $cash, $source_name);
+            return self::write($draft, $id, $date, $device, $key, $res, $products, $shift_id, $branch, $cash, $source_name, $exchange);
         } finally {
             foreach ($held as $name) $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $name));
         }
     }
 
-    private static function write(array $draft, $id, $date, $device, $key, array $res, array $products, $shift_id, $branch, array $cash, $source_name)
+    private static function write(array $draft, $id, $date, $device, $key, array $res, array $products, $shift_id, $branch, array $cash, $source_name, ?array $exchange = null)
     {
         global $wpdb;
         // Số phiếu (giao dịch ngắn riêng: số đã ghi cho đơn thì lần gửi lại dùng đúng số đó).
@@ -481,18 +541,26 @@ final class TGS_POS_Local_Orders
         $hash = hash('sha256', (string) wp_json_encode($draft));
         $received = self::received($order, $cash['code']);
         $promo_lines = self::promo_lines($draft, $res);
-        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $outbound, $now, $received, $cash, $promo_lines, $branch) {
+        // G8: đổi hàng — hộp thư một dòng pos.exchange (phiếu trả + đơn mới gửi kế toán cùng lúc qua POST /pos/exchanges).
+        $topic = $exchange ? TGS_POS_Local_Returns::TOPIC_EXCHANGE : self::TOPIC;
+        $box = ['draft' => $outbound, 'order' => $order];
+        if ($exchange) {
+            $box += ['exchangeId' => (string) $exchange['returnId'], 'returnId' => (string) $exchange['returnId'], 'return' => $exchange['return'], 'returnSnapshot' => $exchange['snapshot'],
+                'late' => !empty($exchange['late']), 'localApproval' => $exchange['localApproval'], 'userId' => get_current_user_id()];
+        }
+        $offset_in = self::offset_of($order);
+        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $box, $topic, $now, $received, $cash, $promo_lines, $branch, $exchange, $offset_in) {
             $sale_id = (int) ($result['ledger_ids']['sale'] ?? 0);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('local_orders'), [
                 'order_id' => $id, 'idem_key' => $key, 'request_hash' => $hash, 'code' => $code, 'device_id' => $device,
                 'user_id' => get_current_user_id(), 'shift_id' => $shift_id, 'business_date' => $date, 'total' => (int) $order['total'],
-                'cash_in' => (int) ($received[$cash['code']] ?? 0), 'status' => (string) $order['status'], 'payments' => (string) wp_json_encode($received),
+                'cash_in' => (int) ($received[$cash['code']] ?? 0), 'offset_in' => $offset_in, 'status' => (string) $order['status'], 'payments' => (string) wp_json_encode($received),
                 'ledger_sale_id' => $sale_id, 'response' => (string) wp_json_encode($response), 'created_at' => $now,
             ]);
             if (!$ok) return new WP_Error('POS_LOCAL_ORDER_DB', 'Không ghi được đơn: ' . $wpdb->last_error, ['status' => 500]);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('outbox'), [
-                'topic' => self::TOPIC, 'ref_id' => $id, 'ref_code' => $code,
-                'payload' => (string) wp_json_encode(['draft' => $outbound, 'order' => $order, 'ledgerIds' => $result['ledger_ids']]),
+                'topic' => $topic, 'ref_id' => $id, 'ref_code' => $code,
+                'payload' => (string) wp_json_encode($box + ['ledgerIds' => $result['ledger_ids']]),
                 'status' => 'pending', 'attempts' => 0, 'next_at' => $now, 'created_at' => $now,
             ]);
             if (!$ok) return new WP_Error('POS_OUTBOX_DB', 'Không ghi được hộp thư đi: ' . $wpdb->last_error, ['status' => 500]);
@@ -500,6 +568,11 @@ final class TGS_POS_Local_Orders
             if ($promo_lines && class_exists('TGS_POS_Promo_Store')) {
                 $use = TGS_POS_Promo_Store::consume($branch, $promo_lines, 'pos:' . $id, ['source' => 'pos']);
                 if (!$use['ok']) return new WP_Error('PROMO_QUOTA', TGS_POS_Promo_Store::short_message($use['shorts'], $branch), ['status' => 422, 'details' => $use['shorts']]);
+            }
+            // G8: đổi hàng — phiếu trả ghi cùng giao dịch (sổ + dòng phiếu trả + yêu cầu đã dùng); lỗi → huỷ cả đơn mới.
+            if ($exchange) {
+                $w = ($exchange['write'])($result);
+                if (is_wp_error($w)) return $w;
             }
             return true;
         };
@@ -513,6 +586,7 @@ final class TGS_POS_Local_Orders
             return TGS_POS_Local_Api::fail('POS_ORDER_CONFLICT', 'Id đơn đã có chứng từ khác ở sổ — cần đối chiếu.', 409);
         }
         do_action('tgs_pos_local_order_created', $order, $r['ledger_ids']);
+        if ($exchange) return TGS_POS_Local_Api::ok(['return' => $exchange['snapshot'], 'order' => $response], 201);
         return TGS_POS_Local_Api::ok($response, 201);
     }
 
