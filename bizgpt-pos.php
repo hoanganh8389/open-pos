@@ -337,6 +337,8 @@ if (file_exists($react_shell_file)) {
     // [2026-12-24 Võ Hoàng] G6 — hộp thư đi sang kế toán (đường gửi do cầu nối gắn) + đối soát hằng đêm của shop nguồn `local` (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-outbox.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-reconcile.php';
+    // [2026-12-25 Võ Hoàng] G7 — khuyến mãi tại chỗ: luật Core bản PHP + bảng mạng chương trình / hạn mức + API đọc cho máy bán, hàm ghi cho cầu nối (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/promo-core/class-tgs-pos-promo-rest.php';
     // [2026-12-24 Nguyễn Văn Thủy] G6b — vé quét BH10 (chỉ phieu-ban:read, gắn chi nhánh) của tài khoản kỹ thuật theo shop, quản trị mạng bật (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sweep-ticket.php';
     // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — thêm khách trên máy bán không cần đơn: website gọi kế toán qua cầu nối (đóng góp)

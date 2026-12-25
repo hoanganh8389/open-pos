@@ -202,6 +202,11 @@ final class TGS_POS_Doc_Lap_Rest
             $data['paymentMethods'] = $cash ?: [['code' => 'TM', 'name' => 'Tiền mặt', 'kind' => 'cash', 'accountingCode' => 'TM']];
             // Chốt 24/12 ý 3: giảm tay / quà tay theo vai trò WP (TGS_POS_Local_Manual) — cùng luật máy chủ dùng khi ghi đơn.
             if (class_exists('TGS_POS_Local_Manual')) $data['manualPromo'] = TGS_POS_Local_Manual::allowed(get_current_user_id(), !empty($set['manualPromo']));
+            // [2026-12-25 Võ Hoàng] G7 — khuyến mãi tại chỗ: phiên bản bộ chương trình BH18 đã kéo về bảng mạng (GET /pos/promotions) (đóng góp)
+            if (class_exists('TGS_POS_Promo_Store')) {
+                $data['promotionsVersion'] = TGS_POS_Promo_Store::version();
+                self::$sources['promo'] = $data['promotionsVersion'] !== '' ? 'g7' : 'none';
+            }
         }
         self::$sources['catalog'] = self::show_legacy() ? 'bridge+legacy' : 'bridge';
         $data['sources'] = self::$sources; // riêng WP (kế toán không có): nguồn từng phần — payment / channel / setting / catalog

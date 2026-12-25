@@ -1,0 +1,685 @@
+<?php
+// [2026-12-25 Võ Hoàng] G7 — bảng mạng của khuyến mãi tại chỗ: chương trình BH18 đã kéo về + sổ hạn mức (tổng mọi shop + từng shop) (đóng góp)
+/**
+ * KHUYẾN MÃI TẠI CHỖ — KHO CHƯƠNG TRÌNH + SỔ HẠN MỨC (kế hoạch KE-HOACH-DOC-LAP-KE-TOAN G7; quyết định anh Hoàng 25/12).
+ *
+ * Bảng MẠNG (base_prefix — mọi shop của multisite dùng chung, nên giữ được hạn mức tổng), tgs_pos sở hữu và dựng:
+ *  - tgs_pos_promo_defs    : bản chương trình đã phát hành ở kế toán (một dòng / mã × bản): khuôn luật, tham số, phạm vi, hiệu lực, băm.
+ *                            Cầu nối kéo 5 phút / lần và ghi qua tgs_pos_promo_store_defs(). Chỉ kiểm KHUÔN (rule contract) rồi nhận
+ *                            thẳng (quyết định 3: không duyệt theo ngưỡng); không đạt khuôn → bỏ + nhật ký. Bản không còn thấy ở kế toán
+ *                            chỉ bị đánh dấu gỡ khi CẢ lần kéo thành công trọn vẹn (complete) — kế toán sập thì chương trình đã có chạy
+ *                            tới ngày kết thúc của chính nó (quyết định 2).
+ *  - tgs_pos_promo_limits  : mức hạn mức số lượng NT-BH-088 (cột branch_code: '@tong' = tổng, '*' = mỗi shop, hoặc mã shop) và hạn mức
+ *                            chương trình bán BH12 theo shop (program_quota, program_active).
+ *  - tgs_pos_promo_used    : số đã dùng theo mã × loại (gift / discountQty / program) × shop. WP trừ trong giao dịch nhận đơn
+ *                            (consume) và khi quét phiếu BH10 (cầu nối, G6b); mỗi lần kéo: used = max(WP, kế toán) (quyết định 4).
+ *                            Tổng mọi shop = SUM các shop.
+ *  - tgs_pos_promo_uses    : lượt dùng theo chứng từ (một chứng từ × mã một dòng) — chống trừ hai lần, đối soát đêm.
+ *  - tgs_pos_promo_log     : nhật ký nhận / bỏ / gỡ / sửa định nghĩa, đồng bộ hạn mức, trừ hạn mức vượt.
+ *
+ * Luật tính (còn lại = min(tổng còn, shop còn), không âm; quà đếm theo ĐVT nhỏ nhất…) chép từ Core
+ * modules/pos/api/domain/promo-limits.ts @ 87b8bc1b2 (maxOf / remainingOf / qtyUsesOf / limitShorts). Hạn mức chương trình bán BH12:
+ * như programAvailability (apps/api/src/modules/sale-programs/policy-bridge.ts) — chưa giao / hết / ngừng → bỏ qua kèm lý do.
+ * Chỉ shop nguồn `local` đọc các bảng này; shop `ketoan` vẫn đi Core evaluate như trước.
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+require_once __DIR__ . '/class-tgs-pos-promo-core.php';
+
+final class TGS_POS_Promo_Store
+{
+    const SCHEMA_VERSION = '2026-12-25.1';
+    const SCHEMA_OPTION = 'tgs_pos_promo_schema';
+    /** Lần kéo gần nhất (tuỳ chọn mạng): thời điểm, số bản, kết quả. */
+    const SYNC_OPTION = 'tgs_pos_promo_sync';
+    const TOTAL = '@tong';
+    const EACH = '*';
+    const KINDS = ['gift', 'discountQty'];
+    const LOG_KEEP = 5000;
+    const KEY_RE = '/^[A-Za-z0-9._:\-]{1,64}$/';
+
+    public static function table($name)
+    {
+        global $wpdb;
+        return $wpdb->base_prefix . 'tgs_pos_promo_' . $name;
+    }
+
+    /** Dựng / nâng bảng mạng (ngoài giao dịch: CREATE TABLE ngầm commit). */
+    public static function ensure_schema()
+    {
+        if (get_site_option(self::SCHEMA_OPTION) === self::SCHEMA_VERSION) return;
+        global $wpdb;
+        $c = $wpdb->get_charset_collate();
+        $t = static function ($n) { return self::table($n); };
+        $sql = [
+            "CREATE TABLE {$t('defs')} (
+                def_id bigint unsigned NOT NULL AUTO_INCREMENT,
+                policy_key varchar(64) NOT NULL,
+                version int unsigned NOT NULL,
+                rule_contract varchar(64) NOT NULL,
+                owner_module varchar(32) NOT NULL DEFAULT '',
+                store varchar(16) NOT NULL DEFAULT 'inline',
+                policy_id varchar(128) NOT NULL DEFAULT '',
+                scope longtext NOT NULL,
+                effective_from date NULL,
+                effective_to date NULL,
+                content_hash varchar(128) NOT NULL DEFAULT '',
+                params longtext NOT NULL,
+                source varchar(32) NOT NULL DEFAULT '',
+                first_seen datetime NOT NULL,
+                last_seen datetime NOT NULL,
+                removed_at datetime NULL,
+                PRIMARY KEY  (def_id),
+                UNIQUE KEY key_version (policy_key, version),
+                KEY live (removed_at, effective_to)
+            ) {$c};",
+            "CREATE TABLE {$t('limits')} (
+                policy_key varchar(64) NOT NULL,
+                branch_code varchar(32) NOT NULL,
+                gift_max decimal(20,4) NULL,
+                discount_qty_max decimal(20,4) NULL,
+                program_quota decimal(20,4) NULL,
+                program_active tinyint unsigned NULL,
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (policy_key, branch_code)
+            ) {$c};",
+            "CREATE TABLE {$t('used')} (
+                policy_key varchar(64) NOT NULL,
+                kind varchar(16) NOT NULL,
+                branch_code varchar(32) NOT NULL,
+                used decimal(20,4) NOT NULL DEFAULT 0,
+                ketoan_used decimal(20,4) NULL,
+                ketoan_at datetime NULL,
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (policy_key, kind, branch_code)
+            ) {$c};",
+            "CREATE TABLE {$t('uses')} (
+                ref_id varchar(100) NOT NULL,
+                policy_key varchar(64) NOT NULL,
+                branch_code varchar(32) NOT NULL,
+                source varchar(16) NOT NULL DEFAULT 'pos',
+                gift decimal(20,4) NOT NULL DEFAULT 0,
+                discount_qty decimal(20,4) NOT NULL DEFAULT 0,
+                program_qty decimal(20,4) NOT NULL DEFAULT 0,
+                created_at datetime NOT NULL,
+                PRIMARY KEY  (ref_id, policy_key),
+                KEY key_branch (policy_key, branch_code)
+            ) {$c};",
+            "CREATE TABLE {$t('log')} (
+                log_id bigint unsigned NOT NULL AUTO_INCREMENT,
+                at datetime NOT NULL,
+                event varchar(24) NOT NULL,
+                policy_key varchar(64) NOT NULL DEFAULT '',
+                version int unsigned NOT NULL DEFAULT 0,
+                branch_code varchar(32) NOT NULL DEFAULT '',
+                detail text NULL,
+                PRIMARY KEY  (log_id),
+                KEY policy_key (policy_key),
+                KEY at (at)
+            ) {$c};",
+        ];
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        foreach ($sql as $q) dbDelta($q);
+        update_site_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION);
+    }
+
+    public static function has_schema()
+    {
+        return get_site_option(self::SCHEMA_OPTION) === self::SCHEMA_VERSION;
+    }
+
+    private static function now()
+    {
+        return current_time('mysql', true);
+    }
+
+    private static function r4($n)
+    {
+        return TGS_POS_Promo_Js::r4((float) $n);
+    }
+
+    /** Ghi nhật ký (không chặn việc chính khi ghi lỗi). */
+    public static function log($event, $key = '', $version = 0, $detail = null, $branch = '')
+    {
+        global $wpdb;
+        $wpdb->insert(self::table('log'), [
+            'at' => self::now(), 'event' => substr((string) $event, 0, 24), 'policy_key' => substr((string) $key, 0, 64),
+            'version' => max(0, (int) $version), 'branch_code' => substr((string) $branch, 0, 32),
+            'detail' => $detail === null ? null : (is_string($detail) ? $detail : wp_json_encode($detail, JSON_UNESCAPED_UNICODE)),
+        ]);
+    }
+
+    private static function prune_log()
+    {
+        global $wpdb;
+        $t = self::table('log');
+        $cut = (int) $wpdb->get_var("SELECT log_id FROM {$t} ORDER BY log_id DESC LIMIT 1 OFFSET " . self::LOG_KEEP);
+        if ($cut > 0) $wpdb->query($wpdb->prepare("DELETE FROM {$t} WHERE log_id <= %d", $cut));
+    }
+
+    // ── Định nghĩa chương trình ────────────────────────────────────────────────────────────────────────────────────────
+
+    private static function day_or_null($v)
+    {
+        if ($v === null) return [true, null];
+        if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) || !checkdate((int) substr($v, 5, 2), (int) substr($v, 8, 2), (int) substr($v, 0, 4))) return [false, null];
+        return [true, $v];
+    }
+
+    /**
+     * Kiểm khuôn một bản lấy từ GET /api/v1/policies (khung nhìn listPolicies của Core). Chỉ khuôn — không duyệt theo ngưỡng.
+     * @param array|object $raw
+     * @return array{0: array|null, 1: string} [bản đã chuẩn hoá | null, lý do bỏ]
+     */
+    public static function check_def($raw)
+    {
+        if (is_object($raw)) $raw = get_object_vars($raw);
+        if (!is_array($raw)) return [null, 'không phải đối tượng'];
+        $key = $raw['policyKey'] ?? null;
+        if (!is_string($key) || !preg_match(self::KEY_RE, $key)) return [null, 'policyKey sai khuôn'];
+        $ver = $raw['version'] ?? null;
+        if (!is_int($ver) || $ver < 1 || $ver > 4294967295) return [null, 'version phải là số nguyên dương'];
+        $rc = $raw['ruleContract'] ?? null;
+        if (!TGS_POS_Promo_Core::has_contract($rc)) return [null, 'khuôn luật không có ở máy bán: ' . (is_string($rc) ? substr($rc, 0, 64) : '?')];
+        if (!empty($raw['problem'])) return [null, 'kế toán báo: ' . substr((string) $raw['problem'], 0, 200)];
+        [$okf, $from] = self::day_or_null($raw['effectiveFrom'] ?? null);
+        [$okt, $to] = self::day_or_null($raw['effectiveTo'] ?? null);
+        if (!$okf || !$okt) return [null, 'effectiveFrom / effectiveTo sai khuôn YYYY-MM-DD'];
+        $hash = $raw['contentHash'] ?? '';
+        if (!is_string($hash) || $hash === '' || strlen($hash) > 128) return [null, 'thiếu contentHash'];
+        $scope = $raw['scope'] ?? new stdClass();
+        if (is_array($scope) && $scope === []) $scope = new stdClass();
+        if (!is_array($scope) && !is_object($scope)) return [null, 'scope sai khuôn'];
+        $store = isset($raw['store']) && is_string($raw['store']) ? $raw['store'] : 'inline';
+        if (!in_array($store, ['inline', 'module'], true)) return [null, 'store sai khuôn'];
+        $params = $raw['params'] ?? null;
+        if ($params === null) return [null, 'bản không có nội dung'];
+        // Giữ {} / [] đúng như JSON để khuôn zod (bản PHP) phân biệt được.
+        $json = wp_json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+        $obj = json_decode((string) $json);
+        if (!TGS_POS_Promo_Core::parse($rc, $obj)['ok']) return [null, 'nội dung không đúng khuôn của Rule Contract ' . $rc];
+        $owner = isset($raw['ownerModule']) && is_string($raw['ownerModule']) ? substr($raw['ownerModule'], 0, 32) : '';
+        $pid = isset($raw['policyId']) && is_string($raw['policyId']) ? substr($raw['policyId'], 0, 128) : '';
+        return [[
+            'policy_key' => $key, 'version' => $ver, 'rule_contract' => $rc, 'owner_module' => $owner, 'store' => $store, 'policy_id' => $pid,
+            'scope' => (string) wp_json_encode($scope, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'effective_from' => $from, 'effective_to' => $to,
+            'content_hash' => $hash, 'params' => (string) $json,
+        ], ''];
+    }
+
+    /**
+     * Ghi các bản kéo về. $opts: complete (bool — lần kéo trọn vẹn, được gỡ bản không còn thấy), source (chuỗi ngắn).
+     * @return array{stored:int,changed:int,unchanged:int,rejected:int,removed:int,restored:int}
+     */
+    public static function store_defs(array $items, array $opts = [])
+    {
+        self::ensure_schema();
+        global $wpdb;
+        $t = self::table('defs');
+        $now = self::now();
+        $source = substr((string) ($opts['source'] ?? 'bridge'), 0, 32);
+        $out = ['stored' => 0, 'changed' => 0, 'unchanged' => 0, 'rejected' => 0, 'removed' => 0, 'restored' => 0];
+        $seen = [];
+        foreach ($items as $raw) {
+            [$d, $why] = self::check_def($raw);
+            if ($d === null) {
+                $out['rejected']++;
+                $arr = is_object($raw) ? get_object_vars($raw) : (is_array($raw) ? $raw : []);
+                self::log('reject', is_string($arr['policyKey'] ?? null) ? $arr['policyKey'] : '', is_int($arr['version'] ?? null) ? $arr['version'] : 0, ['reason' => $why, 'source' => $source]);
+                continue;
+            }
+            $seen[$d['policy_key'] . '|' . $d['version']] = true;
+            $row = $wpdb->get_row($wpdb->prepare("SELECT def_id, content_hash, params, scope, effective_from, effective_to, removed_at FROM {$t} WHERE policy_key = %s AND version = %d", $d['policy_key'], $d['version']), ARRAY_A);
+            if (!$row) {
+                $wpdb->insert($t, $d + ['source' => $source, 'first_seen' => $now, 'last_seen' => $now, 'removed_at' => null]);
+                $out['stored']++;
+                self::log('store', $d['policy_key'], $d['version'], ['hash' => $d['content_hash'], 'rule' => $d['rule_contract'], 'from' => $d['effective_from'], 'to' => $d['effective_to']]);
+                continue;
+            }
+            $same = $row['content_hash'] === $d['content_hash'] && $row['params'] === $d['params'] && $row['scope'] === $d['scope']
+                && (string) $row['effective_from'] === (string) $d['effective_from'] && (string) $row['effective_to'] === (string) $d['effective_to'];
+            $upd = ['last_seen' => $now];
+            if (!$same) {
+                $upd += $d + ['source' => $source];
+                $out['changed']++;
+                self::log('change', $d['policy_key'], $d['version'], ['hashBefore' => $row['content_hash'], 'hash' => $d['content_hash'], 'from' => $d['effective_from'], 'to' => $d['effective_to']]);
+            } else {
+                $out['unchanged']++;
+            }
+            if ($row['removed_at'] !== null) {
+                $upd['removed_at'] = null;
+                $out['restored']++;
+                self::log('restore', $d['policy_key'], $d['version']);
+            }
+            $wpdb->update($t, $upd, ['def_id' => (int) $row['def_id']]);
+        }
+        if (!empty($opts['complete'])) {
+            $live = $wpdb->get_results("SELECT def_id, policy_key, version FROM {$t} WHERE removed_at IS NULL", ARRAY_A);
+            foreach ($live as $r) {
+                if (isset($seen[$r['policy_key'] . '|' . $r['version']])) continue;
+                $wpdb->update($t, ['removed_at' => $now], ['def_id' => (int) $r['def_id']]);
+                $out['removed']++;
+                self::log('remove', $r['policy_key'], (int) $r['version'], ['reason' => 'kế toán không còn trả bản này ở lần kéo trọn vẹn']);
+            }
+        }
+        $prev = get_site_option(self::SYNC_OPTION, []);
+        update_site_option(self::SYNC_OPTION, array_merge(is_array($prev) ? $prev : [], [
+            'defsAt' => gmdate('Y-m-d\TH:i:s\Z'), 'defs' => $out, 'complete' => !empty($opts['complete']),
+        ]));
+        self::prune_log();
+        return $out;
+    }
+
+    /**
+     * Bản còn chạy được từ hôm nay ($today, giờ site) trở đi: chưa gỡ, chưa hết hiệu lực. Khuôn LocalPolicyDef của pos-core
+     * (params / scope giữ đối tượng JSON). Chọn bản phủ ngày, cửa sổ chiến dịch, chi nhánh / kênh do luật (evaluate) làm.
+     */
+    public static function live_defs($today = null)
+    {
+        if (!self::has_schema()) return [];
+        global $wpdb;
+        $t = self::table('defs');
+        $today = $today ?: current_time('Y-m-d');
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$t} WHERE removed_at IS NULL AND (effective_to IS NULL OR effective_to >= %s) ORDER BY policy_key, version", $today), ARRAY_A);
+        $out = [];
+        foreach ($rows ?: [] as $r) {
+            $out[] = [
+                'policyKey' => $r['policy_key'], 'policyId' => $r['policy_id'], 'version' => (int) $r['version'], 'ruleContract' => $r['rule_contract'],
+                'ownerModule' => $r['owner_module'], 'store' => $r['store'], 'scope' => json_decode($r['scope']) ?: new stdClass(),
+                'effectiveFrom' => $r['effective_from'], 'effectiveTo' => $r['effective_to'], 'contentHash' => $r['content_hash'],
+                'params' => json_decode($r['params']),
+            ];
+        }
+        return $out;
+    }
+
+    /** Phiên bản bộ chương trình (promotionsVersion của /pos/bootstrap, ETag của /pos/promotions). */
+    public static function version($today = null)
+    {
+        $parts = [];
+        foreach (self::live_defs($today) as $d) $parts[] = $d['policyKey'] . '@' . $d['version'] . '#' . $d['contentHash'] . '|' . $d['effectiveTo'];
+        return $parts ? 'g7-' . substr(hash('sha256', implode("\n", $parts)), 0, 16) : '';
+    }
+
+    // ── Hạn mức ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    private static function num_or_null($v)
+    {
+        if ($v === null || $v === '') return null;
+        if (!is_numeric($v)) return false;
+        $n = (float) $v;
+        return ($n < 0 || $n > 1e9) ? false : self::r4($n);
+    }
+
+    private static function bump_used($key, $kind, $branch, $ketoan, $now)
+    {
+        global $wpdb;
+        $t = self::table('used');
+        $wpdb->query($wpdb->prepare(
+            "INSERT INTO {$t} (policy_key, kind, branch_code, used, ketoan_used, ketoan_at, updated_at) VALUES (%s, %s, %s, %f, %f, %s, %s)
+             ON DUPLICATE KEY UPDATE used = GREATEST(used, VALUES(ketoan_used)), ketoan_used = VALUES(ketoan_used), ketoan_at = VALUES(ketoan_at), updated_at = VALUES(updated_at)",
+            $key, $kind, $branch, $ketoan, $ketoan, $now, $now
+        ));
+    }
+
+    /**
+     * Hạn mức số lượng NT-BH-088 từ GET /api/v1/m/pos/promo/limits/log (items: { key, limits: { gift|discountQty: { total, perShop, shops } },
+     * used: { total, shops: [{ branch, gift, discountQty }] } }). Mức: thay hết dòng của mã. Đã dùng: max(WP, kế toán) từng shop.
+     * $opts['complete'] = lần kéo trọn vẹn → mã không còn hạn mức ở kế toán thì bỏ mức (số đã dùng giữ để đối soát).
+     */
+    public static function store_limits(array $items, array $opts = [])
+    {
+        self::ensure_schema();
+        global $wpdb;
+        $lt = self::table('limits');
+        $now = self::now();
+        $out = ['keys' => 0, 'rejected' => 0, 'cleared' => 0];
+        $seen = [];
+        foreach ($items as $it) {
+            $it = TGS_POS_Promo_Core::to_array($it);
+            $key = is_array($it) ? ($it['key'] ?? null) : null;
+            if (!is_string($key) || !preg_match(self::KEY_RE, $key)) { $out['rejected']++; self::log('limit-reject', '', 0, ['reason' => 'key sai khuôn']); continue; }
+            $rows = [];
+            $bad = false;
+            foreach (self::KINDS as $kind) {
+                $p = $it['limits'][$kind] ?? null;
+                if ($p === null) continue;
+                if (!is_array($p)) { $bad = true; break; }
+                $col = $kind === 'gift' ? 'gift_max' : 'discount_qty_max';
+                $put = static function ($b, $v) use (&$rows, &$bad, $col) {
+                    $n = self::num_or_null($v);
+                    if ($n === false || !is_string($b) || $b === '' || strlen($b) > 32) { $bad = true; return; }
+                    if ($n === null) return;
+                    $rows[$b][$col] = $n;
+                };
+                if (array_key_exists('total', $p)) $put(self::TOTAL, $p['total']);
+                if (array_key_exists('perShop', $p)) $put(self::EACH, $p['perShop']);
+                foreach ((is_array($p['shops'] ?? null) ? $p['shops'] : []) as $b => $v) $put((string) $b, $v);
+            }
+            $shops = $it['used']['shops'] ?? [];
+            if ($bad || !is_array($shops)) { $out['rejected']++; self::log('limit-reject', $key, 0, ['reason' => 'mức / số đã dùng sai khuôn']); continue; }
+            $seen[$key] = true;
+            $out['keys']++;
+            $wpdb->query($wpdb->prepare("UPDATE {$lt} SET gift_max = NULL, discount_qty_max = NULL, updated_at = %s WHERE policy_key = %s", $now, $key));
+            foreach ($rows as $b => $cols) {
+                $wpdb->query($wpdb->prepare(
+                    "INSERT INTO {$lt} (policy_key, branch_code, gift_max, discount_qty_max, updated_at) VALUES (%s, %s, " . (isset($cols['gift_max']) ? '%f' : 'NULL') . ', ' . (isset($cols['discount_qty_max']) ? '%f' : 'NULL') . ", %s)
+                     ON DUPLICATE KEY UPDATE gift_max = VALUES(gift_max), discount_qty_max = VALUES(discount_qty_max), updated_at = VALUES(updated_at)",
+                    array_values(array_filter([$key, (string) $b, $cols['gift_max'] ?? null, $cols['discount_qty_max'] ?? null, $now], static function ($x) { return $x !== null; }))
+                ));
+            }
+            foreach ($shops as $s) {
+                $b = is_array($s) ? ($s['branch'] ?? null) : null;
+                if (!is_string($b) || $b === '' || strlen($b) > 32) continue;
+                foreach (self::KINDS as $kind) {
+                    $n = self::num_or_null($s[$kind] ?? 0);
+                    if ($n === false || $n === null) continue;
+                    self::bump_used($key, $kind, $b, $n, $now);
+                }
+            }
+        }
+        if (!empty($opts['complete'])) {
+            foreach ($wpdb->get_col("SELECT DISTINCT policy_key FROM {$lt} WHERE gift_max IS NOT NULL OR discount_qty_max IS NOT NULL") as $k) {
+                if (isset($seen[$k])) continue;
+                $wpdb->query($wpdb->prepare("UPDATE {$lt} SET gift_max = NULL, discount_qty_max = NULL, updated_at = %s WHERE policy_key = %s", $now, $k));
+                $out['cleared']++;
+                self::log('limit-clear', $k, 0, ['reason' => 'kế toán không còn hạn mức số lượng cho mã này']);
+            }
+        }
+        $wpdb->query("DELETE FROM {$lt} WHERE gift_max IS NULL AND discount_qty_max IS NULL AND program_quota IS NULL");
+        $prev = get_site_option(self::SYNC_OPTION, []);
+        update_site_option(self::SYNC_OPTION, array_merge(is_array($prev) ? $prev : [], ['limitsAt' => gmdate('Y-m-d\TH:i:s\Z'), 'limits' => $out]));
+        return $out;
+    }
+
+    /**
+     * Hạn mức chương trình bán BH12 theo shop (GET /api/v1/sale-programs): dòng { program_code, branch_code, quota_qty, used_qty, active }.
+     * $opts['complete'] → chương trình / shop không còn trong lần kéo trọn vẹn thì bỏ hạn mức (chương trình đó bị bỏ qua như Core).
+     */
+    public static function store_programs(array $rows, array $opts = [])
+    {
+        self::ensure_schema();
+        global $wpdb;
+        $lt = self::table('limits');
+        $now = self::now();
+        $out = ['rows' => 0, 'rejected' => 0, 'cleared' => 0];
+        $seen = [];
+        foreach ($rows as $r) {
+            $r = TGS_POS_Promo_Core::to_array($r);
+            $code = is_array($r) ? ($r['program_code'] ?? null) : null;
+            $b = is_array($r) ? ($r['branch_code'] ?? null) : null;
+            $q = self::num_or_null($r['quota_qty'] ?? null);
+            $u = self::num_or_null($r['used_qty'] ?? 0);
+            if (!is_string($code) || !preg_match(self::KEY_RE, $code) || !is_string($b) || $b === '' || strlen($b) > 32 || $b === self::TOTAL || $b === self::EACH || $q === false || $q === null || $u === false) {
+                $out['rejected']++;
+                continue;
+            }
+            $seen[$code . '|' . $b] = true;
+            $out['rows']++;
+            $wpdb->query($wpdb->prepare(
+                "INSERT INTO {$lt} (policy_key, branch_code, program_quota, program_active, updated_at) VALUES (%s, %s, %f, %d, %s)
+                 ON DUPLICATE KEY UPDATE program_quota = VALUES(program_quota), program_active = VALUES(program_active), updated_at = VALUES(updated_at)",
+                $code, $b, $q, empty($r['active']) ? 0 : 1, $now
+            ));
+            self::bump_used($code, 'program', $b, (float) ($u ?? 0), $now);
+        }
+        if (!empty($opts['complete'])) {
+            foreach ($wpdb->get_results("SELECT policy_key, branch_code FROM {$lt} WHERE program_quota IS NOT NULL", ARRAY_A) as $x) {
+                if (isset($seen[$x['policy_key'] . '|' . $x['branch_code']])) continue;
+                $wpdb->query($wpdb->prepare("UPDATE {$lt} SET program_quota = NULL, program_active = NULL, updated_at = %s WHERE policy_key = %s AND branch_code = %s", $now, $x['policy_key'], $x['branch_code']));
+                $out['cleared']++;
+            }
+            $wpdb->query("DELETE FROM {$lt} WHERE gift_max IS NULL AND discount_qty_max IS NULL AND program_quota IS NULL");
+        }
+        $prev = get_site_option(self::SYNC_OPTION, []);
+        update_site_option(self::SYNC_OPTION, array_merge(is_array($prev) ? $prev : [], ['programsAt' => gmdate('Y-m-d\TH:i:s\Z'), 'programs' => $out]));
+        return $out;
+    }
+
+    /** Dòng mức của các mã (null = mọi mã có mức số lượng). @return array<string, array<int, array>> */
+    private static function limit_rows(?array $keys = null, $for_update = false)
+    {
+        global $wpdb;
+        if (!self::has_schema() || ($keys !== null && !$keys)) return [];
+        $lt = self::table('limits');
+        $where = 'WHERE (gift_max IS NOT NULL OR discount_qty_max IS NOT NULL)';
+        $args = [];
+        if ($keys !== null) {
+            $where .= ' AND policy_key IN (' . implode(',', array_fill(0, count($keys), '%s')) . ')';
+            $args = array_values($keys);
+        }
+        $q = "SELECT policy_key, branch_code, gift_max, discount_qty_max FROM {$lt} {$where} ORDER BY policy_key, branch_code" . ($for_update ? ' FOR UPDATE' : '');
+        $rows = $wpdb->get_results($args ? $wpdb->prepare($q, $args) : $q, ARRAY_A);
+        $m = [];
+        foreach ($rows ?: [] as $r) {
+            $m[$r['policy_key']][] = ['branch' => $r['branch_code'], 'gift' => $r['gift_max'] === null ? null : (float) $r['gift_max'], 'discountQty' => $r['discount_qty_max'] === null ? null : (float) $r['discount_qty_max']];
+        }
+        return $m;
+    }
+
+    /** maxOf của Core: mức tổng và mức của shop (dòng riêng, không thì dòng mặc định); null = không giới hạn. */
+    public static function max_of(array $rows, $branch, $kind)
+    {
+        $total = null; $own = null; $each = null;
+        foreach ($rows as $r) {
+            if ($r['branch'] === self::TOTAL && $total === null) $total = $r[$kind];
+            elseif ($r['branch'] === self::EACH && $each === null) $each = $r[$kind];
+            elseif ($r['branch'] === $branch && $own === null) $own = $r[$kind];
+        }
+        return ['total' => $total, 'shop' => $own ?? $each];
+    }
+
+    /** remainingOf của Core: min(tổng còn, shop còn), không âm; null = không giới hạn. */
+    public static function remaining_of(array $max, $used_total, $used_shop)
+    {
+        $parts = [];
+        if ($max['total'] !== null) $parts[] = $max['total'] - $used_total;
+        if ($max['shop'] !== null) $parts[] = $max['shop'] - $used_shop;
+        return $parts ? self::r4(max(0, min($parts))) : null;
+    }
+
+    /** Đã dùng: [mã][loại] => ['total' => SUM mọi shop, 'shop' => của $branch]. */
+    private static function used_of(array $keys, $branch, $for_update = false)
+    {
+        global $wpdb;
+        if (!$keys) return [];
+        $ut = self::table('used');
+        $q = $wpdb->prepare("SELECT policy_key, kind, branch_code, used FROM {$ut} WHERE policy_key IN (" . implode(',', array_fill(0, count($keys), '%s')) . ')' . ($for_update ? ' FOR UPDATE' : ''), array_values($keys));
+        $m = [];
+        foreach ($wpdb->get_results($q, ARRAY_A) ?: [] as $r) {
+            $k = $r['policy_key']; $kind = $r['kind'];
+            if (!isset($m[$k][$kind])) $m[$k][$kind] = ['total' => 0.0, 'shop' => 0.0];
+            $m[$k][$kind]['total'] = self::r4($m[$k][$kind]['total'] + (float) $r['used']);
+            if ($r['branch_code'] === $branch) $m[$k][$kind]['shop'] = self::r4($m[$k][$kind]['shop'] + (float) $r['used']);
+        }
+        return $m;
+    }
+
+    /** Trạng thái hạn mức các mã ở một shop (như limitState của Core). */
+    private static function states($branch, ?array $keys = null, $for_update = false)
+    {
+        $rows_by = self::limit_rows($keys, $for_update);
+        $list = array_keys($rows_by);
+        sort($list, SORT_STRING);
+        $used = self::used_of($list, $branch, $for_update);
+        $out = [];
+        foreach ($list as $k) {
+            $s = ['key' => $k];
+            foreach (self::KINDS as $kind) {
+                $max = self::max_of($rows_by[$k], $branch, $kind);
+                $u = $used[$k][$kind] ?? ['total' => 0.0, 'shop' => 0.0];
+                $s[$kind] = ['max' => $max, 'usedTotal' => $u['total'], 'usedShop' => $u['shop'], 'remaining' => self::remaining_of($max, $u['total'], $u['shop'])];
+            }
+            $out[] = $s;
+        }
+        return $out;
+    }
+
+    /** GET /pos/promo/limits như Core posLimits: [{ policyKey, gift: { remaining }, discountQty: { remaining } }]. */
+    public static function limits_for($branch)
+    {
+        return array_map(static function ($s) {
+            return ['policyKey' => $s['key'], 'gift' => ['remaining' => $s['gift']['remaining']], 'discountQty' => ['remaining' => $s['discountQty']['remaining']]];
+        }, self::states((string) $branch));
+    }
+
+    /**
+     * Áp được của chương trình bán BH12 ở shop (như programAvailability của Core). Chỉ bản store = module của ban-hang có hạn mức theo shop.
+     * @return array<string, array> mã → [] | ['skip' => lý do] | ['info' => ['quota' => …]]
+     */
+    public static function availability_for($branch, ?array $defs = null)
+    {
+        global $wpdb;
+        $branch = (string) $branch;
+        $defs = $defs ?? self::live_defs();
+        $codes = [];
+        foreach ($defs as $d) {
+            $d = (array) $d;
+            if (($d['store'] ?? '') === 'module' && ($d['ownerModule'] ?? '') === 'ban-hang') $codes[$d['policyKey']] = true;
+        }
+        if (!$codes) return [];
+        $rows = [];
+        if (self::has_schema()) {
+            $lt = self::table('limits');
+            $keys = array_keys($codes);
+            $q = $wpdb->prepare("SELECT policy_key, branch_code, program_quota, program_active FROM {$lt} WHERE program_quota IS NOT NULL AND policy_key IN (" . implode(',', array_fill(0, count($keys), '%s')) . ')', $keys);
+            foreach ($wpdb->get_results($q, ARRAY_A) ?: [] as $r) $rows[$r['policy_key']][$r['branch_code']] = $r;
+        }
+        $used = self::used_of(array_keys($codes), $branch);
+        $out = [];
+        foreach (array_keys($codes) as $code) {
+            $code = (string) $code;
+            if (empty($rows[$code])) { $out[$code] = ['skip' => 'chương trình bán không còn trong BH12']; continue; }
+            $any = reset($rows[$code]);
+            if ((int) $any['program_active'] !== 1) { $out[$code] = ['skip' => "chương trình {$code} đã ngừng"]; continue; }
+            if ($branch === '') { $out[$code] = ['skip' => 'chương trình bán có hạn mức theo cửa hàng — cần branchCode']; continue; }
+            $q = $rows[$code][$branch] ?? null;
+            if (!$q) { $out[$code] = ['skip' => "cửa hàng {$branch} không được giao hạn mức của chương trình {$code}"]; continue; }
+            $quota = (float) $q['program_quota'];
+            $u = (float) ($used[$code]['program']['shop'] ?? 0);
+            if ($u >= $quota) { $out[$code] = ['skip' => "cửa hàng {$branch} đã hết hạn mức chương trình {$code} (đã dùng " . TGS_POS_Promo_Js::str($u) . ' / ' . TGS_POS_Promo_Js::str($quota) . ')']; continue; }
+            $out[$code] = ['info' => ['quota' => ['branchCode' => $branch, 'quotaQty' => $quota, 'usedQty' => $u, 'remaining' => $quota - $u]]];
+        }
+        return $out;
+    }
+
+    // ── Trừ hạn mức ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /**
+     * qtyUsesOf của Core (+ số lượng chương trình bán BH12): theo mã — quà = SL dòng quà quy ĐVT nhỏ nhất; hàng được giảm = promoQty
+     * hoặc cả dòng (dòng có tiền giảm theo chương trình); program = SL mọi dòng mang mã (như reconcileSaleUsage).
+     * Dòng: { policyRef: { key }, isGift, unitQty, unitRatio?, promoDiscount?, promoQty? } (đơn máy bán) hoặc { qty } (phiếu BH10, ĐVT nhỏ nhất).
+     * @return array<string, array{gift: float, discountQty: float, program: float}>
+     */
+    public static function qty_uses(array $lines)
+    {
+        $m = [];
+        foreach ($lines as $l) {
+            $l = TGS_POS_Promo_Core::to_array($l);
+            $key = is_array($l) ? ($l['policyRef']['key'] ?? null) : null;
+            if (!is_string($key) || $key === '') continue;
+            $base = isset($l['unitQty']) ? self::r4((float) $l['unitQty'] * (float) ($l['unitRatio'] ?? 1)) : self::r4((float) ($l['qty'] ?? 0));
+            if (!isset($m[$key])) $m[$key] = ['gift' => 0.0, 'discountQty' => 0.0, 'program' => 0.0];
+            if (!empty($l['isGift'])) $m[$key]['gift'] = self::r4($m[$key]['gift'] + $base);
+            elseif ((float) ($l['promoDiscount'] ?? $l['discount'] ?? 0) > 0) $m[$key]['discountQty'] = self::r4($m[$key]['discountQty'] + (isset($l['promoQty']) ? (float) $l['promoQty'] : $base));
+            if ($base > 0) $m[$key]['program'] = self::r4($m[$key]['program'] + $base);
+        }
+        ksort($m, SORT_STRING);
+        return $m;
+    }
+
+    /**
+     * Trừ hạn mức của một chứng từ. PHẢI gọi trong giao dịch MySQL của người gọi (khoá dòng mức FOR UPDATE tới hết giao dịch) trừ khi
+     * $opts['own_tx'] = true. Đã trừ chứng từ này rồi → không trừ lại (already).
+     * $opts: source ('pos' | 'bh10'), force (bool — phiếu đã bán thật ở kế toán: không chặn, chỉ ghi + nhật ký phần vượt), own_tx.
+     * @return array{ok: bool, already?: bool, shorts: array, uses: array}
+     */
+    public static function consume($branch, array $lines, $ref, array $opts = [])
+    {
+        global $wpdb;
+        $branch = (string) $branch;
+        $ref = substr((string) $ref, 0, 100);
+        $need = self::qty_uses($lines);
+        if (!$need || $ref === '' || $branch === '') return ['ok' => true, 'shorts' => [], 'uses' => $need];
+        self::ensure_schema();
+        $own = !empty($opts['own_tx']);
+        if ($own) $wpdb->query('START TRANSACTION');
+        $ust = self::table('uses');
+        $keys = array_keys($need);
+        $done = $wpdb->get_col($wpdb->prepare("SELECT policy_key FROM {$ust} WHERE ref_id = %s", $ref));
+        if ($done) {
+            if ($own) $wpdb->query('COMMIT');
+            return ['ok' => true, 'already' => true, 'shorts' => [], 'uses' => $need];
+        }
+        // Khoá mức của các mã (thứ tự mã cố định) → hai đơn cùng mã ở hai shop chạy nối tiếp, số tổng không vượt.
+        $states = self::states($branch, $keys, true);
+        $shorts = [];
+        foreach ($states as $s) {
+            foreach (self::KINDS as $kind) {
+                $k = $s[$kind];
+                $n = $need[$s['key']][$kind];
+                if ($k['remaining'] === null || $n <= 0 || $n <= $k['remaining'] + 1e-9) continue;
+                $shorts[] = ['policyKey' => $s['key'], 'kind' => $kind, 'remaining' => $k['remaining'], 'need' => $n, 'total' => $k['max']['total'], 'shop' => $k['max']['shop'], 'usedTotal' => $k['usedTotal'], 'usedShop' => $k['usedShop']];
+            }
+        }
+        usort($shorts, static function ($a, $b) { return TGS_POS_Promo_Js::locale_compare($a["policyKey"], $b["policyKey"]) ?: TGS_POS_Promo_Js::locale_compare($a["kind"], $b["kind"]); });
+        if ($shorts && empty($opts['force'])) {
+            if ($own) $wpdb->query('ROLLBACK');
+            return ['ok' => false, 'shorts' => $shorts, 'uses' => $need];
+        }
+        $now = self::now();
+        $src = substr((string) ($opts['source'] ?? 'pos'), 0, 16);
+        $ut = self::table('used');
+        $programs = self::program_keys($keys);
+        foreach ($need as $k => $u) {
+            $prog = isset($programs[$k]) ? $u['program'] : 0.0;
+            $wpdb->insert($ust, ['ref_id' => $ref, 'policy_key' => $k, 'branch_code' => $branch, 'source' => $src, 'gift' => $u['gift'], 'discount_qty' => $u['discountQty'], 'program_qty' => $prog, 'created_at' => $now]);
+            foreach (['gift' => $u['gift'], 'discountQty' => $u['discountQty'], 'program' => $prog] as $kind => $n) {
+                if ($n <= 0) continue;
+                $wpdb->query($wpdb->prepare(
+                    "INSERT INTO {$ut} (policy_key, kind, branch_code, used, updated_at) VALUES (%s, %s, %s, %f, %s) ON DUPLICATE KEY UPDATE used = used + VALUES(used), updated_at = VALUES(updated_at)",
+                    $k, $kind, $branch, $n, $now
+                ));
+            }
+        }
+        if ($shorts) self::log('over', '', 0, ['ref' => $ref, 'source' => $src, 'shorts' => $shorts], $branch);
+        if ($own) $wpdb->query('COMMIT');
+        return ['ok' => true, 'shorts' => $shorts, 'uses' => $need];
+    }
+
+    /** Mã là chương trình bán BH12 (có hạn mức theo shop đã kéo về). */
+    private static function program_keys(array $keys)
+    {
+        global $wpdb;
+        if (!$keys) return [];
+        $lt = self::table('limits');
+        $q = $wpdb->prepare("SELECT DISTINCT policy_key FROM {$lt} WHERE program_quota IS NOT NULL AND policy_key IN (" . implode(',', array_fill(0, count($keys), '%s')) . ')', array_values($keys));
+        return array_fill_keys($wpdb->get_col($q) ?: [], true);
+    }
+
+    /** Câu báo như limitMessage của Core. */
+    public static function short_message(array $shorts, $branch)
+    {
+        $label = ['gift' => 'SL quà tặng', 'discountQty' => 'SL hàng được giảm'];
+        $parts = array_map(static function ($s) use ($label) {
+            return $s['policyKey'] . ' — ' . $label[$s['kind']] . ' còn ' . TGS_POS_Promo_Js::vnd($s['remaining']) . ', đơn ' . TGS_POS_Promo_Js::vnd($s['need']);
+        }, $shorts);
+        return 'Chương trình khuyến mại hết hạn mức số lượng ở ' . $branch . ': ' . implode('; ', $parts) . ' — tặng / giảm tới phần còn lại (hoặc bỏ khuyến mại đó) rồi thanh toán lại';
+    }
+
+    /** Trạng thái cho quản trị mạng: lần kéo gần nhất, số bản, nhật ký mới nhất. */
+    public static function status($log_limit = 50)
+    {
+        global $wpdb;
+        $sync = get_site_option(self::SYNC_OPTION, []);
+        if (!self::has_schema()) return ['schema' => false, 'sync' => $sync, 'live' => 0, 'log' => []];
+        $t = self::table('log');
+        return [
+            'schema' => true, 'sync' => $sync, 'live' => count(self::live_defs()), 'version' => self::version(),
+            'log' => $wpdb->get_results($wpdb->prepare("SELECT at, event, policy_key AS policyKey, version, branch_code AS branch, detail FROM {$t} ORDER BY log_id DESC LIMIT %d", max(1, min(500, (int) $log_limit))), ARRAY_A) ?: [],
+        ];
+    }
+}
