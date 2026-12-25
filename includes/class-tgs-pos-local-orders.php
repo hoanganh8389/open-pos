@@ -42,10 +42,11 @@ final class TGS_POS_Local_Orders
     {
         $mode = (string) ($p['mode'] ?? 'cash');
         if ($mode === 'split') {
-            return ['mode' => 'split', 'parts' => array_values(array_map(static function ($x) { return ['method' => (string) $x['method'], 'amount' => (int) $x['amount']]; }, (array) ($p['parts'] ?? []))), 'change' => 0];
+            return ['mode' => 'split', 'parts' => array_values(array_map(static function ($x) { return ['method' => (string) $x['method'], 'amount' => (int) $x['amount']]; }, (array) ($p['parts'] ?? []))), 'change' => 0]
+                + (!empty($res['debt']) ? ['debt' => (int) $res['debt']] : []);
         }
         if ($mode === 'qr') return ['mode' => 'qr', 'change' => 0];
-        return ['mode' => 'cash', 'cashGiven' => (int) ($p['cashGiven'] ?? 0), 'change' => (int) $res['change']];
+        return ['mode' => 'cash', 'cashGiven' => (int) ($p['cashGiven'] ?? 0), 'change' => (int) $res['change']] + (!empty($res['debt']) ? ['debt' => (int) $res['debt']] : []);
     }
 
     /**
@@ -60,7 +61,7 @@ final class TGS_POS_Local_Orders
         $out = [];
         $mode = (string) ($p['mode'] ?? 'cash');
         if ($mode === 'cash') {
-            $out[$cash_code] = (int) $order['total'];
+            $out[$cash_code] = (int) $order['total'] - (int) ($order['debt']['amount'] ?? 0); // G8: phần ghi nợ không thu
         } elseif ($mode === 'split') {
             foreach ((array) ($p['parts'] ?? []) as $x) {
                 if (isset($qr[(string) $x['method']]) && !$qr_paid) continue;
@@ -125,6 +126,36 @@ final class TGS_POS_Local_Orders
             if (isset($d[$k])) $out[$k] = $d[$k];
         }
         return $out;
+    }
+
+    /**
+     * G8: khách trên đơn đủ để ghi nợ (như kế toán resolveCustomer + NT-BH-108): SĐT + tên gõ trên đơn, hoặc khách chọn theo mã / SĐT ở sổ khách
+     * của shop (local_ledger_person) có tên + SĐT. Khách lẻ → false.
+     */
+    public static function debtor_ready(array $c)
+    {
+        $norm = static function ($v) { return class_exists('TGS_POS_Doc_Lap_Rest') ? TGS_POS_Doc_Lap_Rest::normalize_phone((string) $v) : preg_replace('/\D+/', '', (string) $v); };
+        if (!empty($c['phone'])) {
+            $name = trim((string) ($c['name'] ?? ''));
+            $phone = (string) $norm($c['phone']);
+            if ($name === '' && $phone !== '') $name = (string) self::person_name($phone, '');
+            return TGS_POS_Order_Rules::debtor_ready($name, $phone);
+        }
+        if (!empty($c['partnerId'])) {
+            global $wpdb;
+            $t = $wpdb->prefix . 'local_ledger_person';
+            $id = (string) $c['partnerId'];
+            $row = $wpdb->get_row($wpdb->prepare("SELECT local_ledger_person_name AS n, local_ledger_person_phone AS p FROM {$t} WHERE is_deleted = 0 AND (local_ledger_person_code = %s OR local_ledger_person_phone = %s) ORDER BY local_ledger_person_id DESC LIMIT 1", $id, $norm($id)), ARRAY_A);
+            return $row ? TGS_POS_Order_Rules::debtor_ready((string) $row['n'], (string) $norm($row['p'])) : false;
+        }
+        return false;
+    }
+
+    private static function person_name($phone, $default)
+    {
+        global $wpdb;
+        $v = $wpdb->get_var($wpdb->prepare("SELECT local_ledger_person_name FROM {$wpdb->prefix}local_ledger_person WHERE is_deleted = 0 AND local_ledger_person_phone = %s ORDER BY local_ledger_person_id DESC LIMIT 1", (string) $phone));
+        return $v !== null ? (string) $v : $default;
     }
 
     /** Khách trên đơn (OrderCustomer) từ khách của OrderDraft. */
@@ -222,6 +253,7 @@ final class TGS_POS_Local_Orders
             'branch' => $meta['branch'],
             'saleSourceName' => (string) $meta['saleSourceName'],
         ];
+        if (!empty($res['debt'])) $order['debt'] = ['amount' => (int) $res['debt']]; // G8: ghi nợ (như kế toán order.ts: debt.amount)
         if ($qr_amount > 0) {
             $order['qr'] = ['amount' => $qr_amount, 'status' => 'waiting', 'expiresAt' => TGS_POS_Local_Api::iso_utc(gmdate('Y-m-d H:i:s', strtotime((string) $meta['createdAt']) + self::QR_HOLD)),
                 'parts' => array_map(static function ($x) { return ['methodCode' => (string) $x['method'], 'amount' => (int) $x['amount']]; }, (array) $res['qrParts'])];
@@ -332,8 +364,12 @@ final class TGS_POS_Local_Orders
             'payMethods' => self::methods_of_kind(['transfer', 'card']),
             'qrMethods' => self::methods_of_kind(['qr']),
             'minTotal' => 0,
+            // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 4): ghi nợ theo công tắc BH17 sellOnCredit đã kéo về; kế toán sập → bản kéo cuối; chưa kéo bao giờ = tắt (đóng góp)
+            'allowDebt' => !empty($set['features']['sellOnCredit']),
         ];
-        $res = TGS_POS_Order_Rules::check(self::rule_draft($draft), $ctx);
+        $rule_draft = self::rule_draft($draft);
+        if (self::debtor_ready((array) ($draft['customer'] ?? []))) $rule_draft['debtorReady'] = true;
+        $res = TGS_POS_Order_Rules::check($rule_draft, $ctx);
         if (!$res['ok']) {
             // Khuôn lỗi của module pos kế toán: details { reason: POS_<mã>, items } — máy bán đổi về mã <mã>, details = items (client.ts toApiErrorBody).
             $first = $res['issues'][0];

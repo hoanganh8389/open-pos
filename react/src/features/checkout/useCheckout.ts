@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSubmitGuard } from '@/shared/ui/useSubmitGuard'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { uuidv7 } from '@tgs/pos-core'
+import { debtorReady, uuidv7 } from '@tgs/pos-core'
 import { bootstrapKey, useBootstrap } from '@/application/useBootstrap'
 import { ApiError, LOCAL_SOURCE, api } from '@/api/client'
 import { submitOrder, type SubmitOrderResult } from '@/api/orders'
@@ -122,7 +122,7 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (reason || !data?.openShift) return void toast.error(reason)
     const due = (priced?.totals ?? tabTotals(tab)).total
     const fallback = useFallback.getState().active
-    const localBlock = LOCAL_SOURCE ? localPayBlock(tab, rawPayment, vouchers) : null
+    const localBlock = LOCAL_SOURCE ? localPayBlock(tab, rawPayment, vouchers, data.features?.sellOnCredit === true) : null
     if (localBlock) return void toast.error(localBlock)
     if (fallback && tab.exchange) return void toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán kết nối lại.')
     if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return void toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
@@ -166,6 +166,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
         payMethods: data.paymentMethods.filter((m) => m.kind === 'transfer' || m.kind === 'card').map((m) => m.code), // G8
         qrMethods: data.paymentMethods.filter((m) => m.kind === 'qr').map((m) => m.code), // G8
         minTotal: data.minTotal,
+        allowDebt: data.features?.sellOnCredit === true, // G8: công tắc BH17 đã kéo về
+        debtorReady: debtorReady(tab.customer?.name, tab.customer?.phone),
       })
       if (block) return void toast.error(block)
     }

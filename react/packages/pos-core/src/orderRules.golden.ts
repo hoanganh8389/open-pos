@@ -16,6 +16,8 @@ export const GOLDEN_COUNT = 1000
 export const GOLDEN_MANUAL_COUNT = 200
 /** [2026-12-25 Võ Hoàng] G8: giỏ hình thức thu của shop `local` — QR chờ tiền, chia tiền TM / CK / thẻ / QR, hình thức lạ (đóng góp). */
 export const GOLDEN_PAY_COUNT = 200
+/** [2026-12-25 Võ Hoàng] G8: giỏ ghi nợ của shop `local` — công tắc BH17 bật / tắt, khách đủ / thiếu, nợ lệch (đóng góp). */
+export const GOLDEN_DEBT_COUNT = 200
 
 export type GoldenCart = { id: string; ctx: Omit<RuleContext, 'catalog'>; draft: RuleDraft; expected: RuleResult }
 export type GoldenFile = { version: 1; seed: number; note: string; catalog: Record<string, RuleItem>; carts: GoldenCart[] }
@@ -176,6 +178,7 @@ export function goldenCarts(seed = GOLDEN_SEED, count = GOLDEN_COUNT): GoldenFil
   }
   carts.push(...manualCarts(catalog, seed))
   carts.push(...payCarts(catalog, seed))
+  carts.push(...debtCarts(catalog, seed))
   return {
     version: 1,
     seed,
@@ -279,6 +282,47 @@ function payCarts(catalog: Record<string, RuleItem>, seed: number): GoldenCart[]
     } else payment = { mode: 'cash', cashGiven: due + r.pick([0, 1000]) }
     const draft: RuleDraft = { lines, payment, clientTotal: due }
     out.push({ id: `P${String(i).padStart(4, '0')}`, ctx, draft, expected: checkOrderDraft(draft, { ...ctx, catalog }) })
+  }
+  return out
+}
+
+/** G8: giỏ ghi nợ — tiền mặt + nợ, chia tiền + nợ, nợ quá số phải trả, nợ âm, tiền đưa lệch, khách thiếu, công tắc tắt. */
+function debtCarts(catalog: Record<string, RuleItem>, seed: number): GoldenCart[] {
+  const r = rng(seed + 17)
+  const skus = Object.keys(catalog).filter((k) => catalog[k]!.sellable && catalog[k]!.taxRate !== null && catalog[k]!.units[0]!.price !== null)
+  const out: GoldenCart[] = []
+  for (let i = 1; i <= GOLDEN_DEBT_COUNT; i++) {
+    const lines: RuleLine[] = []
+    const n = r.int(1, 3)
+    for (let k = 1; k <= n; k++) {
+      const sku = r.pick(skus)
+      const unit = catalog[sku]!.units[0]!
+      lines.push({ lineId: `D${k}`, sku, unitName: unit.unit, unitQty: r.int(1, 4), clientUnitPrice: unit.price ?? 0 })
+    }
+    const due = expectedClientTotal(lines, catalog)
+    const ctx: GoldenCart['ctx'] = {
+      allowManual: false,
+      cashMethods: ['TM'],
+      payMethods: ['CK'],
+      ...(r.chance(0.7) ? { qrMethods: ['QR'] } : {}),
+      ...(r.chance(0.8) ? { allowDebt: true } : r.chance(0.5) ? { allowDebt: false } : {}),
+      minTotal: 0,
+    }
+    const dk = r.next()
+    const debt = dk < 0.08 ? due + 1000 : dk < 0.12 ? -1000 : dk < 0.2 ? due : Math.floor(due * r.pick([0.2, 0.5, 0.9]))
+    let payment: RuleDraft['payment']
+    // Nợ hết đơn: máy bán gửi tiền mặt 0đ + nợ (chia tiền không có phần 0đ).
+    if (debt === due || r.chance(0.5)) {
+      const pay = Math.max(0, due - debt)
+      payment = { mode: 'cash', cashGiven: pay + (r.chance(0.15) ? r.pick([1000, -1000]) : 0), debt }
+    } else {
+      const rest = Math.max(0, due - debt)
+      const a = Math.floor(rest / 2)
+      const parts = rest === 0 ? [{ method: 'TM', amount: 0 }] : a > 0 ? [{ method: 'TM', amount: a }, { method: r.pick(['CK', 'QR']), amount: rest - a + (r.chance(0.1) ? 1 : 0) }] : [{ method: 'CK', amount: rest }]
+      payment = { mode: 'split', parts, debt }
+    }
+    const draft: RuleDraft = { lines, payment, clientTotal: due, ...(r.chance(0.8) ? { debtorReady: true } : r.chance(0.5) ? { debtorReady: false } : {}) }
+    out.push({ id: `D${String(i).padStart(4, '0')}`, ctx, draft, expected: checkOrderDraft(draft, { ...ctx, catalog }) })
   }
   return out
 }
