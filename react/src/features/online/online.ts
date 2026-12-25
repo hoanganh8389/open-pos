@@ -104,7 +104,28 @@ const EVENT_LABEL: Record<string, string> = {
   request: 'Gửi yêu cầu (đơn đang giao)', request_resolved: 'Xử lý yêu cầu', note: 'Ghi chú', shop_notice: 'Shop báo khách',
   messages: 'Thêm tin nhắn', payment_notice: 'Báo chuyển khoản', complaint: 'Khiếu nại', complaint_updated: 'Xử lý khiếu nại',
   rescheduled: 'Hẹn lại', /* [2026-12-11 02:37 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: nhật ký hẹn lại (đóng góp) */
+  assigned: 'Chia đơn', /* [2026-12-25 10:20 AM Võ Hoàng] NGHIEM-THU — NT-BH-147: người điều phối chia / chuyển cửa hàng (đóng góp) */
 }
+
+// [2026-12-25 10:20 AM Võ Hoàng] NGHIEM-THU — NT-BH-145 / 146: dấu "Khách vừa …" theo việc phía khách mới nhất chưa xem; nguồn kèm fanpage / nhân viên trực (đóng góp)
+const FEEDBACK_TEXT: Record<string, string> = {
+  updated: 'Khách vừa sửa thông tin', lines_changed: 'Khách vừa sửa hàng', cancelled: 'Khách vừa huỷ đơn', request: 'Khách xin sửa / huỷ',
+  complaint: 'Khách vừa khiếu nại', note: 'Khách vừa nhắn thêm', messages: 'Khách vừa nhắn thêm', payment_notice: 'Khách báo đã chuyển khoản',
+}
+/** Dấu đỏ trên dòng đơn khi có phản hồi của khách chưa xem; trống = không có. */
+export function feedbackText(o: Pick<OnlineOrder, 'unseen' | 'lastFeedbackKind'>): string {
+  const n = o.unseen ?? 0
+  if (n <= 0) return ''
+  const head = FEEDBACK_TEXT[o.lastFeedbackKind ?? ''] ?? 'Khách vừa phản hồi'
+  return n > 1 ? `${head} (+${n - 1})` : head
+}
+/** Nguồn đơn kèm fanpage / nhân viên trực page: "FB · Page X · Lan". */
+export function sourceText(o: Pick<OnlineOrder, 'source' | 'pageName' | 'agentName'>): string {
+  const src = o.source === ONLINE_MANUAL_SOURCE ? 'Lập tay' : o.source
+  return [src, o.pageName, o.agentName].filter(Boolean).join(' · ')
+}
+/** Đơn còn sửa được ở máy bán: Mới / Đã xác nhận (đang giao thì khách xin sửa qua bot, shop duyệt yêu cầu). */
+export const canEdit = (status: OnlineStatus) => status === 'new' || status === 'confirmed'
 /** Nhật ký đơn: ai (bot / shop) làm gì. */
 export function eventText(e: Pick<OnlineEvent, 'kind' | 'side' | 'data' | 'actorName'>): string {
   const who = e.side === 'bot' ? 'Bot' : (e.actorName ?? 'Shop')
@@ -113,6 +134,7 @@ export function eventText(e: Pick<OnlineEvent, 'kind' | 'side' | 'data' | 'actor
   const head = typeof d.kindLabel === 'string' ? `${EVENT_LABEL[e.kind] ?? e.kind} (${d.kindLabel})`
     : e.kind === 'request_resolved' ? (d.accepted ? 'Duyệt yêu cầu' : 'Từ chối yêu cầu') : (EVENT_LABEL[e.kind] ?? e.kind)
   if (e.kind === 'rescheduled' && typeof d.at === 'string') return `${who}: ${appointmentText(d.at, typeof d.note === 'string' ? d.note : '')}`
+  if (e.kind === 'assigned' && typeof d.to === 'string') return `${who}: ${typeof d.from === 'string' && d.from ? `Chuyển đơn từ cửa hàng ${d.from} sang ${d.to}` : `Chia đơn cho cửa hàng ${d.to}`}${extra ? ` — ${extra}` : ''}`
   return `${who}: ${head}${extra ? ` — ${extra}` : ''}`
 }
 

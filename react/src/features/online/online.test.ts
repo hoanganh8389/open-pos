@@ -4,7 +4,7 @@ import type { Bootstrap, Product } from '@/api/types'
 import type { OnlineOrder } from '@/api/hooks/online'
 import * as cart from '@/features/cart/cartLogic'
 import { buildDraft } from '@/features/checkout/checkout'
-import { appointmentIso, appointmentText, canReschedule, cancelKinds, eventText, onlineFill, onlineSaleSource, onlineStep, onlineSubtotal, requestText, shopActions } from './online'
+import { appointmentIso, appointmentText, canEdit, canReschedule, cancelKinds, eventText, feedbackText, sourceText, onlineFill, onlineSaleSource, onlineStep, onlineSubtotal, requestText, shopActions } from './online'
 
 const sua = { id: 'SUA400', sku: 'SUA400', name: 'Sữa bột 400g', unitName: 'Hộp', price: 324_000, taxRate: 8, groupCode: '', barcode: '', variant: 'normal', sendTax: true,
   units: [{ unit: 'Hộp', ratio: 1, price: 324_000, isDefault: true }, { unit: 'Thùng', ratio: 12, price: 3_800_000, isDefault: false }] } as unknown as Product
@@ -142,5 +142,27 @@ describe('hẹn lại', () => {
     expect(appointmentText(at, '  gọi lại  ')).toMatch(/^Hẹn 09:05 12[/-]12 — gọi lại$/)
     expect(appointmentText(at, '')).toMatch(/^Hẹn 09:05 12[/-]12$/)
     expect(eventText({ kind: 'rescheduled', side: 'shop', actorName: 'Lan', data: { at, note: 'khách bận' } })).toMatch(/^Lan: Hẹn 09:05 12[/-]12 — khách bận$/)
+  })
+})
+
+// [2026-12-25 10:35 AM Võ Hoàng] NGHIEM-THU — NT-BH-145 / 146 / 147: dấu phản hồi, nguồn kèm fanpage, sửa đơn theo trạng thái, nhật ký chia đơn (đóng góp)
+describe('NT-BH-145 / 146 / 147 — phản hồi khách, nguồn, chia đơn', () => {
+  it('dấu "Khách vừa …" theo việc mới nhất; nhiều việc ghi (+n); không có thì trống', () => {
+    expect(feedbackText({ unseen: 0, lastFeedbackKind: null })).toBe('')
+    expect(feedbackText({ unseen: 1, lastFeedbackKind: 'lines_changed' })).toBe('Khách vừa sửa hàng')
+    expect(feedbackText({ unseen: 3, lastFeedbackKind: 'cancelled' })).toBe('Khách vừa huỷ đơn (+2)')
+    expect(feedbackText({ unseen: 1, lastFeedbackKind: 'la' })).toBe('Khách vừa phản hồi')
+  })
+  it('nguồn kèm fanpage / nhân viên trực page; lập tay', () => {
+    expect(sourceText({ source: 'FB', pageName: 'Sữa Mẹ Bé', agentName: 'Lan' })).toBe('FB · Sữa Mẹ Bé · Lan')
+    expect(sourceText({ source: 'FB', pageName: null, agentName: null })).toBe('FB')
+    expect(sourceText({ source: 'tay' })).toBe('Lập tay')
+  })
+  it('sửa đơn chỉ khi Mới / Đã xác nhận', () => {
+    expect(['new', 'confirmed', 'shipping', 'done', 'cancelled'].map((s) => canEdit(s as never))).toEqual([true, true, false, false, false])
+  })
+  it('nhật ký chia / chuyển cửa hàng', () => {
+    expect(eventText({ kind: 'assigned', side: 'shop', actorName: 'Điều phối', data: { from: null, to: 'CN01', note: 'Gần khách' } })).toBe('Điều phối: Chia đơn cho cửa hàng CN01 — Gần khách')
+    expect(eventText({ kind: 'assigned', side: 'shop', actorName: 'Điều phối', data: { from: 'CN01', to: 'CH02' } })).toBe('Điều phối: Chuyển đơn từ cửa hàng CN01 sang CH02')
   })
 })

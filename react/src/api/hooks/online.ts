@@ -1,6 +1,12 @@
 // [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: đơn online ở máy bán — danh sách, chi tiết (hội thoại, khiếu nại, yêu cầu), xác nhận / giao / huỷ theo loại, báo bot, lập tay (đóng góp)
+// [2026-12-25 10:15 AM Võ Hoàng] NGHIEM-THU — NT-BH-145 / 146 / 147: phản hồi của khách chưa xem (unseen, bộ lọc feedback, chuông + thông báo khi tăng), sửa đơn,
+//   đã xem; fanpage / nhân viên trực page; đơn được chia (đóng góp)
+import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { uuidv7 } from '@tgs/pos-core'
+import { chime, onlineFocus } from '@/features/online/onlineFocus'
+import { pageTabs } from '@/features/sale/legacy/pageTabs'
 import { api, request } from '../client'
 
 export type OnlineLine = { sku: string; name: string; unitName: string; qty: number; price: number }
@@ -21,6 +27,12 @@ export type OnlineOrder = {
   openRequests?: number; openComplaints?: number
   /** [2026-12-11 02:37 PM Võ Hoàng] NGHIEM-THU — NT-BH-114: giờ hẹn lại + ghi chú (đơn Mới / Đã xác nhận, giữ trạng thái) (đóng góp) */
   appointmentAt?: string | null; appointmentNote?: string | null
+  /** NT-BH-145: số việc phía khách chưa xem + việc mới nhất. */
+  unseen?: number; lastFeedbackKind?: string | null; lastFeedbackAt?: string | null
+  /** NT-BH-146: fanpage + nhân viên trực page (bot gửi). */
+  pageName?: string | null; agentName?: string | null
+  /** NT-BH-147: lần chia / chuyển cửa hàng gần nhất. */
+  assignedAt?: string | null; assignedByName?: string | null
 }
 export type OnlineFile = { id: string; fileName: string | null; contentType: string | null; stored: boolean; sourceUrl: string | null }
 export type OnlineMessage = { id: string; at: string; sender: 'customer' | 'bot' | 'staff' | string; text: string; file?: OnlineFile }
@@ -28,12 +40,13 @@ export type OnlineEvent = { id: number; kind: string; side: 'bot' | 'shop'; data
 export type OnlineComplaint = { id: string; kind: string; content: string; fileIds: string[]; status: 'new' | 'processing' | 'resolved'; result: string | null; createdAt: string; updatedAt: string }
 export type OnlineRequest = { id: string; kind: 'update' | 'cancel'; payload: Record<string, unknown>; status: 'open' | 'accepted' | 'rejected'; note: string | null; createdAt: string; resolvedAt: string | null }
 export type OnlineDetail = OnlineOrder & { messages: OnlineMessage[]; events: OnlineEvent[]; complaints: OnlineComplaint[]; requests: OnlineRequest[] }
-export type OnlineFilter = OnlineStatus | 'open' | 'attention' | 'any'
-export type OnlineCounts = { new: number; confirmed: number; shipping: number; requests: number; complaints: number }
+export type OnlineFilter = OnlineStatus | 'open' | 'attention' | 'feedback' | 'any'
+export type OnlineCounts = { new: number; confirmed: number; shipping: number; requests: number; complaints: number; feedback: number }
+export type OnlinePatch = Partial<Pick<OnlineOrder, 'customerName' | 'phone' | 'address' | 'note' | 'shipFee' | 'lines'>>
 export type OnlineManual = { branch: string; customerName: string; phone: string; address: string; note: string; shipFee: number; lines: { sku: string; name: string; unitName: string; qty: number; price: number }[] }
 
 export const ONLINE_MANUAL_SOURCE = 'tay'
-const ZERO: OnlineCounts = { new: 0, confirmed: 0, shipping: 0, requests: 0, complaints: 0 }
+const ZERO: OnlineCounts = { new: 0, confirmed: 0, shipping: 0, requests: 0, complaints: 0, feedback: 0 }
 const enc = encodeURIComponent
 
 export function useOnlineOrders(status: OnlineFilter, q = '', enabled = true) {
@@ -50,9 +63,26 @@ export function useOnlineOrders(status: OnlineFilter, q = '', enabled = true) {
   })
 }
 
-/** Số việc chờ shop (đơn Mới + yêu cầu chưa duyệt + khiếu nại chưa xong) — số trong ngoặc ở tab ghim, có số thì tab nhấp nháy. */
+/**
+ * Số việc chờ shop (đơn Mới + yêu cầu chưa duyệt + khiếu nại chưa xong + đơn có phản hồi chưa xem) — số trong ngoặc ở tab ghim, có số thì tab nhấp nháy.
+ * NT-BH-145: số đơn có phản hồi chưa xem TĂNG so với lần tải trước → tiếng chuông + thông báo "Xem" (mở tab Đơn online, lọc phản hồi). Chạy cả khi đang ở màn bán.
+ */
 export function useOnlineBadge(enabled: boolean) {
-  return useOnlineOrders('open', '', enabled).data?.newCount ?? 0
+  const data = useOnlineOrders('open', '', enabled).data
+  const feedback = data?.counts.feedback
+  const prev = useRef<number | null>(null)
+  useEffect(() => {
+    if (feedback === undefined) return
+    const before = prev.current
+    prev.current = feedback
+    if (before === null || feedback <= before) return
+    chime()
+    toast.warning(`Khách vừa phản hồi ${feedback - before} đơn online (sửa / huỷ / nhắn / khiếu nại).`, {
+      duration: 15_000,
+      action: { label: 'Xem', onClick: () => { onlineFocus.set(); const t = pageTabs.get().tabs.find((x) => x.route === 'online-orders'); if (t) pageTabs.activate(t.id) } },
+    })
+  }, [feedback])
+  return data?.newCount ?? 0
 }
 
 export function useOnlineDetail(id: string | null) {
@@ -91,6 +121,10 @@ export const useOnlineComplaint = () => useOnlineWrite((v: { complaintId: string
   post(`/pos/online-complaints/${enc(v.complaintId)}`, { status: v.status, ...(v.result ? { result: v.result } : {}) }))
 export const useOnlineRequest = () => useOnlineWrite((v: { requestId: string; accept: boolean; note?: string }) =>
   post(`/pos/online-requests/${enc(v.requestId)}`, { accept: v.accept, ...(v.note ? { note: v.note } : {}) }))
+
+// [2026-12-25 10:15 AM Võ Hoàng] NGHIEM-THU — NT-BH-145: sửa đơn Mới / Đã xác nhận (chỉ gửi trường đổi); mở chi tiết → đã xem (đóng góp)
+export const useUpdateOnline = () => useOnlineWrite((v: { id: string; patch: OnlinePatch }) => post(`/pos/online-orders/${enc(v.id)}/update`, { patch: v.patch }))
+export const useOnlineSeen = () => useOnlineWrite((v: { id: string }) => api.post<{ changed: boolean }>(`/pos/online-orders/${enc(v.id)}/seen`, {}, { idempotencyKey: uuidv7() }).then((r) => r.data))
 
 /** Báo đơn online vừa Hoàn tất (thanh toán) — làm mới số ở tab. */
 export const refreshOnline = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ queryKey: ['online'] })
