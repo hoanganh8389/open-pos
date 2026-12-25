@@ -28,8 +28,10 @@ export const WP_POS_BASE: string = `${(BOOT?.wpRest ?? '/wp-json/').replace(/\/?
 
 // [2026-12-25 Võ Hoàng] G7 — khuyến mãi tại chỗ: chương trình BH18 đã kéo về + hạn mức số lượng đọc ở WP (đóng góp)
 // [2026-12-25 Võ Hoàng] G8 — tra / kiểm khách theo SĐT ở WP (sổ khách shop + danh bạ mạng) khi nguồn `local` (đóng góp)
-const LOCAL_GET = new Set(['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/customers/lookup', '/pos/customers/check', '/pos/shifts/current', '/pos/promotions', '/pos/promo/limits'])
-const LOCAL_POST = new Set(['/pos/orders', '/pos/sequences/reserve', '/pos/shifts/open', '/pos/shifts/close'])
+// [2026-12-25 Võ Hoàng] G8 — hoàn / đổi đơn gốc WP: tra đơn theo mã, phần còn trả được, phiếu trả, yêu cầu trả quá hạn, đổi hàng đi WP (đóng góp)
+const LOCAL_GET = new Set(['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/customers/lookup', '/pos/customers/check', '/pos/shifts/current', '/pos/promotions', '/pos/promo/limits', '/pos/orders/lookup'])
+const LOCAL_GET_PATTERNS = [/^\/pos\/orders\/[A-Za-z0-9._:-]{1,64}\/returnable$/]
+const LOCAL_POST = new Set(['/pos/orders', '/pos/sequences/reserve', '/pos/shifts/open', '/pos/shifts/close', '/pos/returns', '/pos/return-approvals', '/pos/exchanges'])
 // [2026-12-25 Võ Hoàng] G8 — đơn QR chờ tiền của shop `local` nằm ở WP: xác nhận đã nhận tiền / tạo mã mới / huỷ đi WP (đóng góp)
 const LOCAL_POST_PATTERNS = [/^\/pos\/orders\/[0-9a-f-]{8,64}\/qr\/(confirm|renew)$/i, /^\/pos\/orders\/[0-9a-f-]{8,64}\/cancel$/i]
 
@@ -39,7 +41,16 @@ const LOCAL_POST_PATTERNS = [/^\/pos\/orders\/[0-9a-f-]{8,64}\/qr\/(confirm|rene
  */
 export function localRoute(path: string, method: RequestOptions['method'] = 'GET', enabled = LOCAL_SOURCE): boolean {
   if (!enabled) return false
-  return method === 'GET' ? LOCAL_GET.has(path) : method === 'POST' && (LOCAL_POST.has(path) || LOCAL_POST_PATTERNS.some((re) => re.test(path)))
+  return method === 'GET' ? LOCAL_GET.has(path) || LOCAL_GET_PATTERNS.some((re) => re.test(path)) : method === 'POST' && (LOCAL_POST.has(path) || LOCAL_POST_PATTERNS.some((re) => re.test(path)))
+}
+
+/** G8: WP báo đơn không phải đơn gốc WP của shop (bán khi còn nguồn kế toán / shop khác) → hỏi kế toán như cũ. */
+export const LOCAL_ORDER_NOT_FOUND = 'POS_LOCAL_ORDER_NOT_FOUND'
+const LOCAL_FALLBACK = new Set(['/pos/orders/lookup', '/pos/returns', '/pos/return-approvals', '/pos/exchanges'])
+
+/** Đường hoàn / đổi đi WP mà WP không có đơn gốc → gửi lại kế toán (kế toán sập thì màn đó báo lỗi như hôm nay). */
+export function localFallsBack(path: string, err: unknown, enabled = LOCAL_SOURCE): boolean {
+  return enabled && err instanceof ApiError && err.status === 404 && err.code === LOCAL_ORDER_NOT_FOUND && (LOCAL_FALLBACK.has(path) || LOCAL_GET_PATTERNS.some((re) => re.test(path)))
 }
 
 /** Voucher / điểm thành viên (module loyalty / voucher của kế toán): chặn khi nguồn `local` (chốt 24/12 ý 8 — Khánh phụ trách). */
@@ -94,6 +105,15 @@ export type RequestOptions = {
 export type ApiResult<T> = { data: T; meta?: PageMeta; replayed: boolean; requestId?: string }
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResult<T>> {
+  try {
+    return await requestOnce<T>(path, opts)
+  } catch (err) {
+    if (!opts.base && localFallsBack(path, err)) return requestOnce<T>(path, { ...opts, base: API_BASE })
+    throw err
+  }
+}
+
+async function requestOnce<T>(path: string, opts: RequestOptions): Promise<ApiResult<T>> {
   if (localBlocked(path)) throw new ApiError(409, { code: 'VOUCHER_NOT_AVAILABLE', message: LOCAL_VOUCHER_MESSAGE })
   const branch = useSession.getState().branchCode
   const res = await send(path, opts)

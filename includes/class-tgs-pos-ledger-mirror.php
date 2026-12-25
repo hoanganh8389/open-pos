@@ -43,7 +43,10 @@ final class TGS_POS_Ledger_Mirror
     const MAX_TRIES = 3;
     /** fallback_order: đơn ghi ở chế độ dự phòng (D4, class-tgs-pos-fallback.php) — bản sao chính thức `order` ghi đè. */
     // [2026-12-24 Võ Hoàng] G5 — local_order: đơn ghi GỐC ở WP của shop nguồn `local` (TGS_POS_Local_Orders); bản của kế toán không ghi đè (đóng góp)
-    const ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order', 'local_order'];
+    // [2026-12-25 Võ Hoàng] G8 — local_return: phiếu trả / đổi ghi GỐC ở WP của shop nguồn `local` (TGS_POS_Local_Returns), cùng luật local_order (đóng góp)
+    const ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order', 'local_order', 'local_return'];
+    /** Chứng từ ghi gốc ở WP: chỉ chính nó ghi lại khoá pg:<id> của mình. */
+    const LOCAL_ENTITIES = ['local_order', 'local_return'];
 
     /** Đang ghi bản sao: hàng rào ghi cho qua, bridge kế toán không hứng (docs 08 §6, §7). */
     private static $mirroring = false;
@@ -220,6 +223,53 @@ final class TGS_POS_Ledger_Mirror
         return $result;
     }
 
+    /**
+     * [2026-12-25 Võ Hoàng] G8 — ghi một chứng từ TRONG giao dịch của bên gọi (không mở / chốt giao dịch riêng): đổi hàng ghi phiếu trả gốc WP
+     * cùng giao dịch với đơn mới (TGS_POS_Local_Orders on_write). Blog = blog đang đứng. Lỗi → WP_Error, bên gọi huỷ cả giao dịch (đóng góp)
+     * @return array|WP_Error như apply()
+     */
+    public static function apply_nested(array $doc)
+    {
+        $pg_id = (string) ($doc['id'] ?? '');
+        $entity = (string) ($doc['entity'] ?? '');
+        $version = (int) ($doc['version'] ?? 0);
+        if (!preg_match('/^[0-9a-f-]{8,64}$/i', $pg_id) || !in_array($entity, self::LOCAL_ENTITIES, true) || $version <= 0) {
+            return new WP_Error('tgs_mirror_invalid', 'Thiếu id / entity gốc WP / version hợp lệ', ['status' => 422]);
+        }
+        $ledgers = array_values(array_filter((array) ($doc['rows']['ledger'] ?? []), 'is_array'));
+        $roles = array_map(function ($l) { return (string) ($l['role'] ?? ''); }, $ledgers);
+        if (!$ledgers || in_array('', $roles, true) || count(array_unique($roles)) !== count($roles)) {
+            return new WP_Error('tgs_mirror_invalid', 'rows.ledger phải có ít nhất một phiếu, mỗi phiếu một role khác nhau', ['status' => 422]);
+        }
+        $bridge = self::detach_bridge();
+        $was = self::$mirroring;
+        self::$mirroring = true;
+        try {
+            self::ensure_state_table_checked();
+            $result = self::write($pg_id, $entity, $version, !empty($doc['deleted']), $ledgers, (array) ($doc['rows']['items'] ?? []), $doc['rows']['person'] ?? null);
+        } catch (TGS_POS_Mirror_DB_Exception $e) {
+            $result = new WP_Error('tgs_mirror_db', $e->getMessage(), ['status' => 500]);
+        } finally {
+            self::$mirroring = $was;
+            self::attach_bridge($bridge);
+        }
+        if (!is_wp_error($result) && !empty($result['skipped'])) {
+            return new WP_Error('tgs_mirror_conflict', 'Khoá pg:<id> đã có chứng từ — không ghi', ['status' => 409]);
+        }
+        if (!is_wp_error($result)) do_action('tgs_pos_ledger_mirrored', $entity, $result['ledger_ids'], $pg_id);
+        return $result;
+    }
+
+    /** Bảng trạng thái phải có sẵn khi ghi lồng (CREATE TABLE ngầm commit — không dựng trong giao dịch của bên gọi). */
+    private static function ensure_state_table_checked()
+    {
+        global $wpdb;
+        $state = $wpdb->prefix . 'tgs_pos_mirror';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $state)) !== $state) {
+            throw new TGS_POS_Mirror_DB_Exception('Chưa có bảng trạng thái bản sao — ghi một chứng từ thường trước', 0);
+        }
+    }
+
     private static function write($pg_id, $entity, $version, $deleted, array $ledgers, array $items, $person)
     {
         global $wpdb;
@@ -232,7 +282,7 @@ final class TGS_POS_Ledger_Mirror
             $known[$r->role] = (int) $r->ledger_id;
             $stored_version = max($stored_version, (int) $r->version);
             if ((string) $r->entity === 'fallback_order') $stored_fallback = true;
-            if ((string) $r->entity === 'local_order') $stored_local = true;
+            if (in_array((string) $r->entity, self::LOCAL_ENTITIES, true)) $stored_local = true;
             // [2026-12-23 Nguyễn Văn Thủy] G2 — khoá pg:<id> của phiếu kế toán lập (manual_*) không bị chứng từ máy bán ghi đè (đóng góp)
             if (in_array((string) $r->entity, ['manual_sale', 'manual_return'], true)) {
                 return new WP_Error('tgs_mirror_cross_source', 'Khoá pg:<id> thuộc phiếu kế toán lập — không ghi chứng từ máy bán lên', ['status' => 409]);
@@ -240,10 +290,10 @@ final class TGS_POS_Ledger_Mirror
         }
         // [2026-12-24 Võ Hoàng] G5 — đơn gốc WP (local_order): chỉ chính nó ghi lại; chứng từ khác cùng khoá (bản sao kế toán sau khi nhận
         // đơn qua hộp thư đi, đơn dự phòng…) bỏ qua, giữ nguyên dòng — POS là nơi gốc của chứng từ bán (ADR G0) (đóng góp)
-        if ($stored_local && $entity !== 'local_order') {
+        if ($stored_local && !in_array($entity, self::LOCAL_ENTITIES, true)) {
             return ['id' => $pg_id, 'version' => $stored_version, 'skipped' => true, 'refused' => 'local_origin', 'ledger_ids' => $known, 'person_id' => null];
         }
-        if ($entity === 'local_order' && $known && !$stored_local) {
+        if (in_array($entity, self::LOCAL_ENTITIES, true) && $known && !$stored_local) {
             return new WP_Error('tgs_mirror_cross_source', 'Khoá pg:<id> đã có chứng từ khác — không ghi đơn gốc WP lên', ['status' => 409]);
         }
         // Bản dự phòng (D4) luôn nhường bản chính thức, bất kể số bản; dự phòng gửi lại thì ghi đè chính nó.
@@ -281,6 +331,9 @@ final class TGS_POS_Ledger_Mirror
                     return new WP_Error('tgs_mirror_invalid', "Phiếu {$role}: không có phiếu cha {$l['parent_role']} trong chứng từ", ['status' => 422]);
                 }
                 $row['local_ledger_parent_id'] = $ids[$l['parent_role']];
+            } elseif (!empty($l['parent_ledger_id'])) {
+                // G8: phiếu trả gốc WP gắn phiếu bán của đơn gốc (chứng từ khác) — như cầu nối kế toán (TGS_Acc_Ledger_Mirror parent_ledger_id).
+                $row['local_ledger_parent_id'] = (int) $l['parent_ledger_id'];
             }
             $row['is_deleted'] = $deleted ? 1 : 0;
             $row['deleted_at'] = $deleted ? $now : null;
@@ -354,7 +407,7 @@ final class TGS_POS_Ledger_Mirror
             $list = $item_ids[$role] ?? (!empty($l['item_ids_from']) ? ($item_ids[$l['item_ids_from']] ?? []) : []);
             self::must($wpdb->update($ledger_t, ['local_ledger_item_id' => wp_json_encode($list)], ['local_ledger_id' => $ids[$role]]), "Gắn id dòng phiếu {$role}");
         }
-        if ($entity === 'return' && !$deleted && !empty($ids['return']) && !empty($item_ids['return'])) {
+        if (in_array($entity, ['return', 'local_return'], true) && !$deleted && !empty($ids['return']) && !empty($item_ids['return'])) {
             self::link_return_sources((int) $ids['return'], $item_ids['return']);
         }
 

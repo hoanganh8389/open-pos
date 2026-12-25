@@ -1,0 +1,1 @@
+import{mt as e}from"./button-DGjrzhAQ.js";import{i as t}from"./pageTabs-DXNLP_0S.js";function n(n,r){if(typeof document<`u`&&document.getElementById(`pos-page-tab-host`)){t.open(n,{route:r});return}window.location.assign(`${e.replace(/\/$/,``)}/${r}/`)}export{n as t};
