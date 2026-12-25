@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkOrderDraft } from './orderRules'
-import { GOLDEN_COUNT, GOLDEN_MANUAL_COUNT, GOLDEN_PAY_COUNT, goldenCarts, type GoldenFile } from './orderRules.golden'
+import { GOLDEN_COUNT, GOLDEN_MANUAL_COUNT, GOLDEN_PAY_COUNT, GOLDEN_DEBT_COUNT, goldenCarts, type GoldenFile } from './orderRules.golden'
 import { RULE_MESSAGES, ruleMessage } from './orderRules'
 
 // [2026-12-24 Võ Hoàng] G5 — cổng TG: bộ giỏ mẫu đóng băng phải ra đúng kết quả của luật TS hiện tại; PHP chạy cùng tệp ở
@@ -37,7 +37,7 @@ describe('giỏ mẫu luật kiểm đơn (TG)', () => {
   const golden = JSON.parse(readFileSync(FILE, 'utf8')) as GoldenFile
 
   it('đủ ~1.000 giỏ, bộ sinh tái lập đúng tệp đã đóng băng (không lẫn dữ liệu ngoài bộ sinh)', () => {
-    expect(golden.carts).toHaveLength(GOLDEN_COUNT + GOLDEN_MANUAL_COUNT + GOLDEN_PAY_COUNT)
+    expect(golden.carts).toHaveLength(GOLDEN_COUNT + GOLDEN_MANUAL_COUNT + GOLDEN_PAY_COUNT + GOLDEN_DEBT_COUNT)
     const again = goldenCarts(golden.seed)
     expect(again.catalog).toEqual(golden.catalog)
     expect(again.carts.map((c) => c.draft)).toEqual(golden.carts.map((c) => c.draft))
@@ -83,6 +83,25 @@ describe('giỏ mẫu luật kiểm đơn (TG)', () => {
     expect(p.some((c) => c.expected.issues.some((i) => i.code === 'PAYMENT_MISMATCH'))).toBe(true)
     // Giỏ cũ (trước G8, không khai qrMethods / payMethods): QR vẫn bị chặn như trước.
     expect(golden.carts.filter((c) => c.id.startsWith('G') && c.draft.payment.mode === 'qr').every((c) => c.expected.issues.some((i) => i.code === 'PAYMENT_METHOD_NOT_ALLOWED') && c.expected.qrAmount === 0)).toBe(true)
+  })
+
+  // [2026-12-25 Võ Hoàng] G8: giỏ ghi nợ phủ đủ nhánh luật nợ của kế toán (POS_DEBT_OFF / MISMATCH / NEED_CUSTOMER) (đóng góp)
+  it('giỏ ghi nợ (G8): nợ hợp lệ tiền mặt / chia tiền, công tắc tắt, khách thiếu, nợ lệch', () => {
+    const d = golden.carts.filter((c) => c.id.startsWith('D'))
+    const has = (c: (typeof d)[number], code: string) => c.expected.issues.some((i) => i.code === code)
+    const debtOf = (c: (typeof d)[number]) => (c.draft.payment.mode === 'cash' || c.draft.payment.mode === 'split' ? (c.draft.payment.debt ?? 0) : 0)
+    expect(d.some((c) => c.draft.payment.mode === 'cash' && c.expected.ok && c.expected.debt > 0 && c.expected.change === 0)).toBe(true)
+    expect(d.some((c) => c.draft.payment.mode === 'split' && c.expected.ok && c.expected.debt > 0)).toBe(true)
+    expect(d.some((c) => c.expected.ok && c.expected.debt === c.expected.total)).toBe(true)
+    expect(d.some((c) => !c.ctx.allowDebt && has(c, 'DEBT_NOT_ALLOWED'))).toBe(true)
+    expect(d.some((c) => c.ctx.allowDebt && c.draft.debtorReady !== true && has(c, 'DEBT_NEED_CUSTOMER'))).toBe(true)
+    expect(d.some((c) => c.ctx.allowDebt && debtOf(c) > c.expected.total && has(c, 'DEBT_MISMATCH'))).toBe(true)
+    expect(d.some((c) => c.ctx.allowDebt && debtOf(c) < 0 && has(c, 'DEBT_MISMATCH'))).toBe(true)
+    expect(d.some((c) => c.draft.payment.mode === 'cash' && c.ctx.allowDebt && debtOf(c) > 0 && debtOf(c) <= c.expected.total && has(c, 'DEBT_MISMATCH'))).toBe(true)
+    // Công tắc tắt (TGS): mọi giỏ có nợ đều bị chặn, không nhận nợ.
+    expect(d.filter((c) => !c.ctx.allowDebt && debtOf(c) !== 0).every((c) => has(c, 'DEBT_NOT_ALLOWED') && c.expected.debt === 0)).toBe(true)
+    // Giỏ cũ (không khai allowDebt): nợ vẫn bị chặn như trước.
+    expect(golden.carts.filter((c) => !c.id.startsWith('D') && debtOf(c) !== 0).every((c) => has(c, 'DEBT_NOT_ALLOWED'))).toBe(true)
   })
 
   it('câu báo: tệp cau-bao.json khớp bảng RULE_MESSAGES + cách ghép mã hàng (WP so cùng tệp)', () => {

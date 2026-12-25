@@ -20,7 +20,9 @@
   "PAYMENT_METHOD_NOT_ALLOWED": "Hình thức thu này chưa dùng được ở chế độ bán độc lập.",
   "CASH_INSUFFICIENT": "Tiền khách đưa chưa đủ.",
   "PAYMENT_MISMATCH": "Các phần thanh toán không khớp tổng đơn.",
-  "DEBT_NOT_ALLOWED": "Không bán nợ.",
+  "DEBT_NOT_ALLOWED": "Cửa hàng chưa bật bán ghi nợ tại máy bán (BH17) — khách phải trả đủ.",
+  "DEBT_MISMATCH": "Ghi nợ thì tiền khách trả + nợ phải bằng số phải trả.",
+  "DEBT_NEED_CUSTOMER": "Ghi nợ phải có khách: nhập tên + SĐT người nợ.",
   "VOUCHER_NOT_AVAILABLE": "Voucher / đổi điểm tạm chưa dùng được ở chế độ bán độc lập.",
   "SHIP_COLLECT_NOT_ALLOWED": "Chưa thu hộ tiền ship ở chế độ bán độc lập.",
   "CODE_FROM_KETOAN": "Số phiếu của phần mềm kế toán không dùng ở đây."
@@ -219,12 +221,32 @@
   [
    "DEBT_NOT_ALLOWED",
    "",
-   "Không bán nợ."
+   "Cửa hàng chưa bật bán ghi nợ tại máy bán (BH17) — khách phải trả đủ."
   ],
   [
    "DEBT_NOT_ALLOWED",
    "SP001",
-   "Không bán nợ."
+   "Cửa hàng chưa bật bán ghi nợ tại máy bán (BH17) — khách phải trả đủ."
+  ],
+  [
+   "DEBT_MISMATCH",
+   "",
+   "Ghi nợ thì tiền khách trả + nợ phải bằng số phải trả."
+  ],
+  [
+   "DEBT_MISMATCH",
+   "SP001",
+   "Ghi nợ thì tiền khách trả + nợ phải bằng số phải trả."
+  ],
+  [
+   "DEBT_NEED_CUSTOMER",
+   "",
+   "Ghi nợ phải có khách: nhập tên + SĐT người nợ."
+  ],
+  [
+   "DEBT_NEED_CUSTOMER",
+   "SP001",
+   "Ghi nợ phải có khách: nhập tên + SĐT người nợ."
   ],
   [
    "VOUCHER_NOT_AVAILABLE",

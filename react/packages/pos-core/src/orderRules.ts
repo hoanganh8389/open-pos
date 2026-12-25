@@ -61,6 +61,16 @@ export type RuleDraft = {
   shipCollect?: { amount: Vnd }
   loyalty?: { redeem: readonly string[] }
   giftEntitlements?: readonly RuleGiftEntitlement[]
+  /**
+   * [2026-12-25 Võ Hoàng] G8: khách trên đơn đủ tên + SĐT để ghi nợ (debtorReady() — máy bán: khách của tab; WP: khách theo SĐT / mã ở sổ
+   * khách shop). Vắng = khách lẻ (đóng góp)
+   */
+  debtorReady?: boolean
+}
+
+/** G8: khách đủ để ghi nợ như kế toán NT-BH-108 — tên (bỏ khoảng trắng) không rỗng và có SĐT. */
+export function debtorReady(name: unknown, phone: unknown): boolean {
+  return typeof name === 'string' && name.trim() !== '' && typeof phone === 'string' && phone !== ''
 }
 
 export type RuleContext = {
@@ -80,6 +90,11 @@ export type RuleContext = {
   qrMethods?: readonly string[]
   /** Tổng tối thiểu của đơn (bootstrap.minTotal), 0 = không giới hạn. */
   minTotal: Vnd
+  /**
+   * G8: được ghi nợ — công tắc BH17 "bán ghi nợ tại máy bán" (sellOnCredit) đã kéo về; chưa kéo bao giờ = tắt. TGS: luôn tắt (không nợ,
+   * không dư). Như kế toán NT-BH-108: nợ cần khách đủ tên + SĐT; tiền mặt + nợ = số phải trả (không thối khi nợ).
+   */
+  allowDebt?: boolean
 }
 
 export type RuleIssueCode =
@@ -103,6 +118,8 @@ export type RuleIssueCode =
   | 'CASH_INSUFFICIENT'
   | 'PAYMENT_MISMATCH'
   | 'DEBT_NOT_ALLOWED'
+  | 'DEBT_MISMATCH'
+  | 'DEBT_NEED_CUSTOMER'
   | 'VOUCHER_NOT_AVAILABLE'
   | 'SHIP_COLLECT_NOT_ALLOWED'
   | 'CODE_FROM_KETOAN'
@@ -136,6 +153,8 @@ export type RuleResult = {
   /** G8: phần QR chưa về tiền (như kế toán qrAmount) — > 0 thì đơn chờ trả tiền; các phần QR theo hình thức. */
   qrAmount: Vnd
   qrParts: { method: string; amount: Vnd }[]
+  /** G8: tiền ghi nợ được nhận (0 khi không nợ / bị từ chối). */
+  debt: Vnd
 }
 
 /** Số dòng tối đa / số lượng tối đa một dòng — chặn đơn vô lý trước khi tính. */
@@ -262,13 +281,24 @@ export function checkOrderDraft(draft: RuleDraft, ctx: RuleContext): RuleResult 
   const payMethods = ctx.payMethods ?? []
   const qrMethods = ctx.qrMethods ?? []
   const p = draft.payment
+  // G8: ghi nợ (như kế toán order.ts: POS_DEBT_OFF / POS_DEBT_MISMATCH / POS_DEBT_NEED_CUSTOMER).
+  const rawDebt = p.mode === 'cash' || p.mode === 'split' ? (p.debt ?? 0) : 0
+  let debt = 0
+  if (!isZero(rawDebt)) {
+    if (!ctx.allowDebt) add('DEBT_NOT_ALLOWED')
+    else if (!finite(rawDebt) || rawDebt < 0 || rawDebt > total) add('DEBT_MISMATCH')
+    else {
+      debt = rawDebt
+      if (draft.debtorReady !== true) add('DEBT_NEED_CUSTOMER')
+    }
+  }
   if (p.mode === 'cash') {
     if (!ctx.cashMethods.length) add('PAYMENT_METHOD_NOT_ALLOWED')
-    if (!isZero(p.debt ?? 0)) add('DEBT_NOT_ALLOWED')
-    if (!finite(p.cashGiven) || p.cashGiven < total) add('CASH_INSUFFICIENT')
-    else change = p.cashGiven - total
+    const pay = total - debt
+    if (!finite(p.cashGiven) || p.cashGiven < pay) add('CASH_INSUFFICIENT')
+    else if (debt > 0 && p.cashGiven !== pay) add('DEBT_MISMATCH')
+    else change = p.cashGiven - pay
   } else if (p.mode === 'split') {
-    if (!isZero(p.debt ?? 0)) add('DEBT_NOT_ALLOWED')
     const parts = Array.isArray(p.parts) ? p.parts : []
     const seen = new Set<string>()
     let sum = 0
@@ -281,18 +311,18 @@ export function checkOrderDraft(draft: RuleDraft, ctx: RuleContext): RuleResult 
       sum += finite(part.amount) ? part.amount : 0
       if (isQr && finite(part.amount) && part.amount > 0) qrParts.push({ method: part.method, amount: part.amount })
     }
-    if (bad || !parts.length || sum !== total) add('PAYMENT_MISMATCH')
+    if (bad || !parts.length || sum + debt !== total) add('PAYMENT_MISMATCH')
     qrAmount = qrParts.reduce((t, x) => t + x.amount, 0)
   } else if (p.mode === 'qr' && qrMethods.length) {
     // G8: trả hết bằng QR (như kế toán: hình thức QR đầu danh mục, đơn chờ trả tiền).
     qrAmount = total
     qrParts = total > 0 ? [{ method: qrMethods[0]!, amount: total }] : []
   } else {
-    // QR, ghi nợ: chưa có ở chế độ `local` (QR / chuyển khoản là G8; luật TGS không nợ).
+    // Hình thức khác (đổi điểm, công nợ trả sau…): chưa có ở chế độ `local`.
     add('PAYMENT_METHOD_NOT_ALLOWED')
   }
 
-  return { ok: issues.length === 0, issues: dedupe(issues), lines, subtotal, taxTotal, total, change, qrAmount, qrParts }
+  return { ok: issues.length === 0, issues: dedupe(issues), lines, subtotal, taxTotal, total, change, qrAmount, qrParts, debt }
 }
 
 /** Bỏ mã lỗi trùng (cùng mã + cùng dòng + cùng mã hàng), giữ thứ tự gặp đầu tiên. */
@@ -329,7 +359,9 @@ export const RULE_MESSAGES: Readonly<Record<RuleIssueCode, string>> = {
   PAYMENT_METHOD_NOT_ALLOWED: 'Hình thức thu này chưa dùng được ở chế độ bán độc lập.',
   CASH_INSUFFICIENT: 'Tiền khách đưa chưa đủ.',
   PAYMENT_MISMATCH: 'Các phần thanh toán không khớp tổng đơn.',
-  DEBT_NOT_ALLOWED: 'Không bán nợ.',
+  DEBT_NOT_ALLOWED: 'Cửa hàng chưa bật bán ghi nợ tại máy bán (BH17) — khách phải trả đủ.',
+  DEBT_MISMATCH: 'Ghi nợ thì tiền khách trả + nợ phải bằng số phải trả.',
+  DEBT_NEED_CUSTOMER: 'Ghi nợ phải có khách: nhập tên + SĐT người nợ.',
   VOUCHER_NOT_AVAILABLE: 'Voucher / đổi điểm tạm chưa dùng được ở chế độ bán độc lập.',
   SHIP_COLLECT_NOT_ALLOWED: 'Chưa thu hộ tiền ship ở chế độ bán độc lập.',
   CODE_FROM_KETOAN: 'Số phiếu của phần mềm kế toán không dùng ở đây.',

@@ -276,7 +276,8 @@ final class TGS_POS_Order_Mapper
         if ($mode === 'split') {
             foreach ((array) ($p['parts'] ?? []) as $x) $parts[] = ['method' => (string) $x['method'], 'amount' => (float) $x['amount']];
         } elseif ($mode !== 'credit') {
-            $parts[] = ['method' => $mode, 'amount' => (float) $order['total']];
+            // [2026-12-25 Võ Hoàng] G8: phần ghi nợ (order.debt.amount, như kế toán) không có phiếu thu — còn là công nợ khách (đóng góp)
+            $parts[] = ['method' => $mode, 'amount' => (float) $order['total'] - (float) ($order['debt']['amount'] ?? 0)];
         }
         // [2026-12-25 Võ Hoàng] G8: đơn chờ trả tiền QR (đơn gốc WP của shop local) — phần QR chưa về không ghi phiếu thu; xác nhận đã nhận
         // tiền thì đơn ghi lại (phiên bản sau) có phiếu thu QR. Như kế toán NT-BH-057: thu tiền QR ghi lúc xác nhận (đóng góp)

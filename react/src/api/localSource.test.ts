@@ -128,6 +128,8 @@ describe('localPayBlock', () => {
   })
   it('ghi nợ / đổi hàng → chặn', () => {
     expect(localPayBlock(tab(), { ...cash, debt: 1_000 })).toContain('không ghi nợ')
+    // G8: công tắc BH17 sellOnCredit đã kéo về bật (Ớt Chuông) → máy cho ghi nợ, luật (khách đủ tên + SĐT, tiền + nợ = phải trả) kiểm ở localRuleBlock + WP
+    expect(localPayBlock(tab(), { ...cash, debt: 1_000 }, [], true)).toBeNull()
     expect(localPayBlock(tab({ exchange: {} } as never), cash)).toContain('đổi / hoàn')
   })
 })
