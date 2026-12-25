@@ -114,6 +114,10 @@ final class TGS_POS_Local_Outbox
             // Nhận việc: next_at = lúc nhận (để nhận ra dòng kẹt).
             $claimed = $wpdb->query($wpdb->prepare("UPDATE {$t} SET status = 'sending', next_at = %s WHERE outbox_id = %d AND status = 'pending'", gmdate('Y-m-d H:i:s'), $id));
             if ($claimed !== 1) continue;
+            // [2026-12-25 Võ Hoàng] G8: đọc lại thân SAU khi nhận việc — dòng khách (pos.customer) được gộp trường khi còn chờ, bản đọc trước
+            // lúc nhận có thể đã cũ (đóng góp)
+            $fresh = $wpdb->get_var($wpdb->prepare("SELECT payload FROM {$t} WHERE outbox_id = %d", $id));
+            if (is_string($fresh)) $row['payload'] = $fresh;
             $payload = json_decode((string) $row['payload'], true);
             try {
                 $res = call_user_func($send, (string) $row['topic'], is_array($payload) ? $payload : [], $row);

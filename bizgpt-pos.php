@@ -341,6 +341,8 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sweep-ticket.php';
     // [2026-11-21 Võ Hoàng] NT-BH-035 §3.6 — thêm khách trên máy bán không cần đơn: website gọi kế toán qua cầu nối (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-customer-gateway.php';
+    // [2026-12-25 Võ Hoàng] G8 — khách ở shop nguồn `local`: tạo / sửa ở WP trước, hộp thư đi pos.customer, nhật ký từng trường (đóng góp)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-customers.php';
     // [2026-11-25 Võ Hoàng] REST cho màn React thay trang phụ: Sổ CSKH, Nhật ký hoạt động, Cài đặt, Giao diện bán hàng, Đào tạo (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-backoffice-rest.php';
     // [2026-12-07 05:30 PM Võ Hoàng] Màn Đơn hàng: phiếu BH10 Bán lẻ kế toán lập (bản sao cầu nối ghi) — chỉ xem, không cộng (đóng góp)
