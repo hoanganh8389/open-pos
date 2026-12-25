@@ -634,10 +634,12 @@ final class TGS_POS_Local_Returns
     }
 
     /** Thân gửi kế toán qua hộp thư (POST /pos/returns của kế toán): nháp như máy bán gửi, KHÔNG kèm approvalId của WP (cầu nối xin duyệt ở kế toán). */
-    public static function core_draft(array $d)
+    public static function core_draft(array $d, $order_id = '')
     {
         $out = $d;
         unset($out['approvalId']);
+        // Máy có thể gửi số đơn thay id → kế toán nhận id đơn gốc (số đơn chỉ duy nhất trong một chi nhánh).
+        if ((string) $order_id !== '') $out['orderId'] = (string) $order_id;
         $out['branchCode'] = TGS_POS_Local_Api::branch_code();
         return $out;
     }
@@ -668,7 +670,7 @@ final class TGS_POS_Local_Returns
         if ($exchange_order_id === '') {
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('outbox'), [
                 'topic' => self::TOPIC, 'ref_id' => $p['d']['id'], 'ref_code' => $p['code'],
-                'payload' => (string) wp_json_encode(['returnId' => $p['d']['id'], 'orderId' => $p['row']['order_id'], 'draft' => self::core_draft($p['d']), 'return' => $p['response'],
+                'payload' => (string) wp_json_encode(['returnId' => $p['d']['id'], 'orderId' => $p['row']['order_id'], 'draft' => self::core_draft($p['d'], $p['row']['order_id']), 'return' => $p['response'],
                     'late' => (bool) $p['res']['late'], 'localApproval' => $p['approval'] ? self::to_approval($p['approval']) : null, 'userId' => get_current_user_id(), 'ledgerIds' => $result['ledger_ids']]),
                 'status' => 'pending', 'attempts' => 0, 'next_at' => $now, 'created_at' => $now,
             ]);
@@ -798,7 +800,7 @@ final class TGS_POS_Local_Returns
                 'credit' => (int) $p['res']['refundTotal'],
                 'offset' => self::OFFSET,
                 'returnId' => $d['id'],
-                'return' => self::core_draft($d),
+                'return' => self::core_draft($d, $row['order_id']),
                 'snapshot' => $snap,
                 'late' => (bool) $p['res']['late'],
                 'localApproval' => $p['approval'] ? self::to_approval($p['approval']) : null,
