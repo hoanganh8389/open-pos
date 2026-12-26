@@ -263,6 +263,13 @@ final class TGS_POS_Doc_Lap_Rest
         // shop một kho → tồn quà = tồn kho bán như cũ (cờ stock-gift=sale, cùng nghĩa kế toán giftWarehouse null) (đóng góp)
         $scope = $r->get_param('scope') === 'gift' ? 'gift' : 'sale';
         $list = self::sku_list((string) $r->get_param('skus'));
+        // [2026-12-26 Võ Hoàng] Nhiều kho — ghi đúng kho khi chuyển kho (chốt anh Hoàng 26/12): shop local nhiều kho → mời cầu nối kéo phiếu
+        // chuyển kho NỘI BỘ chi nhánh vừa lập ở kế toán (hộp "Chuyển sang kho quà" của máy bán lập KHO01 thẳng ở kế toán, máy bán đọc lại tồn
+        // ngay sau đó) vào sổ WP đúng kho xuất / kho nhập. Cầu nối tự giãn cách + ngắt khi kế toán không trả lời; không có cầu nối → không làm
+        // gì (P-0). Shop một kho / ketoan: không mời (đóng góp)
+        if ($list && self::warehouse_scope((int) get_current_blog_id()) !== null) {
+            do_action('tgs_pos_local_pull_stock_docs', (int) get_current_blog_id(), (int) get_current_user_id());
+        }
         return self::ok(self::stock_rows($list, (int) get_current_blog_id(), $scope));
     }
 
@@ -674,7 +681,7 @@ final class TGS_POS_Doc_Lap_Rest
      * — cùng công thức TGS_POS_Realtime_Inventory — cộng chuyển kho mạng (TGS_Global_Transfer::net, nếu có). Không kẹp về 0 (kế toán trả tồn âm).
      * held = 0 (chưa giữ chỗ ở WP); total = available; z = 0 (WP chưa tách tồn không hoá đơn).
      * [2026-12-26 Võ Hoàng] $scope sale | gift. Shop nhiều kho (warehouse_scope khác null): sale chỉ đếm dòng không ghi kho / ghi kho bán
-     * (+ chuyển kho mạng — phiếu chuyển giữa shop vào kho bán); gift chỉ đếm dòng ghi kho quà (không cộng chuyển kho mạng). Kho lỗi KTL, kho phụ
+     * (+ chuyển kho mạng — phiếu chuyển giữa shop vào kho bán); gift chỉ đếm dòng ghi kho quà (chuyển kho mạng theo kho: transfer_net). Kho lỗi KTL, kho phụ
      * không bao giờ vào tồn bán. Shop một kho / nguồn ketoan / chưa biết kho bán: cộng cả shop như cũ, gift = sale (cờ stock-gift=sale) (đóng góp)
      */
     public static function stock_rows(array $skus, $blog_id, $scope = 'sale')
@@ -686,11 +693,9 @@ final class TGS_POS_Doc_Lap_Rest
         }
         $zone_sql = '';
         $zone_args = [];
-        $with_transfer = true;
         if ($wh && $scope === 'gift' && $wh['gift'] !== null) {
             $zone_sql = ' AND li.local_ledger_item_warehouse_zone = %s';
             $zone_args = [$wh['gift']];
-            $with_transfer = false;
         } elseif ($wh) {
             $zone_sql = " AND (li.local_ledger_item_warehouse_zone IS NULL OR li.local_ledger_item_warehouse_zone = '' OR li.local_ledger_item_warehouse_zone = %s)";
             $zone_args = [$wh['sale']];
@@ -728,8 +733,8 @@ final class TGS_POS_Doc_Lap_Rest
         } else {
             self::$fallbacks[] = 'stock=no-ledger';
         }
-        if ($with_transfer && class_exists('TGS_Global_Transfer') && method_exists('TGS_Global_Transfer', 'net')) {
-            foreach ((array) TGS_Global_Transfer::net($blog_id, $skus) as $sku => $n) {
+        if (class_exists('TGS_Global_Transfer')) {
+            foreach ((array) self::transfer_net($blog_id, $skus, $wh, $wh && $scope === 'gift' && $wh['gift'] !== null ? 'gift' : 'sale') as $sku => $n) {
                 if (array_key_exists((string) $sku, $qty)) {
                     $qty[(string) $sku] += (float) $n;
                 }
@@ -739,6 +744,41 @@ final class TGS_POS_Doc_Lap_Rest
         foreach ($skus as $sku) {
             $v = self::num(round($qty[$sku], 6));
             $out[] = ['sku' => $sku, 'available' => $v, 'held' => 0, 'total' => $v, 'z' => 0];
+        }
+        return $out;
+    }
+
+    /**
+     * [2026-12-26 Võ Hoàng] Nhiều kho — chuyển kho mạng (TGS_Global_Transfer, một phiếu hai đầu, mỗi đầu ghi phân kho from_zone / to_zone) theo
+     * ĐÚNG KHO như dòng sổ (chốt anh Hoàng 26/12: ghi đúng kho khi nhập và chuyển kho). Trước đây tồn bán cộng mọi lần chuyển của shop bất kể kho,
+     * tồn quà bỏ hẳn chuyển kho → hàng chuyển vào KKM / kho phụ lại thành tồn bán, KKM không thấy hàng vào.
+     *   $wh null (shop một kho / ketoan / chưa biết kho bán) → TGS_Global_Transfer::net cả shop như cũ;
+     *   sale → lần chuyển ghi phân kho trống hoặc đúng kho bán (cùng luật dòng sổ); gift → lần chuyển ghi đúng kho quà;
+     *   KTL / kho phụ → không vào tồn bán / quà.
+     * tsm cũ không có movements_sql: sale như cũ (cả shop), gift không cộng chuyển kho (như trước PR này). @return array<string, float>
+     */
+    public static function transfer_net($blog_id, array $skus, ?array $wh, $scope = 'sale')
+    {
+        if (!$skus || !class_exists('TGS_Global_Transfer')) {
+            return [];
+        }
+        if ($scope === 'gift' && (!$wh || $wh['gift'] === null)) {
+            $scope = 'sale'; // chưa có kho quà riêng: quà = kho bán
+        }
+        if (!$wh) {
+            return method_exists('TGS_Global_Transfer', 'net') ? (array) TGS_Global_Transfer::net($blog_id, $skus) : [];
+        }
+        if (!method_exists('TGS_Global_Transfer', 'movements_sql')) {
+            return $scope === 'gift' || !method_exists('TGS_Global_Transfer', 'net') ? [] : (array) TGS_Global_Transfer::net($blog_id, $skus);
+        }
+        global $wpdb;
+        $ph = implode(',', array_fill(0, count($skus), '%s'));
+        $zone = $scope === 'gift' ? 'm.zone = %s' : "(m.zone IS NULL OR m.zone = '' OR m.zone = %s)";
+        $sql = 'SELECT m.sku AS k, SUM(m.qty) AS q FROM (' . TGS_Global_Transfer::movements_sql($blog_id) . ") m WHERE m.sku IN ({$ph}) AND {$zone} GROUP BY m.sku";
+        $out = [];
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        foreach ((array) $wpdb->get_results($wpdb->prepare($sql, ...array_merge($skus, [$scope === 'gift' ? $wh['gift'] : $wh['sale']])), ARRAY_A) as $r) {
+            $out[(string) $r['k']] = (float) $r['q'];
         }
         return $out;
     }
