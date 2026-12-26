@@ -24,6 +24,11 @@
  *  6. Sổ: TGS_POS_Order_Mapper::to_mirror (entity local_order) → TGS_POS_Ledger_Mirror::apply; CÙNG giao dịch ghi dòng tgs_pos_local_orders
  *     (phản hồi để trả lại khi gửi trùng) và dòng hộp thư đi (topic pos.order) cho G6. Một bước lỗi → huỷ cả.
  *  P-0: không gọi kế toán, cầu nối hay tsm ở đường này; lớp nào thiếu thì dùng bản dự phòng của POS.
+ *  G9a (mất mạng ở máy, 26/12): đơn máy bán lúc mất mạng gửi bù mang `offlineCreatedAt` (giờ bán trên máy) — bill đã in, khách đã cầm hàng.
+ *     Như kế toán NT-BH-077 (offline-review.ts): KHÔNG từ chối vì lệch giá / quyền giảm tay / khuyến mại / hạn mức / tồn; ghi theo đúng tiền đã
+ *     thu (giá máy), lý do chuẩn UPPER_SNAKE + order.offlineReview { outcome posted | pending_approval, reasons, offlineCreatedAt }; dòng đơn
+ *     ghi review để đối soát đêm báo `offline_review`. Lỗi khuôn / dữ liệu (thiếu mã, ĐVT lạ, thanh toán sai, voucher…) vẫn từ chối như cũ.
+ *     Số in trên bill (dải của chính máy) giữ nguyên kể cả khi dải hết hạn sau giờ bán; không giữ được thì cấp số mới + lý do CODE_REISSUED.
  */
 
 if (!defined('ABSPATH')) {
@@ -448,6 +453,15 @@ final class TGS_POS_Local_Orders
         $rule_draft = self::rule_draft($draft);
         if (self::debtor_ready((array) ($draft['customer'] ?? []))) $rule_draft['debtorReady'] = true;
         $res = TGS_POS_Order_Rules::check($rule_draft, $ctx);
+        // [2026-12-26 Võ Hoàng] G9a — đơn bán lúc máy mất mạng (offlineCreatedAt): lệch giá / quyền giảm tay → nhận, ghi lý do (đóng góp)
+        $offline = $exchange ? '' : self::offline_at($draft);
+        if (is_wp_error($offline)) return TGS_POS_Local_Api::fail('VALIDATION_ERROR', $offline->get_error_message(), 400, ['field' => 'offlineCreatedAt']);
+        $review = [];
+        if (!$res['ok'] && $offline !== '') {
+            $again = self::offline_rules($rule_draft, $ctx, $res);
+            $res = $again['res'];
+            $review = $again['reasons'];
+        }
         if (!$res['ok']) {
             // Khuôn lỗi của module pos kế toán: details { reason: POS_<mã>, items } — máy bán đổi về mã <mã>, details = items (client.ts toApiErrorBody).
             $first = $res['issues'][0];
@@ -488,11 +502,23 @@ final class TGS_POS_Local_Orders
         }
 
         // [2026-12-25 Võ Hoàng] G7 — khuyến mãi tại chỗ: WP tính lại bằng luật Core bản PHP trên chương trình đã kéo về (TGS_POS_Promo_Check) (đóng góp)
-        $promo = self::promo_check($draft, $res, $branch, $date, $source);
+        $promo = self::promo_check($draft, $res, $branch, $date, $source, $offline);
+        // G9a: đơn mất mạng mang khuyến mại bản cũ / tính lại khác → nhận, ghi lý do (khách đã nhận quà / giảm trên bill đã in).
+        if ($promo && $offline !== '' && isset(self::OFFLINE_PROMO[$promo['code']])) {
+            $review[] = self::why(self::OFFLINE_PROMO[$promo['code']], 'Khuyến mại máy tính lúc mất mạng khác website tính lại: ' . $promo['message'], $promo['details'] ?? null);
+            $promo = null;
+        }
         if ($promo) return TGS_POS_Local_Api::fail($promo['code'], $promo['message'], $promo['status'], $promo['details']);
+        $over_quota = false;
         if (class_exists('TGS_POS_Promo_Store')) {
             $shorts = TGS_POS_Promo_Store::shorts_for($branch, self::promo_lines($draft, $res));
-            if ($shorts) return TGS_POS_Local_Api::fail('PROMO_QUOTA', TGS_POS_Promo_Store::short_message($shorts, $branch), 422, $shorts);
+            // G9a: hết hạn mức khi gửi bù → vẫn trừ đúng số đã tặng / giảm (vượt mức, sổ hạn mức ghi 'over'), ghi lý do.
+            if ($shorts && $offline !== '') {
+                $review[] = self::why('PROMO_QUOTA', 'Vượt hạn mức khi gửi bù: ' . TGS_POS_Promo_Store::short_message($shorts, $branch), $shorts);
+                $over_quota = true;
+            } elseif ($shorts) {
+                return TGS_POS_Local_Api::fail('PROMO_QUOTA', TGS_POS_Promo_Store::short_message($shorts, $branch), 422, $shorts);
+            }
         }
 
         // Tồn: khoá từng mã theo thứ tự (hai đơn cùng mã không cùng thấy "còn đủ").
@@ -519,25 +545,37 @@ final class TGS_POS_Local_Orders
                     if ($q > (float) $s['available'] + 0.0000001) $short[] = ['sku' => (string) $s['sku'], 'need' => $q, 'have' => $s['available']];
                 }
             }
-            if ($short) {
+            if ($short && $offline !== '') {
+                // G9a: hàng đã giao lúc mất mạng → ghi sổ (tồn âm), cờ oversold, lý do STOCK_SHORT (như kế toán stockShortOffline).
+                $review[] = self::why('STOCK_SHORT', 'Bán lúc mất mạng quá tồn: ' . implode(', ', array_column($short, 'sku')) . '.', $short);
+            } elseif ($short) {
                 // Như kế toán NT-BH-021 (POS_STOCK_SHORT, items { sku, need, have }): máy bán ghép tên hàng, số cần / tồn.
                 return TGS_POS_Local_Api::fail('OUT_OF_STOCK', 'Không đủ tồn: ' . implode(', ', array_column($short, 'sku')) . '.', 409, ['reason' => 'POS_STOCK_SHORT', 'items' => $short]);
             }
-            return self::write($draft, $id, $date, $device, $key, $res, $products, $shift_id, $branch, $cash, $source_name, $exchange);
+            $off = $offline === '' ? [] : ['at' => $offline, 'reasons' => $review, 'oversold' => (bool) $short, 'overQuota' => $over_quota];
+            return self::write($draft, $id, $date, $device, $key, $res, $products, $shift_id, $branch, $cash, $source_name, $exchange, $off);
         } finally {
             foreach ($held as $name) $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $name));
         }
     }
 
-    private static function write(array $draft, $id, $date, $device, $key, array $res, array $products, $shift_id, $branch, array $cash, $source_name, ?array $exchange = null)
+    private static function write(array $draft, $id, $date, $device, $key, array $res, array $products, $shift_id, $branch, array $cash, $source_name, ?array $exchange = null, array $off = [])
     {
         global $wpdb;
+        $offline = (string) ($off['at'] ?? '');
+        $review = (array) ($off['reasons'] ?? []);
         // Số phiếu (giao dịch ngắn riêng: số đã ghi cho đơn thì lần gửi lại dùng đúng số đó).
         $code = TGS_POS_Local_Sequence::code_of_order($id);
         if ($code === null) {
             $wpdb->query('START TRANSACTION');
-            $claim = TGS_POS_Local_Sequence::claim((string) ($draft['reservedCode'] ?? ''), $device, $id);
+            // G9a: đơn mất mạng — số đã in trên bill thuộc dải của máy còn hạn LÚC BÁN thì giữ, kể cả dải hết hạn trước khi gửi bù.
+            $sold = $offline === '' ? '' : gmdate('Y-m-d H:i:s', (int) strtotime($offline));
+            $claim = TGS_POS_Local_Sequence::claim((string) ($draft['reservedCode'] ?? ''), $device, $id, $sold);
             $code = $claim['ok'] ? strtoupper(trim((string) $draft['reservedCode'])) : TGS_POS_Local_Sequence::issue_one($id, $device, $date);
+            if (!$claim['ok'] && $offline !== '' && trim((string) ($draft['reservedCode'] ?? '')) !== '' && !is_wp_error($code)) {
+                $review[] = self::why('CODE_REISSUED', 'Số trên bill ' . strtoupper(trim((string) $draft['reservedCode'])) . ' không giữ được (' . (string) ($claim['reason'] ?? '') . '), website cấp số ' . $code . '.',
+                    ['printed' => strtoupper(trim((string) $draft['reservedCode'])), 'code' => $code, 'why' => (string) ($claim['reason'] ?? '')]);
+            }
             if (is_wp_error($code)) {
                 $wpdb->query('ROLLBACK');
                 $d = $code->get_error_data();
@@ -558,6 +596,12 @@ final class TGS_POS_Local_Orders
             'branch' => ['code' => $branch, 'name' => (string) get_bloginfo('name'), 'taxCode' => ''],
             'saleSourceName' => $source_name,
         ]);
+        if ($offline !== '') {
+            // G9a: biên nhận nghiệp vụ như kế toán (receiptOf): khớp → posted; lệch → pending_approval, đã ghi theo tiền đã thu.
+            $promo_drift = (bool) array_intersect(array_column($review, 'reason'), ['PROMO_MISMATCH', 'PROMO_VERSION_STALE', 'PROMO_QUOTA']);
+            $order['flags'] = ['oversold' => !empty($off['oversold']), 'promoMismatch' => $promo_drift];
+            $order['offlineReview'] = ['outcome' => $review ? 'pending_approval' : 'posted', 'reasons' => array_values($review), 'offlineCreatedAt' => $offline];
+        }
         $next = array_values(array_diff(TGS_POS_Local_Sequence::unused_for_device($device), [$code]));
         $response = ['order' => $order, 'nextReservedCodes' => $next, 'einvoiceReview' => ['required' => false, 'lines' => [], 'warnings' => []]];
 
@@ -579,7 +623,7 @@ final class TGS_POS_Local_Orders
         $outbound['reservedCode'] = $code;
         $outbound['branchCode'] = $branch;
         $outbound['shiftId'] = $shift_id;
-        $outbound['offlineCreatedAt'] = $order['createdAt'];
+        $outbound['offlineCreatedAt'] = $offline !== '' ? $offline : $order['createdAt']; // G9a: giờ bán trên máy
         // Số do WP cấp (ADR G0): kế toán giữ đúng số này khi nháp mang codeSource "wp" (open-ketoan NT-BH-140).
         $outbound['codeSource'] = 'wp';
         $hash = hash('sha256', (string) wp_json_encode($draft));
@@ -593,14 +637,16 @@ final class TGS_POS_Local_Orders
                 'late' => !empty($exchange['late']), 'localApproval' => $exchange['localApproval'], 'userId' => get_current_user_id()];
         }
         $offset_in = self::offset_of($order);
-        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $box, $topic, $now, $received, $cash, $promo_lines, $branch, $exchange, $offset_in) {
+        $over_quota = !empty($off['overQuota']);
+        $offline_row = $offline === '' ? [] : ['offline_at' => gmdate('Y-m-d H:i:s', (int) strtotime($offline)), 'review' => (string) $order['offlineReview']['outcome']];
+        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $box, $topic, $now, $received, $cash, $promo_lines, $branch, $exchange, $offset_in, $over_quota, $offline_row) {
             $sale_id = (int) ($result['ledger_ids']['sale'] ?? 0);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('local_orders'), [
                 'order_id' => $id, 'idem_key' => $key, 'request_hash' => $hash, 'code' => $code, 'device_id' => $device,
                 'user_id' => get_current_user_id(), 'shift_id' => $shift_id, 'business_date' => $date, 'total' => (int) $order['total'],
                 'cash_in' => (int) ($received[$cash['code']] ?? 0), 'offset_in' => $offset_in, 'status' => (string) $order['status'], 'payments' => (string) wp_json_encode($received),
                 'ledger_sale_id' => $sale_id, 'response' => (string) wp_json_encode($response), 'created_at' => $now,
-            ]);
+            ] + $offline_row);
             if (!$ok) return new WP_Error('POS_LOCAL_ORDER_DB', 'Không ghi được đơn: ' . $wpdb->last_error, ['status' => 500]);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('outbox'), [
                 'topic' => $topic, 'ref_id' => $id, 'ref_code' => $code,
@@ -610,7 +656,7 @@ final class TGS_POS_Local_Orders
             if (!$ok) return new WP_Error('POS_OUTBOX_DB', 'Không ghi được hộp thư đi: ' . $wpdb->last_error, ['status' => 500]);
             // [2026-12-25 Võ Hoàng] G7 — trừ hạn mức số lượng / chương trình bán ở sổ mạng CÙNG giao dịch (khoá dòng mức tới khi chốt); thiếu → huỷ cả đơn (đóng góp)
             if ($promo_lines && class_exists('TGS_POS_Promo_Store')) {
-                $use = TGS_POS_Promo_Store::consume($branch, $promo_lines, 'pos:' . $id, ['source' => 'pos']);
+                $use = TGS_POS_Promo_Store::consume($branch, $promo_lines, 'pos:' . $id, ['source' => 'pos'] + ($over_quota ? ['force' => true] : []));
                 if (!$use['ok']) return new WP_Error('PROMO_QUOTA', TGS_POS_Promo_Store::short_message($use['shorts'], $branch), ['status' => 422, 'details' => $use['shorts']]);
             }
             // G8: đổi hàng — phiếu trả ghi cùng giao dịch (sổ + dòng phiếu trả + yêu cầu đã dùng); lỗi → huỷ cả đơn mới.
@@ -639,7 +685,7 @@ final class TGS_POS_Local_Orders
      * chương trình nào (đơn mang chương trình sẽ bị PROMO_CHANGED, đơn không khuyến mại đi như cũ).
      * @return array|null lỗi ['code', 'message', 'status', 'details'] hoặc null
      */
-    public static function promo_check(array $draft, array $res, $branch, $date, $source)
+    public static function promo_check(array $draft, array $res, $branch, $date, $source, $offline = '')
     {
         if (!class_exists('TGS_POS_Promo_Check')) return null;
         $ratio = [];
@@ -658,7 +704,7 @@ final class TGS_POS_Local_Orders
         try {
             return TGS_POS_Promo_Check::check($draft, $ratio, $defs, [
                 'branch' => $branch, 'docDate' => $date, 'channel' => $channel, 'channelKind' => $kind,
-                'at' => ['time' => current_time('H:i'), 'weekday' => (int) current_time('N')],
+                'at' => self::promo_at($offline),
                 'availability' => class_exists('TGS_POS_Promo_Store') ? TGS_POS_Promo_Store::availability_for($branch, $defs) : [],
             ]);
         } catch (InvalidArgumentException $e) {
@@ -680,6 +726,93 @@ final class TGS_POS_Local_Orders
                 'policyRef' => ['key' => (string) $l['policyRef']['key']]] + (isset($l['promoQty']) ? ['promoQty' => (float) $l['promoQty']] : []);
         }
         return $out;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* G9a — đơn bán lúc máy mất mạng                                      */
+    /* ------------------------------------------------------------------ */
+
+    /** G9a: mã lỗi khuyến mại → lý do chờ duyệt của đơn mất mạng (cùng bộ mã kế toán OFFLINE_REASONS). */
+    const OFFLINE_PROMO = ['PROMO_CHANGED' => 'PROMO_VERSION_STALE', 'PROMO_INVALID' => 'PROMO_MISMATCH', 'PROMO_CUSTOMER_REQUIRED' => 'PROMO_MISMATCH'];
+    /** G9a: lỗi luật coi là "lệch lúc mất mạng" (bảng giá / quyền đổi sau giờ bán). Lỗi khác là lỗi dữ liệu → từ chối như cũ. */
+    const OFFLINE_DRIFT = ['PRICE_CHANGED', 'NO_PRICE', 'TOTAL_MISMATCH', 'MANUAL_DISCOUNT'];
+    /** G9a: lỗi thanh toán chỉ là HỆ QUẢ của giá lệch (tổng cửa hàng tính ≠ tổng máy thu) — chỉ xét khi có giá lệch; kiểm lại theo giá máy quyết định. */
+    const OFFLINE_DRIFT_PAY = ['CASH_INSUFFICIENT', 'PAYMENT_MISMATCH', 'DEBT_MISMATCH'];
+    /** G9a: giờ bán trên máy sớm hơn giờ máy chủ quá mức này (giây) mới coi là ở tương lai (lệch đồng hồ máy). */
+    const OFFLINE_CLOCK_SKEW = 600;
+
+    /** Một lý do chờ duyệt (khuôn kế toán OfflineReason: reason UPPER_SNAKE, message, items?). */
+    public static function why($reason, $message, $items = null)
+    {
+        return $items === null ? ['reason' => (string) $reason, 'message' => (string) $message] : ['reason' => (string) $reason, 'message' => (string) $message, 'items' => $items];
+    }
+
+    /**
+     * G9a: giờ bán lúc mất mạng của nháp (offlineCreatedAt, ISO 8601) chuẩn hoá UTC 'Y-m-d\TH:i:s\Z'; không có → ''; sai khuôn / ở tương lai → WP_Error.
+     * @return string|WP_Error
+     */
+    public static function offline_at(array $draft, $now = null)
+    {
+        $v = $draft['offlineCreatedAt'] ?? null;
+        if ($v === null || $v === '') return '';
+        if (!is_string($v) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})$/', $v)) {
+            return new WP_Error('VALIDATION_ERROR', 'Giờ bán lúc mất mạng (offlineCreatedAt) không đúng khuôn ISO 8601.');
+        }
+        $t = strtotime($v);
+        if ($t === false) return new WP_Error('VALIDATION_ERROR', 'Giờ bán lúc mất mạng (offlineCreatedAt) không đọc được.');
+        if ($t > ($now ?? time()) + self::OFFLINE_CLOCK_SKEW) return new WP_Error('VALIDATION_ERROR', 'Giờ bán lúc mất mạng ở tương lai — kiểm đồng hồ máy bán.');
+        return gmdate('Y-m-d\TH:i:s\Z', $t);
+    }
+
+    /**
+     * G9a: kiểm lại đơn mất mạng khi luật báo lệch. Chỉ khi MỌI lỗi thuộc OFFLINE_DRIFT: giá đổi / mã nay chưa có giá → tính theo giá máy đã
+     * bán (bill đã in, tiền đã thu); quyền giảm tay / quà tay bị gỡ sau giờ bán → nhận. Kiểm lại bằng CÙNG luật; còn lỗi → trả kết quả cũ
+     * (người gọi từ chối như đơn có mạng). Hàm thuần.
+     * @return array{res:array, reasons:array}
+     */
+    public static function offline_rules(array $rule_draft, array $ctx, array $res)
+    {
+        $codes = array_values(array_unique(array_column($res['issues'], 'code')));
+        $allowed = array_intersect($codes, ['PRICE_CHANGED', 'NO_PRICE']) ? array_merge(self::OFFLINE_DRIFT, self::OFFLINE_DRIFT_PAY) : self::OFFLINE_DRIFT;
+        if (!$codes || array_diff($codes, $allowed)) return ['res' => $res, 'reasons' => []];
+        $reasons = [];
+        if (in_array('MANUAL_DISCOUNT', $codes, true)) {
+            $ctx['allowManual'] = true;
+            $skus = array_values(array_unique(array_filter(array_map(static function ($i) { return $i['code'] === 'MANUAL_DISCOUNT' ? (string) ($i['sku'] ?? '') : ''; }, $res['issues']))));
+            $reasons[] = self::why('MANUAL_PROMO_NO_RIGHT', 'Người bán không còn quyền giảm tay / tặng quà ngoài CTKM khi gửi bù: ' . implode(', ', $skus) . '.', array_map(static function ($s) { return ['sku' => $s]; }, $skus));
+        }
+        $by_line = [];
+        foreach ((array) ($rule_draft['lines'] ?? []) as $l) if (is_array($l)) $by_line[(string) ($l['lineId'] ?? '')] = $l;
+        $price = [];
+        foreach ($res['issues'] as $i) {
+            if ($i['code'] !== 'PRICE_CHANGED' && $i['code'] !== 'NO_PRICE') continue;
+            $l = $by_line[(string) ($i['lineId'] ?? '')] ?? null;
+            $sku = (string) ($i['sku'] ?? '');
+            $client = is_array($l) ? ($l['clientUnitPrice'] ?? null) : null;
+            if (!is_array($l) || !isset($ctx['catalog'][$sku]) || !is_numeric($client) || $client <= 0) return ['res' => $res, 'reasons' => []];
+            $want = TGS_POS_Order_Rules::unit_key((string) ($l['unitName'] ?? ''));
+            foreach ($ctx['catalog'][$sku]['units'] as $k => $u) {
+                if (TGS_POS_Order_Rules::unit_key((string) $u['unit']) !== $want) continue;
+                $price[] = ['sku' => $sku, 'unit' => (string) $u['unit'], 'client' => (int) $client, 'shop' => $u['price'] === null ? null : (int) $u['price']];
+                $ctx['catalog'][$sku]['units'][$k]['price'] = (int) $client;
+            }
+        }
+        $again = TGS_POS_Order_Rules::check($rule_draft, $ctx);
+        if (!$again['ok']) return ['res' => $res, 'reasons' => []];
+        if ($price) {
+            $reasons[] = self::why('PRICE_MISMATCH', 'Giá lúc bán mất mạng khác bảng giá cửa hàng: ' . implode('; ', array_map(static function ($p) {
+                return $p['sku'] . ' (' . $p['unit'] . ') ' . $p['client'] . ' ≠ ' . ($p['shop'] === null ? 'chưa có giá' : $p['shop']);
+            }, $price)) . '. Ghi theo giá đã bán.', $price);
+        }
+        return ['res' => $again, 'reasons' => $reasons];
+    }
+
+    /** G7 / G9a: giờ + thứ để tính lại khuyến mại — đơn mất mạng theo giờ bán trên máy (giờ site), đơn thường theo giờ nhận. */
+    public static function promo_at($offline = '')
+    {
+        if ($offline === '' || ($t = strtotime($offline)) === false) return ['time' => current_time('H:i'), 'weekday' => (int) current_time('N')];
+        $d = (new DateTimeImmutable('@' . $t))->setTimezone(wp_timezone());
+        return ['time' => $d->format('H:i'), 'weekday' => (int) $d->format('N')];
     }
 
     /** Ghi chú dòng như kế toán lineNote (manual-promo.ts): máy gửi ghi chú riêng thì giữ; không thì "Quà ngoài CTKM: <lý do>" / "Giảm tay: <lý do>". */

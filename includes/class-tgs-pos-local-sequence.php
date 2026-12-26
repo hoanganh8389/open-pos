@@ -297,9 +297,11 @@ final class TGS_POS_Local_Sequence
 
     /**
      * Đơn dùng số máy gửi (GỌI TRONG GIAO DỊCH GHI ĐƠN): đúng dãy của shop, thuộc dải còn hạn của CHÍNH máy này, chưa dùng → ghi đã dùng.
+     * [2026-12-26 Võ Hoàng] G9a: $sold_at (UTC 'Y-m-d H:i:s') = giờ bán của đơn bán lúc máy mất mạng — dải còn hạn LÚC BÁN thì số vẫn của đơn
+     * (bill đã in số đó), kể cả khi dải hết hạn trước lúc gửi bù. Đơn thường ('') như cũ. (đóng góp)
      * @return array{ok:bool, reason?:string, rangeId?:int}
      */
-    public static function claim($code, $device, $order_id)
+    public static function claim($code, $device, $order_id, $sold_at = '')
     {
         global $wpdb;
         $code = strtoupper(trim((string) $code));
@@ -315,7 +317,10 @@ final class TGS_POS_Local_Sequence
         $u = TGS_POS_Local_Api::table('code_uses');
         $owner = $wpdb->get_var($wpdb->prepare("SELECT order_id FROM {$u} WHERE code = %s", $code));
         if ($owner !== null) return (string) $owner === (string) $order_id ? ['ok' => true, 'rangeId' => (int) $range['range_id'], 'again' => true] : ['ok' => false, 'reason' => 'used'];
-        if (strcmp((string) $range['expires_at'], gmdate('Y-m-d H:i:s')) <= 0) return ['ok' => false, 'reason' => 'expired'];
+        if (strcmp((string) $range['expires_at'], gmdate('Y-m-d H:i:s')) <= 0
+            && ($sold_at === '' || strcmp((string) $range['expires_at'], (string) $sold_at) <= 0 || strcmp((string) $range['issued_at'], (string) $sold_at) > 0)) {
+            return ['ok' => false, 'reason' => 'expired'];
+        }
         if (!self::mark_used($code, $order_id, $device, (int) $range['range_id'])) return ['ok' => false, 'reason' => 'used'];
         return ['ok' => true, 'rangeId' => (int) $range['range_id']];
     }
