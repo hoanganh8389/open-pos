@@ -202,6 +202,8 @@ final class TGS_POS_Ketoan_Events
                 'sale_source_name' => (string) ($order['saleSource'] ?? ''),
                 'payment_names' => self::METHOD_NAMES,
                 'entity' => 'order',
+                // [2026-12-26 Võ Hoàng] Nhiều kho: kho bán của chi nhánh (cài đặt BH17 đã kéo) ghi lên dòng bán không mang kho (đóng góp)
+                'sale_warehouse' => class_exists('TGS_POS_Doc_Lap_Rest') && method_exists('TGS_POS_Doc_Lap_Rest', 'sale_warehouse') ? TGS_POS_Doc_Lap_Rest::sale_warehouse() : '',
                 // Phiên bản đơn ở kế toán (tăng khi xác nhận QR, lưu người mua hoá đơn, huỷ): bản cũ đến sau thì apply() bỏ qua.
                 'version' => max(1, (int) ($data['version'] ?? ($cancel ? 2 : 1))),
             ]);

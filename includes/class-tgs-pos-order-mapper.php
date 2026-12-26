@@ -133,7 +133,13 @@ final class TGS_POS_Order_Mapper
             'parent_role' => 'sale',
         ];
         $items = [];
-        foreach ($order['lines'] ?? [] as $l) $items[] = self::item($l, 'export', self::cat_of($l, $catalog), $user_id);
+        // [2026-12-26 Võ Hoàng] Nhiều kho (chốt 26/12): đơn kế toán chép về (ctx sale_warehouse) — dòng bán không mang kho ghi kho bán của
+        // chi nhánh, như kế toán trừ kho bán; dòng quà giữ kho máy gửi (KKM). Không có ctx → như cũ (đóng góp)
+        $sale_wh = trim((string) ($ctx['sale_warehouse'] ?? ''));
+        foreach ($order['lines'] ?? [] as $l) {
+            if ($sale_wh !== '' && empty($l['isGift']) && empty($l['warehouseCode'])) $l['warehouseCode'] = $sale_wh;
+            $items[] = self::item($l, 'export', self::cat_of($l, $catalog), $user_id);
+        }
 
         if (!empty($order['zBill']['lines'])) {
             $zcode = (string) ($order['zBill']['code'] ?? $code . 'Z');

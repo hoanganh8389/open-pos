@@ -653,6 +653,23 @@ final class TGS_POS_Doc_Lap_Rest
     }
 
     /**
+     * [2026-12-26 Võ Hoàng] Mã kho bán của shop đang mở theo cài đặt BH17 đã kéo (dòng kho của chi nhánh); '' khi chưa kéo / chưa có mã chi
+     * nhánh. Chỉ đọc, không đổi nguồn / cờ dự phòng của yêu cầu đang chạy. Dùng ghi kho bán lên dòng bán của đơn kế toán chép về (đóng góp)
+     */
+    public static function sale_warehouse()
+    {
+        $branch = self::branch_code();
+        if ($branch === '') {
+            return '';
+        }
+        $keep = [self::$fallbacks, self::$sources];
+        [$tenant, $gift] = self::sale_setting_rows($branch);
+        $wh = self::settings_from_rows($tenant, $gift, $branch)['warehouses'];
+        [self::$fallbacks, self::$sources] = $keep;
+        return trim((string) ($wh['sale'] ?? ''));
+    }
+
+    /**
      * Tồn của shop theo mã, ĐVT nhỏ nhất: phiếu local_ledger ĐÃ DUYỆT loại 1 (nhập) / 2 (xuất, trừ) / 3 (nhập trả) / 21 (điều chỉnh, theo dấu)
      * — cùng công thức TGS_POS_Realtime_Inventory — cộng chuyển kho mạng (TGS_Global_Transfer::net, nếu có). Không kẹp về 0 (kế toán trả tồn âm).
      * held = 0 (chưa giữ chỗ ở WP); total = available; z = 0 (WP chưa tách tồn không hoá đơn).
