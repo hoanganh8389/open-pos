@@ -14,7 +14,7 @@ if (PHP_SAPI !== 'cli') exit;
  *   - trước PR: tồn bán = 50 + (4 + 3 + 7 − 2 − 1) = 61 (hàng vào KKM / kho phụ thành tồn bán), quà = sổ KKM (không cộng chuyển kho) = 0;
  *   - sau: bán = 50 + 3 − 2 = 51, quà = 4 − 1 = 3; KPHU không bán; shop một kho / ketoan: cộng cả shop như cũ (61).
  *   - điều chỉnh (loại 21) KKMX +2, KBX −1 → quà 5, bán 50; bán quà 5 được (KKM), quà 6 → 409; bán 51 → 409 (kho phụ không bán).
- *   - GET /pos/stock ở shop local nhiều kho bắn móc mời kéo (blog, người dùng) một lần; shop một kho / ketoan / không có mã → không bắn.
+ *   - GET /pos/stock ở shop local (nhiều kho và — từ 26/12 — một kho) bắn móc mời kéo (blog, người dùng) một lần; ketoan / không mã hàng → không bắn.
  */
 require __DIR__ . '/g5-test-lib.php';
 
@@ -142,7 +142,11 @@ try {
     check("local một kho: tồn SP1 = $exp, quà = $exp (như cũ)", $stock('G5T-SP1') === $exp && $stock('G5T-SP1', 'gift') === $exp, [$stock('G5T-SP1'), $stock('G5T-SP1', 'gift')]);
     $fired = [];
     [$st, $d] = g5_rest('GET', '/pos/stock', ['skus' => 'G5T-SP1', 'scope' => 'gift']);
-    check('local một kho: đọc tồn KHÔNG mời kéo chuyển kho, số như cũ', $st === 200 && $fired === [] && ($d['data'][0]['available'] ?? null) == $exp, [$fired, $d]);
+    check('local một kho: đọc tồn mời kéo chuyển kho đúng một lần (shop, thu ngân) — phiếu giữa hai chi nhánh đổi tổng tồn (26/12); số như cũ', $st === 200
+        && $fired === [[$SITE, $staff]] && ($d['data'][0]['available'] ?? null) == $exp, [$fired, $d]);
+    $fired = [];
+    [$st] = g5_rest('GET', '/pos/stock', ['skus' => '']);
+    check('local một kho: đọc tồn không mã hàng → không mời kéo', $st === 200 && $fired === [], $fired);
 
     /* ---------------- shop local nhiều kho ---------------- */
     $settings('KBX', 'KKMX', 'KTLX');
