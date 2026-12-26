@@ -168,8 +168,11 @@ final class TGS_POS_Local_Returns
         return $out;
     }
 
-    /** Kho hàng lỗi (KTL) của shop từ Cài đặt bán hàng đã kéo về (returnBadWarehouses "CN=KHO"): mã hoặc null + lý do. */
-    public static function bad_warehouse($branch)
+    /**
+     * Mã kho hàng lỗi (KTL) đã khai cho shop ('' = chưa khai), chưa kiểm. [2026-12-26 Võ Hoàng] Tách khỏi bad_warehouse() để tính tồn nhiều kho
+     * (TGS_POS_Doc_Lap_Rest::warehouse_scope) biết shop có kho lỗi — kho lỗi không bao giờ vào tồn bán (đóng góp)
+     */
+    public static function bad_warehouse_code($branch)
     {
         $code = '';
         if (class_exists('TGS_POS_Doc_Lap_Rest')) {
@@ -179,7 +182,13 @@ final class TGS_POS_Local_Returns
                 if (is_string($x) && ($i = strpos($x, '=')) > 0 && strcasecmp(trim(substr($x, 0, $i)), (string) $branch) === 0) $code = trim(substr($x, $i + 1));
             }
         }
-        $code = (string) apply_filters('tgs_pos_local_bad_warehouse', $code, $branch);
+        return trim((string) apply_filters('tgs_pos_local_bad_warehouse', $code, $branch));
+    }
+
+    /** Kho hàng lỗi (KTL) của shop từ Cài đặt bán hàng đã kéo về (returnBadWarehouses "CN=KHO"): mã hoặc null + lý do. */
+    public static function bad_warehouse($branch)
+    {
+        $code = self::bad_warehouse_code($branch);
         if ($code === '') return ['code' => null];
         $set = class_exists('TGS_POS_Doc_Lap_Rest') ? TGS_POS_Doc_Lap_Rest::sale_setting_bootstrap($branch) : [];
         if ($code === (string) ($set['warehouses']['sale'] ?? '')) return ['code' => null, 'issue' => 'kho ' . $code . ' là kho bán mặc định'];

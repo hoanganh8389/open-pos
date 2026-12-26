@@ -19,7 +19,7 @@
  *     PROMO_CHANGED; quà / tiền giảm vượt → 422 PROMO_INVALID; thiếu trường khách bắt buộc → 422 PROMO_CUSTOMER_REQUIRED. Trừ hạn mức
  *     (TGS_POS_Promo_Store::consume) ở bước 6 CÙNG giao dịch; hết → 422 PROMO_QUOTA kèm phần còn lại, không ghi gì.
  *  4. Tồn: khoá từng mã (GET_LOCK theo thứ tự mã) rồi so tồn sổ (TGS_POS_Doc_Lap_Rest::stock_rows) — thiếu → 409 OUT_OF_STOCK
- *     (POS React chặn bán quá tồn, chốt 25/11).
+ *     (POS React chặn bán quá tồn, chốt 25/11). Shop nhiều kho (chốt 26/12): so theo (kho, mã) — dòng bán / kho bán, dòng quà / kho quà KKM.
  *  5. Số phiếu: số máy gửi (claim: đúng máy, còn hạn, chưa dùng) hoặc cấp ngay một số (issue_one) — không chặn bán vì số.
  *  6. Sổ: TGS_POS_Order_Mapper::to_mirror (entity local_order) → TGS_POS_Ledger_Mirror::apply; CÙNG giao dịch ghi dòng tgs_pos_local_orders
  *     (phản hồi để trả lại khi gửi trùng) và dòng hộp thư đi (topic pos.order) cho G6. Một bước lỗi → huỷ cả.
@@ -197,6 +197,42 @@ final class TGS_POS_Local_Orders
         }
         ksort($out, SORT_STRING);
         return $out;
+    }
+
+    /**
+     * [2026-12-26 Võ Hoàng] Nhiều kho (chốt 26/12): kho của từng dòng theo phạm vi kho của shop (TGS_POS_Doc_Lap_Rest::warehouse_scope).
+     * Dòng quà → kho quà (không có kho quà → bỏ mã: trừ kho bán); dòng bán → chỉ giữ mã khi đúng kho bán (mã khác → bỏ: kho bán).
+     * $wh null (shop một kho / chưa biết kho bán) → giữ nguyên dòng như cũ (đóng góp)
+     */
+    public static function place_lines(array $draft_lines, ?array $wh)
+    {
+        if (!$wh) return $draft_lines;
+        foreach ($draft_lines as $i => $l) {
+            if (!is_array($l)) continue;
+            if (!empty($l['isGift']) && $wh['gift'] !== null) {
+                $l['warehouseCode'] = $wh['gift'];
+            } elseif (!empty($l['isGift']) || !isset($l['warehouseCode']) || strcasecmp(trim((string) $l['warehouseCode']), $wh['sale']) !== 0) {
+                unset($l['warehouseCode']);
+            }
+            $draft_lines[$i] = $l;
+        }
+        return $draft_lines;
+    }
+
+    /**
+     * [2026-12-26 Võ Hoàng] Số lượng cần theo (kho, mã): ['sale' => [mã => SL], 'gift' => [mã => SL]] — dòng quà vào phần gift khi shop có kho
+     * quà riêng, còn lại vào sale. Shop một kho ($wh null) / chưa khai kho quà: mọi dòng vào sale = base_qty() như cũ (đóng góp)
+     * @return array{sale: array<string, float>, gift: array<string, float>}
+     */
+    public static function base_qty_by_warehouse(array $draft_lines, array $rule_lines, ?array $wh)
+    {
+        $split = $wh && $wh['gift'] !== null;
+        $sale = [];
+        $gift = [];
+        foreach ($draft_lines as $l) {
+            if ($split && !empty($l['isGift'])) $gift[] = $l; else $sale[] = $l;
+        }
+        return ['sale' => $sale ? self::base_qty($sale, $rule_lines) : [], 'gift' => $gift ? self::base_qty($gift, $rule_lines) : []];
     }
 
     /**
@@ -460,6 +496,11 @@ final class TGS_POS_Local_Orders
         }
 
         // Tồn: khoá từng mã theo thứ tự (hai đơn cùng mã không cùng thấy "còn đủ").
+        // [2026-12-26 Võ Hoàng] Nhiều kho: so tồn theo (kho, mã) — dòng bán với tồn kho bán, dòng quà với tồn kho quà KKM; kho lỗi KTL không
+        // vào tồn bán. Dòng ghi sổ đúng kho đã so (place_lines). Shop một kho / nguồn chưa biết kho bán: như cũ (đóng góp)
+        $wh = TGS_POS_Doc_Lap_Rest::warehouse_scope((int) get_current_blog_id());
+        $draft['lines'] = self::place_lines($draft['lines'], $wh);
+        $by_wh = self::base_qty_by_warehouse($draft['lines'], $res['lines'], $wh);
         $need = self::base_qty($draft['lines'], $res['lines']);
         $held = [];
         try {
@@ -471,9 +512,12 @@ final class TGS_POS_Local_Orders
                 $held[] = $name;
             }
             $short = [];
-            foreach (TGS_POS_Doc_Lap_Rest::stock_rows(array_keys($need), (int) get_current_blog_id()) as $s) {
-                $q = $need[(string) $s['sku']] ?? 0;
-                if ($q > (float) $s['available'] + 0.0000001) $short[] = ['sku' => (string) $s['sku'], 'need' => $q, 'have' => $s['available']];
+            foreach ($by_wh as $scope => $want) {
+                if (!$want) continue;
+                foreach (TGS_POS_Doc_Lap_Rest::stock_rows(array_keys($want), (int) get_current_blog_id(), $scope) as $s) {
+                    $q = $want[(string) $s['sku']] ?? 0;
+                    if ($q > (float) $s['available'] + 0.0000001) $short[] = ['sku' => (string) $s['sku'], 'need' => $q, 'have' => $s['available']];
+                }
             }
             if ($short) {
                 // Như kế toán NT-BH-021 (POS_STOCK_SHORT, items { sku, need, have }): máy bán ghép tên hàng, số cần / tồn.
