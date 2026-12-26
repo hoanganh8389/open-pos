@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { LinePolicyRef, PolicyRef, PromoGift, PromoOutcome, Vnd } from '@tgs/pos-core'
 import { CORE_BASE, request } from '@/api/client'
-import type { Product } from '@/api/types'
+import type { LineCombo, Product } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { useFallback } from '@/features/fallback/store'
 import { isOfflineError, noPromo, recallPromo, rememberPromo, type EvaluatedPromo } from './offlinePromo'
@@ -15,7 +15,7 @@ export type CoreEvaluate = {
   /** Tiền giảm bị kẹp trần NĐ81 (NT-BH-012). */
   capped?: { lineKey: string; key: string; before: Vnd; after: Vnd }[]
   /** NT-BH-133: `requireCustomer` = trường khách chương trình bắt buộc (BH18) — máy bán chặn thanh toán khi khách thiếu. */
-  applied: { policyRef: { key: string; version: number; hash: string }; explain: string; quota?: { remaining: number }; requireCustomer?: string[] }[]
+  applied: { policyRef: { key: string; version: number; hash: string }; explain: string; quota?: { remaining: number }; requireCustomer?: string[]; ruleContract?: string; result?: { detail?: unknown } }[]
   skipped: { key: string; version?: number; reason: string }[]
   policyRefs: { key: string; version: number; hash: string; policyId: string }[]
   /** NT-BH-121: `z` = quà mã đã tích Z ở chương trình BH18 → tách sang bill Z (không lên hoá đơn). */
@@ -38,6 +38,40 @@ export type CoreRefs = {
   zGifts?: Record<string, true>
   /** NT-BH-064: dòng giảm theo lô — lô được giảm + lô dự kiến cả dòng, gửi nguyên lên máy chủ (ghi lô trên phiếu bán). */
   lots?: Record<string, { promoLots: LotPart[]; lotPlan: LotPart[] }>
+  /** NT-BH-144: bộ combo giá cố định mỗi dòng góp hàng vào (theo lineId) — in bill / truy vết; `amount` để kẹp hạn mức theo trọn bộ. */
+  combos?: Record<string, PricedCombo[]>
+}
+
+/**
+ * [2026-12-25 Võ Hoàng] NT-BH-144 chốt 25/12 B2: bộ combo của dòng kèm `amount` = tiền giảm Core chia vào dòng cho bộ đó (detail.bundles[].lines[].amount).
+ * Dùng kẹp hạn mức theo trọn bộ; từ 26/12 gửi kèm dòng đơn (LineCombo.amount) để bill gom bộ thành một dòng giá bộ (đóng góp).
+ */
+export type PricedCombo = LineCombo
+
+// [2026-12-25 Võ Hoàng] NGHIEM-THU — NT-BH-144: Core trả `applied[].result.detail.bundles` của khuôn sale.promo.combo@2 — đọc ra bộ nào, mấy bộ,
+//   dòng nào góp hàng; máy bán không tự tính bộ (đóng góp)
+type CoreBundle = { code?: unknown; name?: unknown; times?: unknown; lines?: { lineKey?: unknown; qty?: unknown; amount?: unknown }[] }
+
+/** Bộ combo giá cố định theo dòng, từ các chương trình `sale.promo.combo@*` đã áp. Khuôn khác / thiếu chi tiết → rỗng. */
+export function comboLinesOf(applied: CoreEvaluate['applied'], keep?: ReadonlySet<string>): Record<string, PricedCombo[]> {
+  const out: Record<string, PricedCombo[]> = {}
+  for (const a of applied) {
+    if (!a.ruleContract?.startsWith('sale.promo.combo@') || (keep && !keep.has(a.policyRef.key))) continue
+    const bundles = (a.result?.detail as { bundles?: unknown } | undefined)?.bundles
+    if (!Array.isArray(bundles)) continue
+    for (const b of bundles as CoreBundle[]) {
+      const times = Number(b.times)
+      if (typeof b.code !== 'string' || !(times >= 1) || !Array.isArray(b.lines)) continue
+      const name = typeof b.name === 'string' && b.name.trim() ? b.name.trim() : b.code
+      for (const l of b.lines) {
+        if (typeof l.lineKey !== 'string') continue
+        const qty = Number(l.qty)
+        const amount = Number(l.amount)
+        ;(out[l.lineKey] ??= []).push({ key: a.policyRef.key, code: b.code, name, times, ...(qty > 0 ? { qty } : {}), ...(Number.isFinite(amount) && amount >= 0 && l.amount !== undefined ? { amount } : {}) })
+      }
+    }
+  }
+  return out
 }
 
 /** Giờ / thứ của máy (thứ Hai = 1 … Chủ nhật = 7) — điều kiện khung giờ, thứ trong tuần của chương trình (NT-BH-012). */
@@ -124,8 +158,9 @@ export function coreOutcome(r: CoreEvaluate, productBySku: (sku: string) => Prod
   // Chỉ gửi bản của chương trình thật sự có dòng trên đơn (khớp phiếu bán module dựng).
   const used = new Set([...Object.values(lines), ...Object.values(giftRefs)].map((x) => x.key))
   const policyRefs = r.policyRefs.filter((p) => used.has(p.key)).map(({ key, version, hash }) => ({ key, version, hash }))
+  const combos = comboLinesOf(r.applied, used)
   const applied = r.applied.filter((a) => used.has(a.policyRef.key)).map((a) => ({ key: a.policyRef.key, explain: a.explain, ...(a.requireCustomer?.length ? { requireCustomer: a.requireCustomer } : {}) }))
-  return { outcome, refs: { lines, gifts: giftRefs, policyRefs, ...(Object.keys(lots).length ? { lots } : {}), ...(Object.keys(zGifts).length ? { zGifts } : {}) }, applied }
+  return { outcome, refs: { lines, gifts: giftRefs, policyRefs, ...(Object.keys(lots).length ? { lots } : {}), ...(Object.keys(zGifts).length ? { zGifts } : {}), ...(Object.keys(combos).length ? { combos } : {}) }, applied }
 }
 
 const OFFLINE_RETRY_MS = 15_000

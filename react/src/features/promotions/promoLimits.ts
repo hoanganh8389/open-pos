@@ -10,6 +10,9 @@ import { pricedTotals, type PricedLine, type PricedTab } from './pricing'
 //   dòng không giảm, không mang chương trình.
 // Chương trình không còn dòng nào trên đơn thì coi như không áp (bỏ khỏi policyRefs). Mất mạng: kẹp theo số lưu gần nhất; máy chủ nhận
 // đơn gửi bù vượt mức và đánh dấu "vượt khi mất mạng". Máy bán không hiện ngân sách / giá vốn.
+// [2026-12-25 Võ Hoàng] NT-BH-144 chốt 25/12 B2 (đóng góp): chương trình combo giá cố định (dòng mang `combo` của chính chương trình, kèm `amount`
+// Core chia cho từng bộ) kẹp theo TRỌN BỘ — đếm theo SL thuộc bộ, bộ nào không đủ phần còn lại thì bỏ cả bộ (không giảm nửa bộ); dòng giữ
+// `promoQty` = SL thuộc các bộ còn giữ, tiền giảm = phần của các bộ còn giữ, `combo` chỉ còn các bộ còn giữ (bill in đúng số bộ).
 
 export type PromoLimit = { policyKey: string; gift: { remaining: number | null }; discountQty: { remaining: number | null } }
 
@@ -51,6 +54,7 @@ export function applyPromoLimits(priced: PricedTab, limits: readonly PromoLimit[
   const usedDisc = new Map<string, number>()
   const cutGift = new Set<string>()
   const cutDisc = new Set<string>()
+  const comboKeep = comboWhole(priced.lines, byKey, usedDisc, cutDisc)
   let lines: PricedLine[] = priced.lines.map((l) => {
     const key = l.policyRef?.key
     const lim = key ? byKey.get(key) : undefined
@@ -66,6 +70,8 @@ export function applyPromoLimits(priced: PricedTab, limits: readonly PromoLimit[
       cutGift.add(key)
       return { ...l, qty, gift: { ...l.gift, limitCut: true } }
     }
+    const keep = !l.gift && l.policyRef?.line === 'discount' && l.promoDiscount > 0 ? comboKeep.get(key) : undefined
+    if (keep && l.combo?.some((c) => c.key === key)) return keepBundles(l, key, keep)
     if (!l.gift && l.policyRef?.line === 'discount' && l.promoDiscount > 0) {
       const rem = lim.discountQty.remaining
       if (rem === null) return l
@@ -107,6 +113,74 @@ export function applyPromoLimits(priced: PricedTab, limits: readonly PromoLimit[
   if (policyRefs?.length) next.policyRefs = policyRefs
   else delete next.policyRefs
   return { priced: next, notes, dropped }
+}
+
+const r4 = (n: number) => Math.round(n * 10_000) / 10_000
+
+/**
+ * Số bộ được giữ của từng chương trình combo có hạn mức SL hàng được giảm: xét bộ theo thứ tự gặp trên giỏ, mỗi bộ giữ tối đa số bộ mà SL thuộc bộ
+ * (đơn vị gốc) còn nằm trong phần còn lại. Chỉ xét khi mọi bộ của chương trình có `amount` (Core mới); thiếu → kẹp theo dòng như cũ.
+ */
+function comboWhole(lines: readonly PricedLine[], byKey: ReadonlyMap<string, PromoLimit>, usedDisc: Map<string, number>, cutDisc: Set<string>): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>()
+  for (const [key, lim] of byKey) {
+    const rem0 = lim.discountQty.remaining
+    if (rem0 === null) continue
+    const own = lines.flatMap((l) => (!l.gift && l.policyRef?.key === key && l.policyRef.line === 'discount' && l.promoDiscount > 0 ? (l.combo ?? []).filter((c) => c.key === key) : []))
+    if (!own.length || own.some((c) => c.amount === undefined || c.qty === undefined)) continue
+    const bundles = new Map<string, { times: number; units: number }>()
+    for (const c of own) {
+      const b = bundles.get(c.code) ?? { times: c.times, units: 0 }
+      b.units = r4(b.units + c.qty!)
+      bundles.set(c.code, b)
+    }
+    let rem = rem0
+    const keep = new Map<string, number>()
+    for (const [code, b] of bundles) {
+      const per = b.units / b.times
+      const k = per > 0 ? Math.min(b.times, Math.floor((rem + 1e-9) / per)) : b.times
+      keep.set(code, k)
+      rem = r4(rem - k * per)
+      if (k < b.times) cutDisc.add(key)
+    }
+    usedDisc.set(key, r4(rem0 - rem))
+    out.set(key, keep)
+  }
+  return out
+}
+
+/** Dòng combo sau khi bỏ các bộ không giữ được: tiền giảm / SL thuộc bộ / combo của các bộ còn giữ. Không còn bộ nào → dòng giá thường. */
+function keepBundles(l: PricedLine, key: string, keep: ReadonlyMap<string, number>): PricedLine {
+  let cut = 0
+  let qty = 0
+  let changed = false
+  const combo: NonNullable<PricedLine['combo']> = []
+  for (const c of l.combo ?? []) {
+    if (c.key !== key) { combo.push(c); continue }
+    const k = keep.get(c.code) ?? c.times
+    if (k >= c.times) { combo.push(c); qty += c.qty ?? 0; continue }
+    changed = true
+    const kept = toVnd(((c.amount ?? 0) * k) / c.times)
+    cut += (c.amount ?? 0) - kept
+    if (k > 0) {
+      const q = r4(((c.qty ?? 0) * k) / c.times)
+      qty += q
+      combo.push({ ...c, times: k, qty: q, amount: kept })
+    }
+  }
+  if (!changed) return l
+  const promoDiscount = Math.max(0, l.promoDiscount - cut)
+  if (promoDiscount <= 0 || qty <= 0) {
+    const out: PricedLine = { ...l, promoDiscount: 0 }
+    delete out.policyRef
+    delete out.lots
+    delete out.promoQty
+    delete out.combo
+    return out
+  }
+  const out: PricedLine = { ...l, promoDiscount, promoQty: r4(qty), combo }
+  if (!combo.length) delete out.combo
+  return out
 }
 
 /** Câu trên giỏ cho thu ngân (null = không kẹp). */

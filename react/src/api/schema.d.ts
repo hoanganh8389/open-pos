@@ -5268,6 +5268,8 @@ export interface components {
             promoLots?: components["schemas"]["LotPart"][];
             /** @description NT-BH-064: lô dự kiến xuất của cả dòng (hạn gần trước) — đúng discounts[].plan Core trả. */
             lotPlan?: components["schemas"]["LotPart"][];
+            /** @description NT-BH-144: dòng thuộc bộ nào của chương trình Combo giá cố định (sale.promo.combo@2) — chép detail.bundles Core trả. Chỉ để in bill "Combo <tên> × n" và truy vết; tiền giảm vẫn ở promoDiscount. Đơn cũ không có. */
+            combo?: components["schemas"]["LineCombo"][];
         };
         PromoLimit: {
             /** @description Mã chương trình bán (BH18) */
@@ -5280,6 +5282,21 @@ export interface components {
                 /** @description SL hàng còn được giảm (đơn vị gốc); null = không giới hạn */
                 remaining: number | null;
             };
+        };
+        /** @description NT-BH-144: một bộ combo giá cố định mà dòng góp hàng vào (định danh = mã chương trình + mã bộ, R-COMBO-2) */
+        LineCombo: {
+            /** @description Mã chương trình bán (BH18) */
+            key: string;
+            /** @description Mã bộ trong chương trình */
+            code: string;
+            /** @description Tên bộ in trên bill */
+            name: string;
+            /** @description Số bộ của cả đơn */
+            times: number;
+            /** @description SL đơn vị nhỏ nhất của dòng thuộc bộ (phần dư bán giá thường) */
+            qty?: number;
+            /** @description NT-BH-144 (26/12): tiền giảm Core chia vào dòng cho bộ này, cả các lần bộ (detail.bundles[].lines[].amount) — chỉ để bill gom bộ thành một dòng giá bộ; không đổi tiền. Đơn cũ không có. */
+            amount?: number;
         };
         LotPart: {
             /** @description Số lô; trống = phần thiếu tồn lô */
