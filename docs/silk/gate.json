@@ -1,0 +1,4 @@
+{
+  "$comment": "[2026-12-26 11:05 PM Johnny Chu - Chu Hoàng Anh] R0-OPEN-POS Q-R0-8 — đường nghiệp vụ của open-pos cho silk.gate, chế độ bóng (chỉ nhắc, không chặn). Gate đọc tệp này ở base. react/src/features/** có cả giao diện: đo báo nhầm bằng silk.shadow trước khi tính đến chặn (Q-SCG-2).",
+  "business_paths": ["react/packages/pos-core/src/**", "react/src/features/**", "react/src/core/**", "react/openapi/pos.yaml", "includes/**.php"]
+}
