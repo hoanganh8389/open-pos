@@ -20,7 +20,7 @@ export type ReceiptModel = {
   /** `unit`: ĐVT lúc bán — SL và đơn giá in theo ĐVT này (POS cũ GIA_VA_DON_VI_TINH.md §6b). */
   /**
    * NT-BH-144 (chốt 26/12) nhóm bộ combo giá cố định: `kind: 'head'` = dòng tên bộ (chỉ `name`, một dòng, dài thì "…"), các dòng hàng của bộ
-   * `inBundle` (in như dòng thường, SL / CK là phần của bộ), `kind: 'note'` = dòng cuối nhóm "Giá lẻ … - giảm …" (chỉ `name`).
+   * `inBundle` (tên + mã · ĐVT, SL thuộc bộ, thành tiền; đơn giá / CK để trống), `kind: 'note'` = dòng cuối nhóm "Giá lẻ … - giảm …" (chỉ `name`).
    */
   items: { name: string; sku: string; unit: string; qty: string; price: string; discount: string; total: string; kind?: 'head' | 'note'; inBundle?: true }[]
   summary: ReceiptRow[]
@@ -130,7 +130,8 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
     if (!combo || !l.combo?.length) { items.push(lineRow(l, l.unitQty, lineGross, lineTotal)); continue }
     for (const g of combo.groups.filter((x) => x.at === i)) {
       items.push({ ...label(g.times > 1 ? `${g.name} × ${formatQty(g.times)}` : g.name), kind: 'head' })
-      for (const sh of g.shares) items.push({ ...lineRow(order.lines[sh.line]!, sh.qty, sh.gross, sh.total), inBundle: true })
+      // Chốt 26/12: hàng trong nhóm bộ chỉ in tên, SL, thành tiền (gồm thuế, sau giảm) — không in đơn giá / CK cho gọn; giá lẻ / giảm ở dòng cuối nhóm.
+      for (const sh of g.shares) items.push({ ...lineRow(order.lines[sh.line]!, sh.qty, sh.gross, sh.total), price: '', discount: '', inBundle: true })
       const retail = g.shares.reduce((t, x) => t + x.gross, 0)
       const saving = retail - g.shares.reduce((t, x) => t + x.total, 0)
       items.push({ ...label(`Giá lẻ ${formatVnd(retail)} - giảm ${formatVnd(saving)}`), kind: 'note' })
