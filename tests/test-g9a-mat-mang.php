@@ -88,6 +88,10 @@ $reasons = static function ($body) { return array_column((array) ($body['data'][
 [, $d] = g5_rest('POST', '/pos/sequences/reserve', ['kind' => 'sale', 'deviceId' => 'MAY-G9']);
 $codes = $d['data']['codes'] ?? [];
 check('máy MAY-G9 giữ dải 200 số (đã có trước khi mất mạng)', count($codes) === 200);
+// [2026-12-27 Võ Hoàng] G9a chặn dấu giả (TGS_POS_Local_Heartbeat): máy thật mất mạng = có dải từ trước giờ bán + không gọi WP quanh giờ bán.
+// Dải của máy thử lùi về 2 giờ trước; xoá nhịp cũ của máy thử (lượt chạy trước / chế độ trước) để giờ bán ở các ca dưới là lúc máy không gọi WP.
+$wpdb->query($wpdb->prepare('UPDATE ' . TGS_POS_Local_Api::table('code_ranges') . " SET issued_at = %s WHERE device_id IN ('MAY-G9', 'MAY-G9B') AND issued_at > %s", gmdate('Y-m-d H:i:s', time() - 7200), gmdate('Y-m-d H:i:s', time() - 7200)));
+if (TGS_POS_Local_Api::has_table('device_seen')) $wpdb->query('DELETE FROM ' . TGS_POS_Local_Api::table('device_seen') . " WHERE device_id IN ('MAY-G9', 'MAY-G9B') AND bucket < " . (TGS_POS_Local_Heartbeat::bucket(time()) - 4));
 
 /* ---------------- trước / sau: đơn có mạng không đổi ---------------- */
 $price_lines = [['lineId' => 'l1', 'productId' => 'G5T-SP1', 'sku' => 'G5T-SP1', 'unitName' => 'Hộp', 'unitQty' => 2, 'clientUnitPrice' => 100000]];
