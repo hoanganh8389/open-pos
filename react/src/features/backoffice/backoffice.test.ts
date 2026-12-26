@@ -298,3 +298,33 @@ describe('policyView — hiển thị theo loại', () => {
     expect(tiered.steps).toEqual([{ when: 'Mua từ 2 sản phẩm', then: '−5%', gifts: [] }])
   })
 })
+
+// [2026-12-24 05:20 PM Võ Hoàng] NGHIEM-THU — NT-BH-143/NT-BH-144: thẻ chương trình pool @3 nhiều mức và Combo giá cố định combo@2 (đóng góp)
+describe('NT-BH-143 / NT-BH-144 — thẻ chương trình', () => {
+  it('pool_combo@3: mỗi mức một dòng (combo trước, chưa đủ combo thì theo số lượng); giảm % hoặc tiền mỗi sản phẩm', () => {
+    const p = { skus: ['A', 'B', 'C'], comboTiers: [{ minDistinct: 2, pct: 5 }, { minDistinct: 3, amountPerUnit: 6000 }], qtyTiers: [{ min: 2, pct: 10 }] }
+    const v = policyView('sale.promo.pool_combo@3', p)
+    expect(v.headline).toBe('Combo bộ sản phẩm · 3 sản phẩm')
+    expect(v.steps).toEqual([
+      { when: 'Mua đủ 2 mã khác nhau trong bộ', then: 'giảm 5%', gifts: [] },
+      { when: 'Mua đủ 3 mã khác nhau trong bộ', then: 'giảm 6.000 mỗi sản phẩm', gifts: [] },
+      { when: 'Chưa đủ combo: mỗi mã từ 2', then: 'giảm 10%', gifts: [] },
+    ])
+    expect(policyView('sale.promo.pool_combo@3', { ...p, only: 'qty' }).steps).toEqual([{ when: 'mỗi mã từ 2', then: 'giảm 10%', gifts: [] }])
+    expect(describePolicy('sale.promo.pool_combo@3', p)).toBe('Mua đủ 2 mã khác nhau trong bộ 3 mã: giảm 5% (2 mức)')
+    expect(kindLabel('sale.promo.pool_combo@3', p)).toBe('Combo bộ sản phẩm')
+  })
+  it('combo@2: mỗi bộ một dòng "Mua … → <tên bộ>: Giá combo X"; mã của mọi bộ để tìm / lọc', () => {
+    const p = { bundles: [
+      { code: 'BO1', name: 'Bí đỏ + thịt 500 g', price: 200000, items: [{ sku: 'BI', qty: 1 }, { sku: 'THIT', qty: 0.5, unit: { name: 'Kg', ratio: 1000 } }] },
+      { code: 'BO2', name: 'Bí + hành', price: 65000, maxTimes: 1, items: [{ sku: 'BI', qty: 1 }, { sku: 'HANH', qty: 0.2, unit: { name: 'Kg', ratio: 1000 } }] },
+    ] }
+    const v = policyView('sale.promo.combo@2', p)
+    expect(v.headline).toBe('Combo giá cố định · 2 bộ')
+    expect(v.combos[0]).toEqual({ buy: [{ sku: 'BI', qty: 1 }, { sku: 'THIT', qty: 0.5, unit: 'Kg' }], buyAny: null, get: [], choose: 0, reward: 'Bí đỏ + thịt 500 g: Giá combo 200.000' })
+    expect(v.combos[1]!.reward).toBe('Bí + hành: Giá combo 65.000 (tối đa 1 bộ / đơn)')
+    expect(kindLabel('sale.promo.combo@2', p)).toBe('Combo giá cố định')
+    expect(policySkus(p)).toEqual(['BI', 'THIT', 'HANH'])
+    expect(describePolicy('sale.promo.combo@2', p)).toBe('Bí đỏ + thịt 500 g: 200.000; Bí + hành: 65.000')
+  })
+})
