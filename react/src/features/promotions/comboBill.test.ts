@@ -106,8 +106,8 @@ describe('NT-BH-144 · dòng đơn gửi máy chủ mang combo, tiền không đ
   })
 })
 
-// [2026-12-26 Võ Hoàng] NGHIEM-THU — NT-BH-144 chốt 26/12: bill gom mỗi bộ thành MỘT dòng giá bộ + hàng trong bộ + "Giá lẻ … - giảm …"; phần dư in dòng
-//   thường; thuế theo thuế suất trên Tổng thanh toán. Chỉ đổi cách in — tổng, giảm giá, thuế, thanh toán giữ nguyên (LUẬT I-0) (đóng góp)
+// [2026-12-26 Võ Hoàng] NGHIEM-THU — NT-BH-144 chốt 26/12: bill nhóm theo bộ — dòng tên bộ, từng hàng của bộ in như dòng thường (SL / CK phần của bộ),
+//   cuối nhóm "Giá lẻ … - giảm …"; phần dư in dòng thường; thuế theo thuế suất trên Tổng thanh toán. Chỉ đổi cách in — tổng, giảm giá, thuế, thanh toán giữ nguyên (LUẬT I-0) (đóng góp)
 describe('NT-BH-144 · bill gom bộ combo (chốt 26/12)', () => {
   /** Dòng đơn như máy chủ trả: thuế tách từ thành tiền (giá gồm thuế). */
   const line = (lineId: string, name: string, unitName: string, unitQty: number, unitPrice: number, promoDiscount: number, taxRate: number, extra: object = {}, unitRatio = 1) => {
@@ -128,7 +128,7 @@ describe('NT-BH-144 · bill gom bộ combo (chốt 26/12)', () => {
   const ctx = { store: { name: 'Shop 1' }, cashier: 'A' }
   const strip = (o: Order): Order => ({ ...o, lines: o.lines.map((l) => omit(l, 'combo')) })
   const vnd = (s: string) => Number(s.replace(/\./g, ''))
-  const rows = (m: ReturnType<typeof buildReceipt>) => m.items.map((i) => [i.name, i.qty, i.price, i.discount, i.total, ...(i.parts ?? []), ...(i.note ? [i.note] : [])])
+  const rows = (m: ReturnType<typeof buildReceipt>) => m.items.map((i) => (i.kind ? [i.kind, i.name] : [i.name, i.qty, i.price, i.discount, i.total]))
 
   // Giỏ thử TEST-BILL-COMBO-2612 (CN02): 2 R1A 100.000 + R1Q 20.000 + R1Q2 15.000, thuế 8 %. Core: bộ A (R1A + R1Q) giá 100.000 giảm 20.000
   //   (R1A 16.667 · R1Q 3.333), bộ B (R1A + R1Q2) giá 99.000 giảm 16.000 (R1A 13.914 · R1Q2 2.086) — số thật evaluate trả 26/12.
@@ -140,13 +140,22 @@ describe('NT-BH-144 · bill gom bộ combo (chốt 26/12)', () => {
     line('R1Q2', 'Quà thử R1 Q2', 'Hộp', 1, 15_000, 2_086, 8, { combo: [{ ...B, qty: 1, amount: 2_086 }] }),
   ])
 
-  it('ví dụ chốt 26/12: mỗi bộ một dòng (tên như khai, SL = số bộ, đơn giá = giá bộ); không còn dòng R1A / R1Q / R1Q2 lẻ', () => {
+  const groups = [
+    ['head', 'Combo A (X + Y)'],
+    ['Sữa thử R1 A', '1', '100.000', '16.667', '83.333'],
+    ['Quà thử R1 Q', '1', '20.000', '3.333', '16.667'],
+    ['note', 'Giá lẻ 120.000 - giảm 20.000'],
+    ['head', 'Combo B (X + Z)'],
+    ['Sữa thử R1 A', '1', '100.000', '13.914', '86.086'],
+    ['Quà thử R1 Q2', '1', '15.000', '2.086', '12.914'],
+    ['note', 'Giá lẻ 115.000 - giảm 16.000'],
+  ]
+
+  it('ví dụ chốt 26/12: dòng tên bộ (như khai, không "× 1"), hàng của bộ như dòng thường; 2 R1A tách một hộp mỗi bộ', () => {
     const m = buildReceipt(cart(), ctx)
-    expect(rows(m)).toEqual([
-      ['Combo A (X + Y)', '1', '100.000', '0', '100.000', '· Sữa thử R1 A × 1', '· Quà thử R1 Q × 1', 'Giá lẻ 120.000 - giảm 20.000'],
-      ['Combo B (X + Z)', '1', '99.000', '0', '99.000', '· Sữa thử R1 A × 1', '· Quà thử R1 Q2 × 1', 'Giá lẻ 115.000 - giảm 16.000'],
-    ])
-    // ot-chuong: bill không có dòng "Số lượng mặt hàng" (NT-BH-113).
+    expect(rows(m)).toEqual(groups)
+    expect(m.items.filter((i) => !i.kind).every((i) => i.inBundle && i.unit === 'Hộp')).toBe(true)
+    // ot-chuong: bill không có dòng \"Số lượng mặt hàng\" (NT-BH-113).
     expect(m.summary.map((r) => [r.label, r.value])).toEqual([
       ['Tổng tiền hàng', '235.000'],
       ['Tổng giảm giá', '-36.000'],
@@ -155,7 +164,8 @@ describe('NT-BH-144 · bill gom bộ combo (chốt 26/12)', () => {
     ])
     const html = renderReceiptHtml(m)
     expect(html).not.toContain('Combo Combo')
-    expect(html).not.toContain('× 1</td></tr><tr class="r-bundle"') // không còn hậu tố "× n" sau tên bộ
+    expect(html).toContain('<tr class="r-head"><td colspan="5"><div class="r-clip">Combo A (X + Y)</div></td></tr>') // một dòng, dài thì "…"
+    expect(html).toContain('R1A · Hộp')
     expect(html).toContain('Giá lẻ 120.000 - giảm 20.000')
   })
 
@@ -172,16 +182,24 @@ describe('NT-BH-144 · bill gom bộ combo (chốt 26/12)', () => {
 
   it('phần dư: 3 R1A, 2 vào bộ → còn 1 R1A in dòng thường giá lẻ, đặt sau các bộ của dòng', () => {
     const m = buildReceipt(cart(3), ctx)
-    expect(rows(m).map((r) => r.slice(0, 5))).toEqual([
-      ['Combo A (X + Y)', '1', '100.000', '0', '100.000'],
-      ['Combo B (X + Z)', '1', '99.000', '0', '99.000'],
-      ['Sữa thử R1 A', '1', '100.000', '0', '100.000'],
-    ])
-    expect(m.items[2]).toMatchObject({ sku: 'R1A', unit: 'Hộp' })
+    expect(rows(m)).toEqual([...groups, ['Sữa thử R1 A', '1', '100.000', '0', '100.000']])
+    expect(m.items.at(-1)).not.toHaveProperty('inBundle')
     expect(m.summary.find((r) => r.label === 'TỔNG THANH TOÁN')?.value).toBe('299.000')
   })
 
-  it('bộ lặp 2 lần + hàng cân: SL = 2, hàng trong MỘT bộ ("× 0,5 Kg"), thành tiền = giá bộ × 2; dòng ngoài bộ in như cũ', () => {
+  it('dòng tách hai bộ, thành tiền dòng lệch phần bộ (giảm khác 1.000 trên dòng): phần lệch dồn vào phần cuối, cộng các phần = thành tiền dòng', () => {
+    const o = cart()
+    const l0 = o.lines[0]!
+    o.lines[0] = { ...l0, amount: l0.amount - 926, taxAmount: l0.taxAmount - 74 }
+    o.total -= 1_000
+    o.taxTotal -= 74
+    const m = buildReceipt(o, ctx)
+    expect(rows(m)[5]).toEqual(['Sữa thử R1 A', '1', '100.000', '14.914', '85.086'])
+    expect(rows(m)[7]).toEqual(['note', 'Giá lẻ 115.000 - giảm 17.000'])
+    expect(m.items.reduce((t, i) => t + vnd(i.total), 0)).toBe(o.total)
+  })
+
+  it('bộ lặp 2 lần + hàng cân: tên bộ "× 2", SL hàng = SL một bộ × 2, giá lẻ / giảm của cả nhóm; dòng ngoài bộ in như cũ', () => {
     const bt = { key: 'CT-COMBO', code: 'BO-BI-THIT', name: 'Bí đỏ + thịt 500 g', times: 2 }
     const o = order([
       line('bi', 'Bí đỏ', 'Quả', 2, 60_000, 20_000, 0, { combo: [{ ...bt, qty: 2, amount: 20_000 }] }),
@@ -189,7 +207,10 @@ describe('NT-BH-144 · bill gom bộ combo (chốt 26/12)', () => {
       line('sua', 'Sữa', 'Hộp', 1, 30_000, 0, 0),
     ])
     expect(rows(buildReceipt(o, ctx))).toEqual([
-      ['Bí đỏ + thịt 500 g', '2', '200.000', '0', '400.000', '· Bí đỏ × 1', '· Thịt ba chỉ × 0,5 Kg', 'Giá lẻ 240.000 - giảm 40.000'],
+      ['head', 'Bí đỏ + thịt 500 g × 2'],
+      ['Bí đỏ', '2', '60.000', '20.000', '100.000'],
+      ['Thịt ba chỉ', '1', '360.000', '60.000', '300.000'],
+      ['note', 'Giá lẻ 480.000 - giảm 80.000'],
       ['Sữa', '1', '30.000', '0', '30.000'],
     ])
   })
@@ -198,13 +219,13 @@ describe('NT-BH-144 · bill gom bộ combo (chốt 26/12)', () => {
     const old = cart().lines.map((l) => ({ ...l, combo: l.combo?.map((c) => omit(c, 'amount')) }))
     for (const o of [strip(cart()), order(old)]) {
       const m = buildReceipt(o, ctx)
-      expect(rows(m).map((r) => r.slice(0, 5))).toEqual([
+      expect(rows(m)).toEqual([
         ['Sữa thử R1 A', '2', '100.000', '30.581', '169.419'],
         ['Quà thử R1 Q', '1', '20.000', '3.333', '16.667'],
         ['Quà thử R1 Q2', '1', '15.000', '2.086', '12.914'],
       ])
-      expect(m.items.every((i) => !('parts' in i))).toBe(true)
-      expect(renderReceiptHtml(m)).not.toContain('r-bundle')
+      expect(m.items.every((i) => !('kind' in i) && !('inBundle' in i))).toBe(true)
+      expect(renderReceiptHtml(m)).not.toContain('r-head')
     }
   })
 
@@ -223,7 +244,10 @@ describe('NT-BH-144 · bill gom bộ combo (chốt 26/12)', () => {
     const o = buildLocalOrder(draft, pricedA)
     const m = buildReceipt(o, ctx)
     expect(rows(m)).toEqual([
-      ['Bí đỏ + thịt 500 g', '1', '200.000', '0', '200.000', '· Bí đỏ × 1', '· Thịt ba chỉ × 0,5 Kg', 'Giá lẻ 240.000 - giảm 40.000'],
+      ['head', 'Bí đỏ + thịt 500 g'],
+      ['Bí đỏ', '1', '60.000', '10.000', '50.000'],
+      ['Thịt ba chỉ', '0,5', '360.000', '30.000', '150.000'],
+      ['note', 'Giá lẻ 240.000 - giảm 40.000'],
       ['Sữa', '1', '30.000', '0', '30.000'],
     ])
     expect(m.summary.find((r) => r.label === 'TỔNG THANH TOÁN')?.value).toBe('230.000')

@@ -19,10 +19,10 @@ export type ReceiptModel = {
   meta: ReceiptRow[]
   /** `unit`: ĐVT lúc bán — SL và đơn giá in theo ĐVT này (POS cũ GIA_VA_DON_VI_TINH.md §6b). */
   /**
-   * `parts` + `note`: dòng gom một bộ combo giá cố định (NT-BH-144, chốt 26/12) — `parts` = hàng trong MỘT bộ ("· tên × SL"), `note` = "Giá lẻ … - giảm …".
-   * Dòng bộ không có mã / ĐVT (sku, unit rỗng).
+   * NT-BH-144 (chốt 26/12) nhóm bộ combo giá cố định: `kind: 'head'` = dòng tên bộ (chỉ `name`, một dòng, dài thì "…"), các dòng hàng của bộ
+   * `inBundle` (in như dòng thường, SL / CK là phần của bộ), `kind: 'note'` = dòng cuối nhóm "Giá lẻ … - giảm …" (chỉ `name`).
    */
-  items: { name: string; sku: string; unit: string; qty: string; price: string; discount: string; total: string; parts?: string[]; note?: string }[]
+  items: { name: string; sku: string; unit: string; qty: string; price: string; discount: string; total: string; kind?: 'head' | 'note'; inBundle?: true }[]
   summary: ReceiptRow[]
   payment: ReceiptRow[]
   /** Điểm thành viên của đơn (khách có hồ sơ điểm): tích, dùng, còn lại, voucher phát hành. Rỗng = không in. */
@@ -52,23 +52,25 @@ export type ReceiptCtx = {
   methodName?: (code: string) => string
 }
 
-// [2026-12-26 Võ Hoàng] NGHIEM-THU — NT-BH-144 chốt 26/12: bill gom mỗi bộ combo giá cố định thành MỘT dòng (tên bộ như khai, SL = số bộ, đơn giá =
-//   giá bộ), dưới là hàng trong một bộ + "Giá lẻ … - giảm …". Phần hàng của dòng đã vào bộ không in lại; phần dư in dòng thường. Chỉ đổi cách in:
-//   tiền mỗi dòng đơn, tổng, thuế giữ nguyên (LUẬT I-0) (đóng góp)
+// [2026-12-26 Võ Hoàng] NGHIEM-THU — NT-BH-144 chốt 26/12: bill nhóm hàng theo bộ combo giá cố định — dòng tên bộ (chỉ tên, "× n" khi bộ lặp n > 1 lần),
+//   dưới là từng hàng của bộ in như dòng thường (SL, đơn giá, CK = tiền giảm chia vào hàng cho bộ, thành tiền), cuối nhóm "Giá lẻ … - giảm …". Dòng góp
+//   vào nhiều bộ in một lần dưới mỗi bộ theo phần của bộ; phần dư ngoài bộ in dòng thường. Chỉ đổi cách in: tiền dòng đơn, tổng, thuế giữ nguyên (LUẬT I-0) (đóng góp)
 type ComboLine = Order['lines'][number]
 
-/** Một bộ đã gom: `paid` = khách trả cho cả các bộ (giá lẻ phần thuộc bộ − giảm), `extra` = chênh lệch dồn từ dòng đã vào hết bộ (thường 0). */
-export type ComboRow = { at: number; name: string; times: number; retail: number; paid: number; extra: number; parts: string[] }
+/** Phần của một dòng đơn: SL (ĐVT bán), giá lẻ phần đó, thành tiền phần đó (gồm thuế). */
+export type LineShare = { line: number; qty: number; gross: number; total: number }
+/** Một bộ đã áp: định vị ở dòng đầu tiên có bộ; `shares` theo thứ tự dòng. */
+export type ComboGroup = { at: number; name: string; times: number; shares: LineShare[] }
 
 const r4 = (n: number) => Math.round(n * 10_000) / 10_000
 
 /**
- * Gom bộ combo theo dòng đơn (`lines[].combo`, cần `qty` + `amount` — đơn từ 26/12). Trả các bộ (đặt ở dòng đầu tiên của bộ) và phần dư của từng dòng
- * (SL, thành tiền). Đơn cũ / thiếu số liệu → null (bill như cũ).
+ * Chia dòng đơn theo bộ combo (`lines[].combo`, cần `qty` + `amount` — đơn từ 26/12). Phần của bộ: giá lẻ = đơn giá × SL thuộc bộ (làm tròn đồng), giảm =
+ * `amount`. Phần cuối của dòng (phần dư ngoài bộ, không dư thì bộ cuối) nhận thành tiền còn lại để cộng các phần = thành tiền dòng. Đơn cũ / thiếu số liệu → null.
  */
-export function comboRows(lines: readonly ComboLine[]): { rows: ComboRow[]; left: Map<number, { qty: number; total: number }> } | null {
-  const rows = new Map<string, ComboRow>()
-  const left = new Map<number, { qty: number; total: number }>()
+export function comboGroups(lines: readonly ComboLine[]): { groups: ComboGroup[]; left: Map<number, LineShare> } | null {
+  const groups = new Map<string, ComboGroup>()
+  const left = new Map<number, LineShare>()
   for (const [i, l] of lines.entries()) {
     const cs = l.combo ?? []
     if (!cs.length) continue
@@ -76,28 +78,23 @@ export function comboRows(lines: readonly ComboLine[]): { rows: ComboRow[]; left
     const ratio = l.unitRatio > 0 ? l.unitRatio : 1
     const lineTotal = l.amount + l.taxAmount
     let qty = l.unitQty
-    let paid = 0
-    let last: ComboRow | undefined
+    let used = 0
+    let last: LineShare | undefined
     for (const c of cs) {
       const id = `${c.key}\u0000${c.code}`
-      const row = rows.get(id) ?? { at: i, name: c.name, times: c.times, retail: 0, paid: 0, extra: 0, parts: [] }
-      const q = c.qty! / ratio
+      const g = groups.get(id) ?? { at: i, name: c.name, times: c.times, shares: [] }
+      const q = r4(c.qty! / ratio)
       const gross = Math.round(l.unitPrice * q)
-      row.retail += gross
-      row.paid += gross - c.amount!
-      const per = r4(q / c.times)
-      const unit = ratio !== 1 || !Number.isInteger(per) ? ` ${l.unitName}` : ''
-      row.parts.push(`· ${l.name} × ${formatQty(per)}${unit}`)
-      rows.set(id, row)
+      last = { line: i, qty: q, gross, total: gross - c.amount! }
+      g.shares.push(last)
+      groups.set(id, g)
       qty = r4(qty - q)
-      paid += gross - c.amount!
-      last = row
+      used += last.total
     }
-    // Dòng vào hết bộ: chênh lệch (làm tròn thuế / giảm khác trên dòng) dồn vào bộ cuối của dòng để tổng các dòng bill = tổng thanh toán.
-    if (qty <= 1e-9) last!.extra += lineTotal - paid
-    else left.set(i, { qty, total: lineTotal - paid })
+    if (qty > 1e-9) left.set(i, { line: i, qty, gross: Math.round(l.unitPrice * qty), total: lineTotal - used })
+    else last!.total += lineTotal - used // làm tròn thuế / giảm khác của dòng dồn vào phần cuối
   }
-  return rows.size ? { rows: [...rows.values()], left } : null
+  return groups.size ? { groups: [...groups.values()], left } : null
 }
 
 // [2026-12-26 Võ Hoàng] NGHIEM-THU — chốt 26/12: thuế in TRÊN tổng thanh toán, mỗi thuế suất một dòng "Thuế GTGT 5%" … (tăng dần) — cộng các dòng = tổng
@@ -120,29 +117,26 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
   const website = ctx.store.website?.trim() ?? ''
   let gross = 0
   type Item = ReceiptModel['items'][number]
-  const plain = (l: Order['lines'][number], qty: number, total: number): Item => {
-    const g = Math.round(l.unitPrice * qty)
-    return { name: l.name, sku: l.sku, unit: l.unitName, qty: formatQty(qty), price: formatVnd(l.unitPrice), discount: formatVnd(g - total), total: formatVnd(total) }
-  }
-  const combo = comboRows(order.lines)
+  const lineRow = (l: Order['lines'][number], qty: number, lineGross: number, total: number): Item =>
+    ({ name: l.name, sku: l.sku, unit: l.unitName, qty: formatQty(qty), price: formatVnd(l.unitPrice), discount: formatVnd(lineGross - total), total: formatVnd(total) })
+  const label = (name: string) => ({ name, sku: '', unit: '', qty: '', price: '', discount: '', total: '' })
+  const combo = comboGroups(order.lines)
   const items: Item[] = []
   for (const [i, l] of order.lines.entries()) {
     // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: số lượng lẻ in đúng (0,3 không còn thành "0"), tiền dòng làm tròn đồng — mọi shop (đóng góp)
+    const lineGross = Math.round(l.unitPrice * l.unitQty)
     const lineTotal = l.amount + l.taxAmount
-    gross += Math.round(l.unitPrice * l.unitQty)
-    if (!combo) { items.push(plain(l, l.unitQty, lineTotal)); continue }
-    for (const b of combo.rows.filter((x) => x.at === i)) {
-      const each = Math.round(b.paid / b.times)
-      const retail = Math.round(b.retail / b.times)
-      const total = b.paid + b.extra
-      items.push({
-        name: b.name, sku: '', unit: '', qty: formatQty(b.times), price: formatVnd(each), discount: formatVnd(each * b.times - total), total: formatVnd(total),
-        parts: b.parts, note: `Giá lẻ ${formatVnd(retail)} - giảm ${formatVnd(retail - each)}`,
-      })
+    gross += lineGross
+    if (!combo || !l.combo?.length) { items.push(lineRow(l, l.unitQty, lineGross, lineTotal)); continue }
+    for (const g of combo.groups.filter((x) => x.at === i)) {
+      items.push({ ...label(g.times > 1 ? `${g.name} × ${formatQty(g.times)}` : g.name), kind: 'head' })
+      for (const sh of g.shares) items.push({ ...lineRow(order.lines[sh.line]!, sh.qty, sh.gross, sh.total), inBundle: true })
+      const retail = g.shares.reduce((t, x) => t + x.gross, 0)
+      const saving = retail - g.shares.reduce((t, x) => t + x.total, 0)
+      items.push({ ...label(`Giá lẻ ${formatVnd(retail)} - giảm ${formatVnd(saving)}`), kind: 'note' })
     }
     const rest = combo.left.get(i)
-    if (!l.combo?.length) items.push(plain(l, l.unitQty, lineTotal))
-    else if (rest) items.push(plain(l, rest.qty, rest.total))
+    if (rest) items.push(lineRow(l, rest.qty, rest.gross, rest.total))
   }
   const discount = gross - order.total
   const c = order.customer
@@ -269,8 +263,10 @@ export const RECEIPT_CSS = `
 .receipt td { text-align: right; vertical-align: top; padding: 2px 0; }
 .receipt th + th, .receipt td + td { padding-left: 4px; white-space: nowrap; }
 .receipt .r-sub { font-size: 9px; }
-.receipt td.r-combo { text-align: left; padding: 0 0 0 8px; }
-.receipt tr.r-bundle td { font-weight: 700; }
+.receipt tr.r-head td { font-weight: 700; padding-bottom: 0; }
+.receipt .r-clip { max-width: 70mm; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.receipt td.r-in { padding-left: 6px; }
+.receipt td.r-combo { text-align: left; font-style: italic; padding-top: 0; }
 .receipt .r-foot { text-align: center; font-size: 10px; margin-top: 4px; }
 .receipt .r-foot div + div { margin-top: 1px; }
 .receipt .r-foot > div { margin-bottom: 4px; }
@@ -282,10 +278,11 @@ export function renderReceiptHtml(m: ReceiptModel): string {
   const items = m.items
     .map(
       (i) =>
-        i.parts
-          ? `<tr class="r-bundle"><td><div>${esc(i.name)}</div></td><td>${i.qty}</td><td>${i.price}</td><td>${i.discount}</td><td>${i.total}</td></tr>` +
-            [...i.parts, ...(i.note ? [i.note] : [])].map((c) => `<tr><td class="r-combo" colspan="5">${esc(c)}</td></tr>`).join('')
-          : `<tr><td><div>${esc(i.name)}</div><div class="r-sub">${esc(i.sku)} · ${esc(i.unit)}</div></td><td>${i.qty}</td><td>${i.price}</td><td>${i.discount}</td><td>${i.total}</td></tr>`,
+        i.kind === 'head'
+          ? `<tr class="r-head"><td colspan="5"><div class="r-clip">${esc(i.name)}</div></td></tr>`
+          : i.kind === 'note'
+            ? `<tr><td class="r-combo r-in" colspan="5">${esc(i.name)}</td></tr>`
+            : `<tr><td${i.inBundle ? ' class="r-in"' : ''}><div>${esc(i.name)}</div><div class="r-sub">${esc(i.sku)} · ${esc(i.unit)}</div></td><td>${i.qty}</td><td>${i.price}</td><td>${i.discount}</td><td>${i.total}</td></tr>`,
     )
     .join('')
   return `<div class="receipt">
