@@ -1,13 +1,16 @@
 // [2026-12-10 Võ Hoàng] NGHIEM-THU — NT-BH-109: màn "Đơn online" (tab ghim) — vòng đời Mới → Đã xác nhận → Đang giao → Hoàn tất | Huỷ theo loại; chi tiết: hội thoại, nhật ký, khiếu nại, yêu cầu của bot; lập tay; khách bom (đóng góp)
-import { useMemo, useState } from 'react'
+// [2026-12-25 10:25 AM Võ Hoàng] NGHIEM-THU — NT-BH-145 / 146 / 147: nút Sửa đơn (Mới / Đã xác nhận), dấu "Khách vừa …" + bộ lọc phản hồi chưa xem, mở chi tiết = đã xem;
+//   cột Nguồn kèm fanpage / nhân viên trực page; nhật ký chia đơn (đóng góp)
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { formatVnd } from '@tgs/pos-core'
 import { ApiError, api } from '@/api/client'
 import { useBootstrap } from '@/api/hooks'
 import {
-  ONLINE_MANUAL_SOURCE, useCancelOnline, useCreateOnline, useOnlineComplaint, useOnlineDetail, useOnlineFile, useOnlineNotice, useOnlineOrders, useOnlineRequest,
-  useOnlineStatus, useRescheduleOnline, type CancelKind, type OnlineComplaint, type OnlineDetail, type OnlineFilter, type OnlineOrder, type OnlineStatus,
+  useCancelOnline, useCreateOnline, useOnlineComplaint, useOnlineDetail, useOnlineFile, useOnlineNotice, useOnlineOrders, useOnlineRequest, useOnlineSeen,
+  useOnlineStatus, useRescheduleOnline, useUpdateOnline, type CancelKind, type OnlineComplaint, type OnlineDetail, type OnlineFilter, type OnlineOrder, type OnlinePatch,
+  type OnlineStatus,
 } from '@/api/hooks/online'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,12 +28,14 @@ import { PageState } from '@/shared/ui/states'
 import { cn } from '@/lib/utils'
 import {
   CANCEL_KIND_LABEL, COMPLAINT_KIND_LABEL, COMPLAINT_STATUS_LABEL, ONLINE_STATUS_LABEL, SENDER_LABEL, cancelKinds, eventText, onlineFill, onlineSubtotal,
-  appointmentIso, appointmentText, canReschedule, onlineStep, requestText, STEP_LABELS, type OnlineStep, type StepAction,
+  appointmentIso, appointmentText, canEdit, canReschedule, feedbackText, onlineStep, requestText, sourceText, STEP_LABELS, type OnlineStep, type StepAction,
 } from './online'
+import { onlineFocus, useOnlineFocus } from './onlineFocus'
 
 const FILTERS: { value: OnlineFilter; label: string }[] = [
   { value: 'open', label: 'Đang mở (Mới / Đã xác nhận / Đang giao)' },
   { value: 'attention', label: 'Cần xử lý (yêu cầu / khiếu nại)' },
+  { value: 'feedback', label: 'Khách phản hồi (chưa xem)' },
   { value: 'new', label: 'Mới' },
   { value: 'confirmed', label: 'Đã xác nhận' },
   { value: 'shipping', label: 'Đang giao' },
@@ -43,7 +48,6 @@ const STATUS_TONE: Record<OnlineStatus, string> = {
   done: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-red-100 text-red-800',
 }
 const hm = (iso: string) => new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
-const sourceLabel = (s: string) => (s === ONLINE_MANUAL_SOURCE ? 'Lập tay' : s)
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 export function BomTag({ count }: { count: number }) {
@@ -53,6 +57,13 @@ export function BomTag({ count }: { count: number }) {
       Đã bom {count} lần
     </span>
   )
+}
+
+/** Dấu đỏ "Khách vừa …" khi có phản hồi của khách chưa xem (mở chi tiết thì tắt). */
+function FeedbackTag({ o }: { o: OnlineOrder }) {
+  const text = feedbackText(o)
+  if (!text) return null
+  return <div className="mt-0.5 inline-block rounded bg-red-600 px-1.5 py-0.5 text-xs font-semibold text-white" title="Mở chi tiết để xem — dấu tự tắt">🔔 {text}</div>
 }
 
 function StatusTag({ o }: { o: OnlineOrder }) {
@@ -108,6 +119,9 @@ export default function OnlineOrdersPage() {
   const status = useOnlineStatus()
   const rows = list.data?.rows ?? []
   const c = list.data?.counts
+  // NT-BH-145: bấm "Xem" ở thông báo khách phản hồi → lọc "Khách phản hồi (chưa xem)".
+  const focus = useOnlineFocus()
+  useEffect(() => { if (onlineFocus.take()) setFilter('feedback') }, [focus])
 
   async function step(o: OnlineOrder, to: 'confirmed' | 'shipping') {
     try {
@@ -141,6 +155,11 @@ export default function OnlineOrdersPage() {
               Mới {c.new} · Đã xác nhận {c.confirmed} · Đang giao {c.shipping}
               {c.requests > 0 && <b className="text-amber-700"> · {c.requests} yêu cầu</b>}
               {c.complaints > 0 && <b className="text-red-700"> · {c.complaints} khiếu nại</b>}
+              {c.feedback > 0 && (
+                <button type="button" className="ml-1 font-semibold text-red-700 underline-offset-2 hover:underline" onClick={() => setFilter('feedback')}>
+                  · {c.feedback} đơn khách phản hồi
+                </button>
+              )}
             </span>
           )}
         </>
@@ -173,7 +192,7 @@ export default function OnlineOrdersPage() {
                     <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setOpenId(o.id)}>{o.code}</button>
                   </TableCell>
                   <TableCell>{hm(o.createdAt)}</TableCell>
-                  <TableCell>{sourceLabel(o.source)}</TableCell>
+                  <TableCell className="max-w-40 whitespace-normal text-sm">{sourceText(o)}</TableCell>
                   <TableCell>
                     {o.customerName || '—'}<BomTag count={o.bomCount} />
                     <div className="text-xs text-muted-foreground">{o.phone}</div>
@@ -185,6 +204,7 @@ export default function OnlineOrdersPage() {
                   <TableCell className="text-right"><EstimateCell o={o} /></TableCell>
                   <TableCell title={o.cancelReason ? `Lý do: ${o.cancelReason}` : undefined}>
                     <StatusTag o={o} />
+                    <FeedbackTag o={o} />
                     {o.appointmentAt && canReschedule(o.status) && <div className="text-xs text-amber-700">{appointmentText(o.appointmentAt, o.appointmentNote)}</div>}
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-center">
@@ -254,6 +274,16 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
   const d = useOnlineDetail(id)
   const status = useOnlineStatus()
   const o = d.data
+  const [editing, setEditing] = useState(false)
+  // NT-BH-145: mở chi tiết (và mỗi lần có phản hồi mới khi đang mở) → đánh dấu đã xem.
+  const seen = useOnlineSeen()
+  const marked = useRef(-1)
+  const unseen = o?.unseen ?? 0
+  useEffect(() => {
+    if (!o || unseen <= 0 || marked.current === o.events.length) return
+    marked.current = o.events.length
+    seen.mutate({ id: o.id })
+  }, [o, unseen, seen])
   async function step(to: 'confirmed' | 'shipping') {
     if (!o) return
     try { await status.mutateAsync({ id: o.id, to }); toast.success(`Đơn ${o.code}: ${ONLINE_STATUS_LABEL[to]}.`) } catch (e) { toast.error(errText(e, 'Không đổi được trạng thái.')) }
@@ -267,7 +297,7 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
           <DialogTitle className="flex flex-wrap items-center gap-2">Đơn online {o?.code ?? ''}{o && <StatusTag o={o} />}</DialogTitle>
           {o && (
             <DialogDescription>
-              {sourceLabel(o.source)}{o.externalRef ? ` · mã bot ${o.externalRef}` : ''} · đặt {hm(o.createdAt)}
+              {sourceText(o)}{o.externalRef ? ` · mã bot ${o.externalRef}` : ''} · đặt {hm(o.createdAt)}
             </DialogDescription>
           )}
         </DialogHeader>
@@ -279,6 +309,7 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
         {o && st && (st.primary || st.cancelLabel) && (
           <DialogFooter className="items-center gap-2 border-t pt-3 sm:justify-between">
             <div className="flex flex-wrap gap-1">
+              {canEdit(o.status) && <Button variant="outline" size="sm" onClick={() => setEditing(true)}>Sửa đơn</Button>}
               {st.canReschedule && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onReschedule(o)}>Hẹn lại</Button>}
               {st.cancelLabel && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onCancel(o)}>{st.cancelLabel}</Button>}
             </div>
@@ -288,6 +319,97 @@ function DetailDialog({ id, onClose, onCancel, onReschedule, onComplete }: {
             </div>
           </DialogFooter>
         )}
+        {editing && o && <EditDialog order={o} onClose={() => setEditing(false)} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ── Sửa đơn (NT-BH-145) ──────────────────────────────────────────────────────────────────────────────────────────────────
+type EditLine = { sku: string; qty: number; name: string; unitName: string; price: number }
+
+/** Shop sửa đơn Mới / Đã xác nhận: thông tin khách, giao, phí ship, dòng hàng — chỉ gửi trường đã đổi; bot được báo để nhắn khách. */
+function EditDialog({ order, onClose }: { order: OnlineOrder; onClose: () => void }) {
+  const catalog = useCatalog()
+  const update = useUpdateOnline()
+  const [name, setName] = useState(order.customerName)
+  const [phone, setPhone] = useState(order.phone)
+  const [address, setAddress] = useState(order.address)
+  const [note, setNote] = useState(order.note)
+  const [ship, setShip] = useState(String(Math.round(order.shipFee || 0)))
+  const [lines, setLines] = useState<EditLine[]>(() => order.lines.map((l) => ({ ...l })))
+  const bySku = useMemo(() => new Map((catalog.data?.items ?? []).map((p) => [p.sku, p])), [catalog.data])
+  const cleanPhone = phone.replace(/[\s.-]/g, '')
+  const shipFee = Number(ship.replace(/\D/g, '')) || 0
+  const filled = lines.filter((l) => l.sku.trim())
+  const unknown = filled.find((l) => !order.lines.some((x) => x.sku === l.sku.trim()) && !bySku.has(l.sku.trim()))
+  const block = !/^0\d{9,10}$/.test(cleanPhone) ? 'SĐT 10–11 số, bắt đầu bằng 0.'
+    : !filled.length ? 'Đơn phải còn ít nhất một mã hàng.'
+      : unknown ? `Mã ${unknown.sku} không có trong danh mục máy bán.`
+        : filled.some((l) => !(l.qty > 0)) ? 'Số lượng phải lớn hơn 0.' : null
+  const nextLines = filled.map((l) => {
+    const sku = l.sku.trim()
+    const old = order.lines.find((x) => x.sku === sku)
+    const p = bySku.get(sku)
+    return { sku, name: old?.name || p?.name || l.name, unitName: old?.unitName || p?.unitName || l.unitName, qty: l.qty, price: old ? old.price : p?.price ?? 0 }
+  })
+  const patch: OnlinePatch = {}
+  if (name.trim() !== order.customerName) patch.customerName = name.trim()
+  if (cleanPhone !== order.phone) patch.phone = cleanPhone
+  if (address.trim() !== order.address) patch.address = address.trim()
+  if (note.trim() !== order.note) patch.note = note.trim()
+  if (shipFee !== Math.round(order.shipFee || 0)) patch.shipFee = shipFee
+  if (JSON.stringify(nextLines.map((l) => [l.sku, l.qty])) !== JSON.stringify(order.lines.map((l) => [l.sku, l.qty]))) patch.lines = nextLines
+  const changed = Object.keys(patch).length > 0
+  async function submit() {
+    if (block || !changed) return
+    try {
+      await update.mutateAsync({ id: order.id, patch })
+      toast.success(`Đã sửa đơn ${order.code} — bot sẽ báo khách.`)
+      onClose()
+    } catch (e) {
+      toast.error(errText(e, 'Không sửa được đơn.'))
+    }
+  }
+  const setLine = (i: number, p: Partial<EditLine>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...p } : l)))
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
+      <DialogContent className="sm:max-w-xl [&>*]:min-w-0">
+        <DialogHeader>
+          <DialogTitle>Sửa đơn {order.code}</DialogTitle>
+          <DialogDescription>Sửa theo điện thoại với khách. Bot nhận nội dung sửa để nhắn khách. Đơn đang giao thì không sửa ở đây.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-1"><Label htmlFor="ole-name">Tên khách</Label><Input id="ole-name" value={name} onChange={(e) => setName(e.target.value)} /></div>
+            <div className="grid gap-1"><Label htmlFor="ole-phone">SĐT</Label><Input id="ole-phone" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+          </div>
+          <div className="grid gap-1"><Label htmlFor="ole-address">Địa chỉ giao (trống = khách đến lấy)</Label><Input id="ole-address" value={address} onChange={(e) => setAddress(e.target.value)} /></div>
+          <div className="grid grid-cols-[1fr_8rem] gap-3">
+            <div className="grid gap-1"><Label htmlFor="ole-note">Ghi chú</Label><Input id="ole-note" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+            <div className="grid gap-1"><Label htmlFor="ole-ship">Phí ship</Label><Input id="ole-ship" inputMode="numeric" value={ship} onChange={(e) => setShip(e.target.value)} /></div>
+          </div>
+          <div className="grid gap-1">
+            <Label>Hàng</Label>
+            <datalist id="ole-skus">
+              {(catalog.data?.items ?? []).slice(0, 2000).map((p) => <option key={p.sku} value={p.sku}>{p.name}</option>)}
+            </datalist>
+            {lines.map((l, i) => (
+              <div key={i} className="grid grid-cols-[1fr_5rem_auto] items-center gap-2">
+                <Input aria-label={`Mã hàng ${i + 1}`} list="ole-skus" placeholder="Mã hàng" value={l.sku} onChange={(e) => setLine(i, { sku: e.target.value })}
+                  title={bySku.get(l.sku.trim())?.name ?? l.name} />
+                <Input aria-label={`Số lượng ${i + 1}`} inputMode="numeric" value={String(l.qty)} onChange={(e) => setLine(i, { qty: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
+                <Button type="button" size="sm" variant="ghost" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((_, k) => k !== i))}>×</Button>
+              </div>
+            ))}
+            <Button type="button" size="sm" variant="secondary" className="justify-self-start" onClick={() => setLines((ls) => [...ls, { sku: '', qty: 1, name: '', unitName: '', price: 0 }])}>+ Thêm dòng</Button>
+          </div>
+          {block && <p className="text-sm text-destructive" role="alert">{block}</p>}
+        </div>
+        <DialogFooter className="sm:flex-wrap">
+          <Button variant="outline" onClick={onClose}>Đóng</Button>
+          <Button disabled={update.isPending || !!block || !changed} onClick={() => void submit()}>Lưu sửa</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
