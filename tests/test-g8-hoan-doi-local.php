@@ -39,15 +39,25 @@ foreach (['TM' => 'Tiền mặt', 'CK' => 'Chuyển khoản'] as $c => $n) $wpdb
 $wpdb->query("CREATE TABLE `{$sst}` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, source VARCHAR(16) NOT NULL DEFAULT 'ketoan', source_code VARCHAR(191) NOT NULL,
     version INT UNSIGNED NOT NULL DEFAULT 1, content_hash CHAR(64) NOT NULL DEFAULT '', tenant_ref VARCHAR(64) NOT NULL DEFAULT '', scope_type VARCHAR(8) NOT NULL DEFAULT '',
     branch_code VARCHAR(32) NOT NULL DEFAULT '', setting_group VARCHAR(32) NOT NULL DEFAULT '', return_days INT NULL, return_cross_shop TINYINT(1) NULL, features TEXT NULL,
-    sale_warehouse VARCHAR(32) NULL, gift_warehouse VARCHAR(32) NULL, gift_issue VARCHAR(255) NULL, payload LONGTEXT NULL, is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+    sale_warehouse VARCHAR(32) NULL, gift_warehouse VARCHAR(32) NULL, gift_issue VARCHAR(255) NULL, bad_warehouse VARCHAR(32) NULL, bad_issue VARCHAR(255) NULL, payload LONGTEXT NULL, is_deleted TINYINT(1) NOT NULL DEFAULT 0,
     deleted_at DATETIME NULL, created_at DATETIME NULL, updated_at DATETIME NULL, pulled_at DATETIME NULL, PRIMARY KEY (id), UNIQUE KEY source_code (source, source_code)) " . $wpdb->get_charset_collate());
+// [2026-12-26 Võ Hoàng] Kho hàng lỗi KTL lấy từ kho cầu nối kéo ở /m/pos/gift-warehouse (cột bad_warehouse, open-ketoan-bridge #62) và phải là kho
+// đang dùng của shop → bảng phân kho thử có kho bán KBG8 + KTLG8 (đổi tên bảng thật tạm rồi trả) (đóng góp)
+$zt = $wpdb->prefix . 'local_warehouse_zone';
+$had_zt = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $zt));
+if ($had_zt) $wpdb->query("RENAME TABLE `{$zt}` TO `{$zt}_g8bak`");
+$wpdb->query("CREATE TABLE `{$zt}` (id BIGINT NOT NULL AUTO_INCREMENT, zone_code VARCHAR(50) NOT NULL, zone_name VARCHAR(255) NULL, sort_order INT DEFAULT 0, is_deleted TINYINT DEFAULT 0,
+    created_at DATETIME NULL, updated_at DATETIME NULL, deleted_at DATETIME NULL, user_id BIGINT NULL, PRIMARY KEY (id), UNIQUE KEY uq_zone_code (zone_code)) " . $wpdb->get_charset_collate());
+foreach (['KBG8', 'KTLG8'] as $z) $wpdb->insert($zt, ['zone_code' => $z, 'zone_name' => 'Kho ' . $z, 'is_deleted' => 0]);
 wp_clear_scheduled_hook(TGS_POS_Local_Outbox::HOOK);
 g5_cleanup_shop();
 check('có bảng giá mặc định', g5_seed_shop($SITE) > 0);
 g5_mode($SITE, 'local');
 $BR = TGS_POS_Local_Api::branch_code();
 $wpdb->insert($sst, ['source_code' => 'G8RT|pos', 'tenant_ref' => 'G8RT', 'scope_type' => 'tenant', 'setting_group' => 'pos', 'return_days' => 3, 'return_cross_shop' => 1,
-    'features' => wp_json_encode(['sellOnCredit' => false]), 'payload' => wp_json_encode(['values' => ['returnDays' => 3, 'returnBadWarehouses' => [$BR . '=KTLG8']]])]);
+    'features' => wp_json_encode(['sellOnCredit' => false]), 'payload' => wp_json_encode(['values' => ['returnDays' => 3]])]);
+$wpdb->insert($sst, ['source_code' => 'G8RT|gift:' . $BR, 'tenant_ref' => 'G8RT', 'scope_type' => 'branch', 'branch_code' => $BR, 'setting_group' => 'gift_warehouse',
+    'sale_warehouse' => 'KBG8', 'gift_warehouse' => null, 'bad_warehouse' => 'KTLG8', 'payload' => wp_json_encode(['branch' => $BR, 'saleWarehouse' => 'KBG8', 'giftWarehouse' => null, 'badWarehouse' => 'KTLG8', 'badIssue' => null])]);
 delete_site_option(TGS_POS_Local_Return_Approvers::OPTION);
 wp_set_current_user($staff);
 $O = TGS_POS_Local_Api::table('local_orders');
@@ -251,6 +261,8 @@ try {
     $wpdb->query("DROP TABLE IF EXISTS `{$sst}`");
     if ($had_pm) $wpdb->query("RENAME TABLE `{$pm}_g8bak` TO `{$pm}`");
     if ($had_sst) $wpdb->query("RENAME TABLE `{$sst}_g8bak` TO `{$sst}`");
+    $wpdb->query("DROP TABLE IF EXISTS `{$zt}`");
+    if ($had_zt) $wpdb->query("RENAME TABLE `{$zt}_g8bak` TO `{$zt}`");
     if ($orig_bt === null) $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", 'tgs_pos_sale_seq_bt'));
     else { $wpdb->update($wpdb->options, ['option_value' => $orig_bt], ['option_name' => 'tgs_pos_sale_seq_bt']); wp_cache_delete('tgs_pos_sale_seq_bt', 'options'); }
     if ($orig_apr === null) delete_site_option(TGS_POS_Local_Return_Approvers::OPTION); else update_site_option(TGS_POS_Local_Return_Approvers::OPTION, $orig_apr);
