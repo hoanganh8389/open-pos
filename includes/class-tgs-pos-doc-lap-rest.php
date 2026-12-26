@@ -259,11 +259,11 @@ final class TGS_POS_Doc_Lap_Rest
         if (is_wp_error($branch)) {
             return $branch;
         }
-        if ($r->get_param('scope') === 'gift') {
-            self::$fallbacks[] = 'stock-gift=sale'; // WP chưa có kho quà riêng: tồn quà = tồn của shop.
-        }
+        // [2026-12-26 Võ Hoàng] Nhiều kho (chốt 26/12): shop nguồn local nhiều kho → scope gift chỉ đếm kho quà KKM; chưa khai kho quà /
+        // shop một kho → tồn quà = tồn kho bán như cũ (cờ stock-gift=sale, cùng nghĩa kế toán giftWarehouse null) (đóng góp)
+        $scope = $r->get_param('scope') === 'gift' ? 'gift' : 'sale';
         $list = self::sku_list((string) $r->get_param('skus'));
-        return self::ok(self::stock_rows($list, (int) get_current_blog_id()));
+        return self::ok(self::stock_rows($list, (int) get_current_blog_id(), $scope));
     }
 
     /** @param WP_REST_Request $r */
@@ -587,13 +587,97 @@ final class TGS_POS_Doc_Lap_Rest
     }
 
     /**
+     * [2026-12-26 Võ Hoàng] NHIỀU KHO Ở SHOP NGUỒN LOCAL (chốt anh Hoàng 26/12/2026; kế hoạch KE-HOACH-DOC-LAP-KE-TOAN §Nhiều kho) (đóng góp)
+     * Kế toán tính tồn theo từng kho: máy bán chỉ bán từ kho bán, quà lấy kho quà KKM, hàng lỗi vào kho KTL không bán được. WP ghi kho của
+     * dòng ở local_ledger_item_warehouse_zone (mã kho kế toán). Hàm này cho biết shop có cần tách tồn theo kho không:
+     *   null  → cộng cả shop NHƯ CŨ: shop nguồn ketoan (không đổi hành vi), chưa biết kho bán (chưa kéo cài đặt BH17 kho bán / kho quà),
+     *           hoặc shop MỘT KHO: không có kho quà, không có kho lỗi, bảng phân kho (đã chép từ kế toán) không có kho đang dùng nào khác kho bán.
+     *   mảng  → ['sale' => mã kho bán, 'gift' => mã kho quà | null, 'bad' => mã kho lỗi | null]: tồn bán = dòng không ghi kho hoặc ghi đúng
+     *           kho bán; tồn quà = dòng ghi kho quà (gift null → tồn quà = tồn bán, như kế toán giftWarehouse null); kho lỗi / kho phụ không bán.
+     * Chỉ đọc (cài đặt đã kéo + bảng phân kho của shop); không đổi nguồn / cờ dự phòng của yêu cầu đang chạy.
+     *
+     * @return array{sale: string, gift: string|null, bad: string|null}|null
+     */
+    public static function warehouse_scope($blog_id = null)
+    {
+        global $wpdb;
+        $blog_id = (int) ($blog_id ?: get_current_blog_id());
+        if ($blog_id !== (int) get_current_blog_id()) {
+            return null; // cài đặt kho đọc theo mã chi nhánh của shop đang mở
+        }
+        if (!class_exists('TGS_POS_Local_Api') || !method_exists('TGS_POS_Local_Api', 'is_local') || !TGS_POS_Local_Api::is_local($blog_id)) {
+            return null;
+        }
+        $branch = self::branch_code();
+        if ($branch === '') {
+            return null;
+        }
+        $keep = [self::$fallbacks, self::$sources];
+        [$tenant, $gift] = self::sale_setting_rows($branch);
+        $wh = self::settings_from_rows($tenant, $gift, $branch)['warehouses'];
+        [self::$fallbacks, self::$sources] = $keep;
+        $sale = trim((string) ($wh['sale'] ?? ''));
+        if ($sale === '') {
+            return null;
+        }
+        $g = is_string($wh['gift'] ?? null) && trim($wh['gift']) !== '' && strcasecmp(trim($wh['gift']), $sale) !== 0 ? trim($wh['gift']) : null;
+        $bad = null;
+        if (class_exists('TGS_POS_Local_Returns') && method_exists('TGS_POS_Local_Returns', 'bad_warehouse_code')) {
+            $b = (string) TGS_POS_Local_Returns::bad_warehouse_code($branch);
+            $bad = $b !== '' && strcasecmp($b, $sale) !== 0 ? $b : null;
+        }
+        // Kho khác của chi nhánh (kho phụ…): bảng phân kho của shop chỉ đáng tin khi đã chép từ kế toán (cầu nối TGS_Acc_Warehouse_Sync giữ
+        // đúng mã kho kế toán) — dấu hiệu: có kho bán trong bảng. Bảng phân kho mẫu cũ (08CC, 08-KM… chưa chép) không tính.
+        $others = 0;
+        $has_sale = false;
+        $zt = $wpdb->get_blog_prefix($blog_id) . 'local_warehouse_zone';
+        if (self::table_exists($zt)) {
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            foreach ((array) $wpdb->get_col("SELECT zone_code FROM `{$zt}` WHERE is_deleted = 0 OR is_deleted IS NULL") as $z) {
+                $z = trim((string) $z);
+                if ($z === '') {
+                    continue;
+                }
+                if (strcasecmp($z, $sale) === 0) {
+                    $has_sale = true;
+                } else {
+                    $others++;
+                }
+            }
+        }
+        $others = $has_sale ? $others : 0;
+        if ($g === null && $bad === null && $others === 0) {
+            return null; // shop một kho: như cũ
+        }
+        return ['sale' => $sale, 'gift' => $g, 'bad' => $bad];
+    }
+
+    /**
      * Tồn của shop theo mã, ĐVT nhỏ nhất: phiếu local_ledger ĐÃ DUYỆT loại 1 (nhập) / 2 (xuất, trừ) / 3 (nhập trả) / 21 (điều chỉnh, theo dấu)
      * — cùng công thức TGS_POS_Realtime_Inventory — cộng chuyển kho mạng (TGS_Global_Transfer::net, nếu có). Không kẹp về 0 (kế toán trả tồn âm).
      * held = 0 (chưa giữ chỗ ở WP); total = available; z = 0 (WP chưa tách tồn không hoá đơn).
+     * [2026-12-26 Võ Hoàng] $scope sale | gift. Shop nhiều kho (warehouse_scope khác null): sale chỉ đếm dòng không ghi kho / ghi kho bán
+     * (+ chuyển kho mạng — phiếu chuyển giữa shop vào kho bán); gift chỉ đếm dòng ghi kho quà (không cộng chuyển kho mạng). Kho lỗi KTL, kho phụ
+     * không bao giờ vào tồn bán. Shop một kho / nguồn ketoan / chưa biết kho bán: cộng cả shop như cũ, gift = sale (cờ stock-gift=sale) (đóng góp)
      */
-    public static function stock_rows(array $skus, $blog_id)
+    public static function stock_rows(array $skus, $blog_id, $scope = 'sale')
     {
         global $wpdb;
+        $wh = self::warehouse_scope($blog_id);
+        if ($scope === 'gift' && (!$wh || $wh['gift'] === null)) {
+            self::$fallbacks[] = 'stock-gift=sale'; // chưa có kho quà riêng: tồn quà = tồn kho bán (như kế toán giftWarehouse null).
+        }
+        $zone_sql = '';
+        $zone_args = [];
+        $with_transfer = true;
+        if ($wh && $scope === 'gift' && $wh['gift'] !== null) {
+            $zone_sql = ' AND li.local_ledger_item_warehouse_zone = %s';
+            $zone_args = [$wh['gift']];
+            $with_transfer = false;
+        } elseif ($wh) {
+            $zone_sql = " AND (li.local_ledger_item_warehouse_zone IS NULL OR li.local_ledger_item_warehouse_zone = '' OR li.local_ledger_item_warehouse_zone = %s)";
+            $zone_args = [$wh['sale']];
+        }
         if (!$skus) {
             return [];
         }
@@ -615,10 +699,10 @@ final class TGS_POS_Doc_Lap_Rest
                        AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
                        AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                        AND li.local_ledger_item_type IN (1, 2, 3, 21)
-                       AND li.local_product_sku IN ({$ph})
+                       AND li.local_product_sku IN ({$ph}){$zone_sql}
                      GROUP BY li.local_product_sku";
             // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-            foreach ((array) $wpdb->get_results($wpdb->prepare($sql, ...$skus), ARRAY_A) as $row) {
+            foreach ((array) $wpdb->get_results($wpdb->prepare($sql, ...array_merge($skus, $zone_args)), ARRAY_A) as $row) {
                 $sku = trim((string) $row['sku']);
                 if (array_key_exists($sku, $qty)) {
                     $qty[$sku] += (float) $row['qty'];
@@ -627,7 +711,7 @@ final class TGS_POS_Doc_Lap_Rest
         } else {
             self::$fallbacks[] = 'stock=no-ledger';
         }
-        if (class_exists('TGS_Global_Transfer') && method_exists('TGS_Global_Transfer', 'net')) {
+        if ($with_transfer && class_exists('TGS_Global_Transfer') && method_exists('TGS_Global_Transfer', 'net')) {
             foreach ((array) TGS_Global_Transfer::net($blog_id, $skus) as $sku => $n) {
                 if (array_key_exists((string) $sku, $qty)) {
                     $qty[(string) $sku] += (float) $n;
