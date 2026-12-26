@@ -21,6 +21,8 @@
  *    run() sửa: ghi một dòng hộp thư (pos.order, id đơn) trạng thái dead + lỗi FALLBACK_NO_PAYLOAD (sổ không giữ thân đơn để dựng lại nháp
  *    gửi kế toán) — người quản trị thấy ở màn hộp thư / báo cáo, đối chiếu tay; máy bán gửi lại đơn dự phòng đó (/fallback-orders) thì dòng
  *    được thay thân đơn và tự về chờ gửi. Khoá (topic, ref_id) nên chạy lại nhiều lần vẫn một dòng.
+ *  - offline_flag_rejected : (G9a, 27/12) đơn mang offlineCreatedAt mà máy không mất kết nối lúc đó (hoặc quá 7 ngày / trước khi có dải số) — đã kiểm chặt
+ *    như đơn có mạng (outcome accepted / rejected); xem TGS_POS_Local_Heartbeat.
  *  - offline_review : (G9a, 26/12) đơn bán lúc máy mất mạng gửi bù mà lệch (giá / quyền / khuyến mại / hạn mức / tồn / số) — website đã nhận
  *    theo tiền đã thu, chờ quản lý xem (biên nhận pending_approval, lý do ở order.offlineReview). Chỉ báo, không sửa.
  * run($date) chạy check, lưu báo cáo (tuỳ chọn tgs_pos_local_reconcile, giữ 30 lần), bắn `tgs_pos_local_reconcile_done` và
@@ -147,6 +149,8 @@ final class TGS_POS_Local_Reconcile
         if ($has_orders) {
             foreach (self::offline_reviews($date) as $r) $add('offline_review', $r);
         }
+        // [2026-12-27 Võ Hoàng] G9a — đơn gắn dấu bán mất mạng lúc máy vẫn gọi WP được: đã kiểm chặt (nhận nếu khớp, từ chối nếu lệch) (đóng góp)
+        if (class_exists('TGS_POS_Local_Heartbeat')) foreach (TGS_POS_Local_Heartbeat::flags($date) as $r) $add('offline_flag_rejected', $r);
         // [2026-12-24 Võ Hoàng] G6 — số kế toán ghi khác số WP (chốt 24/12 mục D) (đóng góp)
         foreach (self::code_mismatches() as $m) $add('code_mismatch', $m);
         // [2026-12-24 Võ Hoàng] G6 — đơn dự phòng còn ở sổ mà không có dòng hộp thư (chốt 24/12 ý 4) (đóng góp)

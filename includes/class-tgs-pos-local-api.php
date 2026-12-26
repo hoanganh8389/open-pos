@@ -24,7 +24,7 @@ final class TGS_POS_Local_Api
 {
     const NS = 'tgs-pos/v1';
     /** Tăng khi đổi lược đồ bảng G5 (dbDelta chạy lại một lần). */
-    const SCHEMA_VERSION = '2026-12-26.1'; // 12-26.1: local_orders.offline_at + review (G9a đơn bán lúc máy mất mạng); 12-25.2: local_returns + return_approvals + local_orders.offset_in (G8 hoàn / đổi); .3: outbox.waits (lượt chờ kế toán, không tính vào MAX_ATTEMPTS); 12-25.1: local_orders.status + payments (G8 QR)
+    const SCHEMA_VERSION = '2026-12-27.1'; // 12-27.1: device_seen + offline_flags (G9a chặn lạm dụng dấu bán mất mạng); 12-26.1: local_orders.offline_at + review (G9a đơn bán lúc máy mất mạng); 12-25.2: local_returns + return_approvals + local_orders.offset_in (G8 hoàn / đổi); .3: outbox.waits (lượt chờ kế toán, không tính vào MAX_ATTEMPTS); 12-25.1: local_orders.status + payments (G8 QR)
     const SCHEMA_OPTION = 'tgs_pos_local_schema';
     const ERR_SOURCE = 'POS_SOURCE_KETOAN';
 
@@ -199,6 +199,27 @@ final class TGS_POS_Local_Api
                 KEY shift_id (shift_id),
                 KEY business_date (business_date),
                 KEY review (review)
+            ) {$c};",
+            // [2026-12-27 Võ Hoàng] G9a — nhịp kết nối của máy (TGS_POS_Local_Heartbeat): một dòng / máy / 30 giây có gọi WP thành công (đóng góp)
+            "CREATE TABLE {$t('device_seen')} (
+                device_id varchar(64) NOT NULL,
+                bucket int unsigned NOT NULL,
+                PRIMARY KEY  (device_id, bucket),
+                KEY bucket (bucket)
+            ) {$c};",
+            // G9a — đơn gắn dấu bán mất mạng mà máy KHÔNG mất kết nối lúc đó (kiểm chặt như đơn có mạng); đối soát báo offline_flag_rejected.
+            "CREATE TABLE {$t('offline_flags')} (
+                flag_id bigint unsigned NOT NULL AUTO_INCREMENT,
+                order_id varchar(64) NOT NULL,
+                device_id varchar(64) NOT NULL DEFAULT '',
+                user_id bigint unsigned NOT NULL DEFAULT 0,
+                offline_at datetime NOT NULL,
+                reason varchar(32) NOT NULL,
+                outcome varchar(16) NOT NULL DEFAULT '',
+                created_at datetime NOT NULL,
+                PRIMARY KEY  (flag_id),
+                UNIQUE KEY order_reason (order_id, reason),
+                KEY created_at (created_at)
             ) {$c};",
             // Hộp thư đi (G6): chứng từ gốc chờ gửi kế toán; ghi CÙNG giao dịch với sổ. Một chứng từ một dòng / chủ đề.
             "CREATE TABLE {$t('outbox')} (
