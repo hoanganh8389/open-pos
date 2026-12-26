@@ -116,7 +116,10 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 async function requestOnce<T>(path: string, opts: RequestOptions): Promise<ApiResult<T>> {
   if (localBlocked(path)) throw new ApiError(409, { code: 'VOUCHER_NOT_AVAILABLE', message: LOCAL_VOUCHER_MESSAGE })
   const branch = useSession.getState().branchCode
-  const res = await send(path, opts)
+  let res = await send(path, opts)
+  // [2026-12-26 Võ Hoàng] G9a — shop `local`: trang mở lại từ bản lưu máy lúc mất mạng mang nonce cũ → website trả 403
+  // rest_cookie_invalid_nonce; xin nonce mới (cookie vẫn sống) rồi gửi lại một lần (yêu cầu bị chặn trước khi xử lý nên gửi lại an toàn) (đóng góp)
+  if (res.status === 403 && !opts.base && localRoute(path, opts.method ?? 'GET') && (await staleNonce(res)) && (await refreshWpNonce())) res = await send(path, opts)
   if (res.status === 401 && !opts.anonymous && (await refreshOnce())) {
     if (opts.idempotencyKey && branch !== useSession.getState().branchCode) {
       throw new ApiError(409, { code: 'BRANCH_CHANGED', message: 'Chi nhánh đã đổi. Kiểm tra lại giao dịch trước khi gửi tiếp.' })
@@ -317,6 +320,42 @@ export function toApiErrorBody(e: ApiErrorBody): ApiErrorBody {
 }
 
 let refreshing: Promise<boolean> | null = null
+
+/** Phản hồi 403 của REST WP vì nonce `wp_rest` hết hạn / sai (đọc bản sao, không đụng thân phản hồi gốc). */
+export async function staleNonce(res: Response): Promise<boolean> {
+  try {
+    const body = (await res.clone().json()) as { code?: unknown }
+    return body?.code === 'rest_cookie_invalid_nonce'
+  } catch {
+    return false // nuot-loi: không phải JSON của WP
+  }
+}
+
+let nonceRefresh: Promise<boolean> | null = null
+
+/**
+ * G9a: xin nonce `wp_rest` mới của người đang đăng nhập website (`admin-ajax.php?action=rest-nonce` của lõi WP, cookie) và thay vào BOOT.
+ * Hết phiên đăng nhập website (trả '0' / lỗi) → false. Nhiều yêu cầu cùng gặp thì chỉ xin một lần.
+ */
+export function refreshWpNonce(): Promise<boolean> {
+  nonceRefresh ??= (async () => {
+    if (!BOOT) return false
+    try {
+      const ajax = new URL(BOOT.ajaxUrl ?? '/wp-admin/admin-ajax.php', globalThis.location?.origin ?? 'http://localhost')
+      ajax.searchParams.set('action', 'rest-nonce')
+      const res = await fetch(ajax.href, { credentials: 'same-origin' })
+      const text = res.ok ? (await res.text()).trim() : ''
+      if (!/^[0-9a-f]{6,32}$/i.test(text)) return false
+      BOOT.wpNonce = text
+      return true
+    } catch {
+      return false // nuot-loi: website chưa trả lời
+    }
+  })().finally(() => {
+    nonceRefresh = null
+  })
+  return nonceRefresh
+}
 
 // [2026-12-01 01:40 PM Võ Hoàng] NT-BH-077 (L6): máy nối kế toán không có refresh token — hết phiên thì xin vé SSO mới của website rồi đổi
 // phiên Core (auth.ts đăng ký hàm này). Không được → false (máy báo "tải lại trang"), không xoá phiên (giữ cửa hàng).

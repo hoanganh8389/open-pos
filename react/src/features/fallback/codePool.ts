@@ -13,7 +13,12 @@ export const POOL_SIZE = 50
 export const POOL_LOW = 20
 export const POOL_WARN = 10
 
-export type CodePool = { branch: string; codes: string[]; expiresAt: string | null }
+/**
+ * `spent` (G9a): số máy đã in lên bill mà website có thể chưa biết (đơn mất mạng còn ở hàng đợi). Website trả lại số "chưa dùng" của máy khi
+ * xin dải → không được gộp lại các số này (in trùng số). Giữ SPENT_KEEP số gần nhất.
+ */
+export type CodePool = { branch: string; codes: string[]; expiresAt: string | null; spent?: string[] }
+export const SPENT_KEEP = 1000
 // [2026-12-24 Võ Hoàng] G5 — nguồn `local`: số do WP cấp, giữ riêng một ngăn (không lẫn số kế toán đã giữ trước khi đổi nguồn) (đóng góp)
 export const kvKey = (branch: string, local = LOCAL_SOURCE) => (local ? `codePool:local:${branch}` : `codePool:${branch}`)
 
@@ -32,10 +37,13 @@ export function needMore(p: CodePool | null): number {
 
 /** Gộp dải mới vào dải đang giữ (bỏ trùng, giữ thứ tự cấp). Dải mới có hạn khác → lấy hạn sớm hơn của phần còn lại. */
 export function mergePool(p: CodePool | null, branch: string, codes: readonly string[], expiresAt: string | null): CodePool {
-  const old = p?.branch === branch ? p.codes : []
-  const all = [...old, ...codes.filter((c) => !old.includes(c))]
-  const exp = [p?.branch === branch ? p.expiresAt : null, expiresAt].filter((x): x is string => Boolean(x)).sort()[0] ?? null
-  return { branch, codes: all, expiresAt: exp }
+  const same = p?.branch === branch
+  const old = same ? p.codes : []
+  // [2026-12-26 Võ Hoàng] G9a — số đã in (spent) không bao giờ quay lại dải, kể cả khi website trả lại vì chưa nhận đơn gửi bù (đóng góp)
+  const spent = same ? (p.spent ?? []) : []
+  const all = [...old, ...codes.filter((c) => !old.includes(c) && !spent.includes(c))]
+  const exp = [same ? p.expiresAt : null, expiresAt].filter((x): x is string => Boolean(x)).sort()[0] ?? null
+  return { branch, codes: all, expiresAt: exp, ...(spent.length ? { spent } : {}) }
 }
 
 type PoolState = {
@@ -44,7 +52,8 @@ type PoolState = {
   load: (branch: string) => Promise<void>
   /** Số đầu dải (không bỏ — bỏ khi đơn đã ghi: `consume`). */
   peek: () => string | undefined
-  consume: (code: string) => Promise<void>
+  /** `local` (G9a): ghi số vào `spent` (mặc định theo nguồn của shop). */
+  consume: (code: string, local?: boolean) => Promise<void>
   refill: (branch: string, businessDate: string) => Promise<void>
 }
 
@@ -68,10 +77,11 @@ export const useCodePool = create<PoolState>((set, get) => ({
     }
   },
   peek: () => livePool(get().pool)?.codes[0],
-  consume: async (code) => {
+  consume: async (code, local = LOCAL_SOURCE) => {
     const p = get().pool
     if (!p || !p.codes.includes(code)) return
-    const next = { ...p, codes: p.codes.filter((c) => c !== code) }
+    // Shop nguồn ketoan giữ nguyên như cũ (không ghi spent).
+    const next = { ...p, codes: p.codes.filter((c) => c !== code), ...(local ? { spent: [...(p.spent ?? []).filter((c) => c !== code), code].slice(-SPENT_KEEP) } : {}) }
     set({ pool: next })
     await save(next)
   },
@@ -94,16 +104,26 @@ export const useCodePool = create<PoolState>((set, get) => ({
   },
 }))
 
-/** Giữ dải số: nạp dải đã lưu khi biết cửa hàng; có mạng + ca đang mở thì xin thêm khi thiếu (mỗi 2 phút kiểm lại). */
-export function useCodePoolKeeper(branch: string | undefined, shiftOpen: boolean, online: boolean, businessDate: string) {
+/**
+ * Giữ dải số: nạp dải đã lưu khi biết cửa hàng; có mạng + ca đang mở thì xin thêm khi thiếu (mỗi 2 phút kiểm lại).
+ * [2026-12-26 Võ Hoàng] G9a — shop nguồn `local`: dải do website cấp (200 số / máy, 7 ngày) giữ trên máy kể cả khi không nối kế toán;
+ * trình duyệt báo có mạng lại thì xin ngay (đóng góp)
+ */
+export function useCodePoolKeeper(branch: string | undefined, shiftOpen: boolean, online: boolean, businessDate: string, local = LOCAL_SOURCE) {
   const { load, refill } = useCodePool()
+  const enabled = KETOAN_MODULE || local
   useEffect(() => {
-    if (branch && KETOAN_MODULE) void load(branch)
-  }, [branch, load])
+    if (branch && enabled) void load(branch)
+  }, [branch, load, enabled])
   useEffect(() => {
-    if (!branch || !shiftOpen || !online || !KETOAN_MODULE) return
-    void refill(branch, businessDate)
-    const t = setInterval(() => void refill(branch, businessDate), 120_000)
-    return () => clearInterval(t)
-  }, [branch, shiftOpen, online, businessDate, refill])
+    if (!branch || !shiftOpen || !online || !enabled) return
+    const run = () => void refill(branch, businessDate)
+    run()
+    const t = setInterval(run, 120_000)
+    if (local) window.addEventListener('online', run)
+    return () => {
+      clearInterval(t)
+      if (local) window.removeEventListener('online', run)
+    }
+  }, [branch, shiftOpen, online, businessDate, refill, enabled, local])
 }

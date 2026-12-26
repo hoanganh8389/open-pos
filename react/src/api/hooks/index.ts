@@ -1,7 +1,8 @@
 import { useSession } from '@/api/session'
 import { posBranchScope } from '@/infrastructure/posBranchScope'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, KETOAN_MODULE, api } from '../client'
+import { ApiError, KETOAN_MODULE, LOCAL_SOURCE, api } from '../client'
+import { findFrequent, rememberCustomers } from '@/infrastructure/frequentCustomers'
 import { submitOrder } from '../orders'
 import { normalizeLimits, type PromoLimit } from '@/api/promoLimits'
 import type { Customer, CustomerLoyalty, LoyaltyProgramDto, LoyaltyVoucherDto, OrderDraft, Product, PromotionCatalog, StockLevel } from '../types'
@@ -127,11 +128,27 @@ export function useCustomerSearch(q: string) {
   const enabled = /^[\d\s.+-]+$/.test(term) ? digits.length >= 3 : term.length >= 2
   return useQuery({
     queryKey: ['customers', 'search', term],
-    queryFn: ({ signal }) => api.get<Customer[]>('/pos/customers', { q: term }, signal),
+    queryFn: ({ signal }) => (LOCAL_SOURCE ? searchLocalShop(term, signal) : api.get<Customer[]>('/pos/customers', { q: term }, signal)),
     enabled,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   })
+}
+
+/**
+ * [2026-12-26 Võ Hoàng] G9a — shop nguồn `local`: khách tra được thì nhớ trên máy; website không trả lời (mất mạng) → tìm trong khách
+ * đã nhớ (đóng góp)
+ */
+export async function searchLocalShop(term: string, signal?: AbortSignal): Promise<Customer[]> {
+  const scope = posBranchScope(useSession.getState().branchCode)
+  try {
+    const found = await api.get<Customer[]>('/pos/customers', { q: term }, signal)
+    void rememberCustomers(scope, found)
+    return found
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'NETWORK_ERROR') return findFrequent(scope, term)
+    throw err
+  }
 }
 
 // [2026-11-18 Võ Hoàng] NGHIEM-THU — NT-BH-028: scope 'gift' = tồn ở kho quà (KKM) của cửa hàng (máy chủ trả tồn kho bán khi chưa khai kho quà) (đóng góp)
