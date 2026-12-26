@@ -4,7 +4,8 @@
  *
  * Bảng trạng thái bản sao {prefix}tgs_pos_mirror (pg_id, role → ledger_id, entity, version) cho biết AI lập chứng từ:
  *   - nhóm `pos`    : order, return, payment, cash_entry, stock_doc, fallback_order, local_order (máy bán lập);
- *   - nhóm `ketoan` : manual_sale, manual_return (phiếu BH10 / BH11 kế toán lập, cầu nối ghi).
+ *   - nhóm `ketoan` : manual_sale, manual_return (phiếu BH10 / BH11 kế toán lập, cầu nối ghi), ketoan_transfer (phiếu chuyển kho KHO01 nội
+ *                     bộ chi nhánh kế toán lập — cầu nối ghi đúng kho ở shop local nhiều kho, 26/12/2026).
  *
  * Luật chống chéo nguồn chạy ở MỌI shop — quyết định của anh Hoàng 23/12/2026.
  * Luật (gọi từ TGS_POS_Ketoan_Events, TGS_POS_Ledger_Mirror và cầu nối):
@@ -32,7 +33,7 @@ final class TGS_POS_Ketoan_Guard
 {
     // [2026-12-24 Võ Hoàng] G5 — local_order: đơn ghi gốc ở WP của shop nguồn local (đóng góp)
     const POS_ENTITIES = ['order', 'return', 'payment', 'cash_entry', 'stock_doc', 'fallback_order', 'local_order', 'local_return']; // G8: local_return = phiếu trả / đổi gốc WP
-    const KETOAN_ENTITIES = ['manual_sale', 'manual_return'];
+    const KETOAN_ENTITIES = ['manual_sale', 'manual_return', 'ketoan_transfer']; // [2026-12-26 Võ Hoàng] + chuyển kho KHO01 nội bộ chi nhánh (đóng góp)
 
     const R_CROSS = 'cross-source';
     const R_CANCEL_POS = 'cancel-pos-doc';
