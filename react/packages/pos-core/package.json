@@ -1,6 +1,7 @@
 {
   "name": "@tgs/pos-core",
   "version": "0.1.0",
+  "license": "GPL-2.0-or-later",
   "private": true,
   "description": "Logic POS dùng chung client / server: tiền, giỏ, id, idempotency, mã lỗi. Engine khuyến mãi port vào đây (D14).",
   "type": "module",
