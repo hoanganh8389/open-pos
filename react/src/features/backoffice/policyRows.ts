@@ -64,6 +64,8 @@ export function policySkus(params: unknown): string[] {
   addBuyGet(p)
   for (const c of arr(p.combos)) addBuyGet(obj(c))
   for (const t of arr(p.tiers)) for (const g of arr(obj(t).gifts)) add(obj(g).sku)
+  // [2026-12-24 05:20 PM Võ Hoàng] NGHIEM-THU — NT-BH-144: mã hàng của các bộ Combo giá cố định (combo@2) (đóng góp)
+  for (const b of arr(p.bundles)) for (const i of arr(obj(b).items)) add(obj(i).sku)
   return out
 }
 
@@ -123,9 +125,11 @@ export function describePolicy(ruleContract: string, params: unknown): string {
     }
     parts.push(lines.slice(0, 3).map(text).join('; ') + (lines.length > 3 ? `; … (${lines.length} mã)` : ''))
   } else if (id === 'sale.promo.pool_combo') {
-    const c = obj(p.combo)
-    const off = num(c.pct) !== null ? `giảm ${pct(c.pct)}` : num(c.amount) !== null ? `giảm ${money(c.amount)}` : ''
-    parts.push(num(c.minDistinct) !== null ? `Mua đủ ${num(c.minDistinct)} mã khác nhau trong bộ ${arr(p.skus).length} mã: ${off}` : `Bộ ${arr(p.skus).length} mã`)
+    // [2026-12-24 05:20 PM Võ Hoàng] NGHIEM-THU — NT-BH-143: pool @3 — nhiều mức combo (comboTiers), giảm % hoặc tiền mỗi sản phẩm (đóng góp)
+    const cts = arr(p.comboTiers).map(obj)
+    const c = cts.length ? cts[0]! : obj(p.combo)
+    const off = way(c) || (num(c.amount) !== null ? `giảm ${money(c.amount)}` : '')
+    parts.push(num(c.minDistinct) !== null ? `Mua đủ ${num(c.minDistinct)} mã khác nhau trong bộ ${arr(p.skus).length} mã: ${off}${cts.length > 1 ? ` (${cts.length} mức)` : ''}` : `Bộ ${arr(p.skus).length} mã`)
   } else if (id === 'sale.promo.tiered') {
     const tiers = arr(p.tiers).map(obj)
     const from = (t: Obj) => (p.basis === 'amount' ? money(t.min) : `${num(t.min)} sản phẩm`)
@@ -134,6 +138,10 @@ export function describePolicy(ruleContract: string, params: unknown): string {
     parts.push(arr(p.tiers).map(obj).map((t) => `đơn từ ${money(t.minOrder)} giảm ${num(t.pct) !== null ? pct(t.pct) : money(t.amount)}${num(t.maxDiscount) !== null ? ` (tối đa ${money(t.maxDiscount)})` : ''}`).join('; '))
   } else if (id === 'sale.promo.order_gift') {
     parts.push(arr(p.tiers).map(obj).map((t) => `đơn từ ${money(t.minOrder)} tặng ${arr(t.gifts).map(obj).map((g) => qtySku(g.qty, g.sku)).join(' + ')}`).join('; '))
+  } else if (id === 'sale.promo.combo' && arr(p.bundles).length) {
+    // NT-BH-144: combo@2 — mỗi bộ một giá trọn bộ.
+    const bs = arr(p.bundles).map(obj)
+    parts.push(bs.slice(0, 3).map((b) => `${str(b.name) || str(b.code)}: ${money(b.price)}`).join('; ') + (bs.length > 3 ? `; … (${bs.length} bộ)` : ''))
   } else if (id === 'sale.promo.combo') {
     const items = arr(p.items).map(obj).map((i) => qtySku(i.qty, i.sku)).join(' + ')
     const how = num(p.comboPrice) !== null ? `giá combo ${money(p.comboPrice)}` : num(p.discountPct) !== null ? `giảm ${pct(p.discountPct)}` : `giảm ${money(p.discountAmount)}`
@@ -246,7 +254,7 @@ export function kindLabel(ruleContract: string, params: unknown): string {
     case 'sale.promo.order_gift':
       return 'Tặng quà theo đơn'
     case 'sale.promo.combo':
-      return num(p.comboPrice) !== null ? 'Combo giá cố định' : 'Combo'
+      return num(p.comboPrice) !== null || arr(p.bundles).length ? 'Combo giá cố định' : 'Combo'
     case 'sale.promo.pool_combo':
       return 'Combo bộ sản phẩm'
     case 'sale.promo.cheapest_free':
@@ -353,7 +361,7 @@ export function policySheetRows(rows: readonly PolicyRow[]): (string | number)[]
 // giảm theo đơn: từng mức "Đơn từ 500.000 → …"; loại khác: câu tóm tắt + danh sách sản phẩm. Màn ghép tên sản phẩm từ danh mục (đóng góp)
 
 /** Một món trong combo / quà (số lượng null = không ghi). */
-export type ViewItem = { sku: string; qty: number | null }
+export type ViewItem = { sku: string; qty: number | null; /** NT-BH-144: tên ĐVT của số lượng (vắng = đơn vị nhỏ nhất). */ unit?: string }
 /** Một dòng bảng sản phẩm: mã + mức giảm ("−10%", "Giá 90.000", "Từ 3: −5% · Từ 6: −10%"; trống = chỉ liệt kê). */
 export type ViewProduct = { sku: string; value: string }
 /** Một combo mua tặng: mua các món (hoặc `buyAny` món bất kỳ trong các món) → tặng (chọn `choose` trong các món khi > 1) hoặc `reward` (giá combo…). */
@@ -421,6 +429,16 @@ export function policyView(ruleContract: string, params: unknown): PolicyView {
     v.combos = (combos.length ? combos : [p]).map(comboOf).filter((c) => c.buy.length || c.get.length || c.buyAny !== null)
     v.headline = `Mua tặng · ${v.combos.length} combo`
     maxGift()
+  } else if (id === 'sale.promo.combo' && arr(p.bundles).length) {
+    // [2026-12-24 05:20 PM Võ Hoàng] NGHIEM-THU — NT-BH-144: Combo giá cố định — mỗi bộ một dòng "Mua … → <tên bộ>: Giá combo X" (đóng góp)
+    v.combos = arr(p.bundles)
+      .map(obj)
+      .map((b) => ({
+        buy: arr(b.items).map(obj).filter((i) => str(i.sku)).map((i) => ({ ...item(i), ...(str(obj(i.unit).name) ? { unit: str(obj(i.unit).name) } : {}) })),
+        buyAny: null, get: [], choose: 0,
+        reward: `${str(b.name) || str(b.code)}: Giá combo ${vnd(b.price)}${num(b.maxTimes) !== null ? ` (tối đa ${num(b.maxTimes)} bộ / đơn)` : ''}`,
+      }))
+    v.headline = `Combo giá cố định · ${v.combos.length} bộ`
   } else if (id === 'sale.promo.combo') {
     const reward = num(p.comboPrice) !== null ? `Giá combo ${vnd(p.comboPrice)}` : num(p.discountPct) !== null ? `Giảm ${num(p.discountPct)}%` : `Giảm ${vnd(p.discountAmount)}`
     v.combos = [{ buy: items(p.items), buyAny: null, get: [], choose: 0, reward }]
@@ -445,7 +463,14 @@ export function policyView(ruleContract: string, params: unknown): PolicyView {
     v.headline = `Mua nhiều giảm nhiều · ${v.steps.length} mức`
   } else if (id === 'sale.promo.pool_combo') {
     listSkus()
-    v.summary.push(describePolicy(ruleContract, params))
+    // NT-BH-143: @3 — mỗi mức một dòng; @2 giữ câu tóm tắt như cũ.
+    const off = (t: Obj) => offText(t).replace(/^−/, 'giảm ').replace(' / sp', ' mỗi sản phẩm')
+    const cts = arr(p.comboTiers).map(obj)
+    const qts = arr(p.qtyTiers).map(obj)
+    if (cts.length || ruleContract.endsWith('@3')) {
+      if (p.only !== 'qty') for (const t of cts) v.steps.push({ when: `Mua đủ ${num(t.minDistinct)} mã khác nhau trong bộ`, then: off(t), gifts: [] })
+      if (p.only !== 'combo') for (const t of qts) v.steps.push({ when: `${cts.length && p.only !== 'qty' ? 'Chưa đủ combo: ' : ''}mỗi mã từ ${num(t.min)}`, then: off(t), gifts: [] })
+    } else v.summary.push(describePolicy(ruleContract, params))
     v.headline = `Combo bộ sản phẩm · ${v.products.length} sản phẩm`
   } else if (id === 'sale.promo.cheapest_free') {
     listSkus()
