@@ -358,7 +358,14 @@ final class TGS_POS_Local_Orders
             return TGS_POS_Local_Api::fail('IN_PROGRESS', 'Đơn đang được ghi ở yêu cầu khác — thử lại sau giây lát.', 409);
         }
         try {
-            return self::create_locked($draft, $id, $date, $device, $key);
+            self::$flag = null;
+            $resp = self::create_locked($draft, $id, $date, $device, $key);
+            // [2026-12-27 Võ Hoàng] G9a — dấu bán mất mạng không đạt điều kiện: đơn đã kiểm chặt như đơn có mạng; ghi lại kèm kết quả (đóng góp)
+            if (self::$flag && class_exists('TGS_POS_Local_Heartbeat')) {
+                $st = $resp instanceof WP_HTTP_Response ? (int) $resp->get_status() : 500;
+                TGS_POS_Local_Heartbeat::flag($id, $device, self::$flag['at'], self::$flag['reason'], $st < 300 ? 'accepted' : 'rejected');
+            }
+            return $resp;
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
@@ -395,6 +402,9 @@ final class TGS_POS_Local_Orders
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
     }
+
+    /** G9a: dấu bán mất mạng của đơn đang ghi bị bỏ (['at', 'reason']) — create() ghi offline_flags sau khi biết kết quả. */
+    private static $flag = null;
 
     private static function replay($id)
     {
@@ -456,6 +466,15 @@ final class TGS_POS_Local_Orders
         // [2026-12-26 Võ Hoàng] G9a — đơn bán lúc máy mất mạng (offlineCreatedAt): lệch giá / quyền giảm tay → nhận, ghi lý do (đóng góp)
         $offline = $exchange ? '' : self::offline_at($draft);
         if (is_wp_error($offline)) return TGS_POS_Local_Api::fail('VALIDATION_ERROR', $offline->get_error_message(), 400, ['field' => 'offlineCreatedAt']);
+        // [2026-12-27 Võ Hoàng] G9a — chỉ coi là bán lúc mất mạng khi máy thật sự không gọi được WP quanh giờ bán (TGS_POS_Local_Heartbeat);
+        // không đạt → bỏ dấu, kiểm chặt như đơn có mạng (lệch giá / KM → 422 như cũ), ghi offline_flags (đóng góp)
+        if ($offline !== '' && class_exists('TGS_POS_Local_Heartbeat')) {
+            $why = TGS_POS_Local_Heartbeat::check($device, $offline);
+            if ($why !== '') {
+                self::$flag = ['at' => $offline, 'reason' => $why];
+                $offline = '';
+            }
+        }
         $review = [];
         if (!$res['ok'] && $offline !== '') {
             $again = self::offline_rules($rule_draft, $ctx, $res);

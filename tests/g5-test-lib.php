@@ -116,7 +116,7 @@ function g5_cleanup_shop()
     }
     $wpdb->query("DELETE FROM {$p}local_ledger_person WHERE local_ledger_person_phone = '0912000999'");
     if ($wpdb->get_var("SHOW TABLES LIKE '{$p}tgs_pos_mirror'")) $wpdb->query("DELETE FROM {$p}tgs_pos_mirror WHERE pg_id LIKE 'a5e%'");
-    foreach (['counters', 'code_ranges', 'code_uses', 'local_orders', 'outbox', 'shifts', 'local_returns', 'return_approvals'] as $n) $wpdb->query('DROP TABLE IF EXISTS ' . TGS_POS_Local_Api::table($n));
+    foreach (['counters', 'code_ranges', 'code_uses', 'local_orders', 'outbox', 'shifts', 'local_returns', 'return_approvals', 'device_seen', 'offline_flags'] as $n) $wpdb->query('DROP TABLE IF EXISTS ' . TGS_POS_Local_Api::table($n));
     delete_option(TGS_POS_Local_Api::SCHEMA_OPTION);
     if ($fence) add_filter('query', ['TGS_POS_Write_Fence', 'on_query'], 5);
 }
