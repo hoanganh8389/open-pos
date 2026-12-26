@@ -157,7 +157,8 @@ function ProductName({ sku, names }: { sku: string; names: Names }) {
 function Item({ item, names }: { item: ViewItem; names: Names }) {
   return (
     <span>
-      {item.qty !== null && <span className="font-semibold">{item.qty} × </span>}
+      {/* [2026-12-24 05:20 PM Võ Hoàng] NGHIEM-THU — NT-BH-144: số lượng kèm ĐVT của thành phần bộ (0,5 Kg) (đóng góp) */}
+      {item.qty !== null && <span className="font-semibold">{String(item.qty).replace('.', ',')}{item.unit ? ` ${item.unit}` : ''} × </span>}
       <ProductName sku={item.sku} names={names} />
     </span>
   )
