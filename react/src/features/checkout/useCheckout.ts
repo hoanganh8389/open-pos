@@ -16,6 +16,8 @@ import { isPromoLimitError } from '@/features/promotions/promoLimits'
 import { buildLocalOrder } from '@/features/fallback/localOrder'
 import { canMirrorFallback, currentFallbackScope, saveToWp, useFallback } from '@/application/fallbackStore'
 import { POOL_WARN, useCodePool } from '@/features/fallback/codePool'
+import { LOCAL_OFFLINE_NO_CODE, browserOffline, localOfflineCode, localOfflinePayBlock } from '@/features/fallback/offlineLocal'
+import { offlineExpiredMessage, useOfflineBoot } from '@/application/offlineBoot'
 import { buildDraft, classifyFailure, localBusinessDate, localPayBlock, localRuleBlock, precheck, type CheckoutFailure } from './checkout'
 
 // Điều phối chốt đơn trên màn bán hàng:
@@ -37,6 +39,9 @@ export function useCheckout(nameOf: (sku: string) => string) {
   function check(tab: InvoiceTab, priced?: PricedTab): string | null {
     // Đọc thẳng cache, không theo lần vẽ gần nhất: bootstrap vừa tải lại (mở / chốt ca) thì dùng ngay bản mới.
     const data = queryClient.getQueryData<Bootstrap>(scope) ?? boot.data
+    // [2026-12-26 Võ Hoàng] G9a — shop `local` mất mạng quá LOCAL_OFFLINE_DAYS ngày: báo rõ, không bán bằng dữ liệu quá cũ (đóng góp)
+    const expired = LOCAL_SOURCE ? useOfflineBoot.getState().expired : null
+    if (expired) return offlineExpiredMessage(expired)
     if (!data) return 'Chưa tải xong thông tin ca bán.'
     if (!data.openShift) return 'Chưa mở ca bán hàng.'
     return precheck(tab, { minTotal: data.minTotal }, priced)
@@ -85,8 +90,13 @@ export function useCheckout(nameOf: (sku: string) => string) {
       else setResult(res)
     } catch (err) {
       const f = classifyFailure(err, nameOf)
-      // API kế toán không trả lời nhiều lần liên tiếp → bật chế độ dự phòng (docs 16 §3.1).
-      if (f.kind === 'uncertain' && useFallback.getState().noteFailure()) {
+      // [2026-12-26 Võ Hoàng] G9a — shop `local`: website không trả lời (mất mạng ở máy) → bật bán mất mạng ngay, không chờ 3 lần (đóng góp)
+      const websiteDown = LOCAL_SOURCE && f.kind === 'uncertain' && err instanceof ApiError && err.code === 'NETWORK_ERROR' && !useFallback.getState().active
+      if (websiteDown) {
+        useFallback.getState().setActive(true)
+        toast.warning('Mất kết nối website: chuyển sang bán mất mạng. Bấm "Bán dự phòng" để chốt đơn này (đơn lưu trên máy, có mạng tự gửi).')
+      } else if (f.kind === 'uncertain' && useFallback.getState().noteFailure()) {
+        // API kế toán không trả lời nhiều lần liên tiếp → bật chế độ dự phòng (docs 16 §3.1).
         toast.warning('API kế toán không phản hồi: chuyển chế độ dự phòng. Bấm "Bán dự phòng" để chốt đơn này.')
       }
       if (f.kind === 'rejected') {
@@ -121,8 +131,12 @@ export function useCheckout(nameOf: (sku: string) => string) {
     const data = queryClient.getQueryData<Bootstrap>(scope) ?? boot.data
     if (reason || !data?.openShift) return void toast.error(reason)
     const due = (priced?.totals ?? tabTotals(tab)).total
+    // [2026-12-26 Võ Hoàng] G9a — shop `local`: trình duyệt báo mất mạng → bán mất mạng luôn (không đợi gửi hỏng); chỉ tiền mặt, không đổi / hoàn (đóng góp)
+    if (LOCAL_SOURCE && !useFallback.getState().active && browserOffline()) useFallback.getState().setActive(true)
     const fallback = useFallback.getState().active
-    const localBlock = LOCAL_SOURCE ? localPayBlock(tab, rawPayment, vouchers, data.features?.sellOnCredit === true) : null
+    const localBlock = LOCAL_SOURCE
+      ? ((fallback ? localOfflinePayBlock(tab, rawPayment, vouchers, shipCollectAmount(tab, false)) : null) ?? localPayBlock(tab, rawPayment, vouchers, data.features?.sellOnCredit === true))
+      : null
     if (localBlock) return void toast.error(localBlock)
     if (fallback && tab.exchange) return void toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán kết nối lại.')
     if (fallback && rawPayment.mode !== 'cash' && rawPayment.mode !== 'split') return void toast.error('Chế độ dự phòng: thu tiền mặt hoặc nhiều hình thức.')
@@ -137,13 +151,16 @@ export function useCheckout(nameOf: (sku: string) => string) {
     }
     const payment = tab.exchange ? exchangePayment(tab.exchange.credit, due, rawPayment, exchangeCodes(data)) : rawPayment
     if (typeof payment === 'string') return void toast.error(payment)
+    // G9a — shop `local` mất mạng: số bill chỉ lấy từ dải website đã cấp cho máy; hết dải → không bán (không in số giả, không lấy số bootstrap cũ).
+    const offlineCode = LOCAL_SOURCE && fallback ? localOfflineCode(useCodePool.getState().peek()) : undefined
+    if (offlineCode === null) return void toast.error(LOCAL_OFFLINE_NO_CODE)
     const key = uuidv7()
     const draft = buildDraft(
       tab,
       {
         shiftId: data.openShift.id,
         // NT-BH-077 (L4): số thật từ dải giữ sẵn trên máy; hết dải → số bootstrap (nếu có); không có → máy chủ cấp / mã DP lúc dự phòng.
-        reservedCode: useCodePool.getState().peek() ?? data.reservedCodes.sale[0],
+        reservedCode: offlineCode ?? useCodePool.getState().peek() ?? data.reservedCodes.sale[0],
         promotionsVersion: data.promotionsVersion,
         minTotal: data.minTotal,
         businessDate: localBusinessDate(),
@@ -159,7 +176,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
     )
     const scopedDraft = { ...draft, branchCode: data.branch.code }
     // [2026-12-24 Võ Hoàng] G5 — shop nguồn `local`: cùng luật máy chủ WP chạy trên máy, báo lỗi trước khi gửi (cùng câu báo) (đóng góp)
-    if (LOCAL_SOURCE && !fallback) {
+    // G9a: cả lúc mất mạng (luật chạy trên danh mục lưu máy, cùng câu báo).
+    if (LOCAL_SOURCE) {
       const block = localRuleBlock(scopedDraft, cachedCatalog(data), {
         allowManual: data.manualPromo === true,
         cashMethods: data.paymentMethods.filter((m) => m.kind === 'cash').map((m) => m.code),
@@ -211,6 +229,12 @@ export function useCheckout(nameOf: (sku: string) => string) {
       return void toast.error('Cần đối soát chi nhánh của đơn đang chờ trước khi chuyển sang bán dự phòng.')
     }
     if (isPending()) return
+    // [2026-12-26 Võ Hoàng] G9a — shop `local`: đơn đang treo chỉ chốt mất mạng khi có số bill thật + thu tiền mặt đủ (đóng góp)
+    if (LOCAL_SOURCE) {
+      const block = localOfflinePayBlock(tab, attempt.draft.payment, [], shipCollectAmount(tab, false))
+      if (block) return void toast.error(block)
+      if (!attempt.draft.reservedCode) return void toast.error(LOCAL_OFFLINE_NO_CODE)
+    }
     useFallback.getState().setActive(true)
     // NT-BH-077 (L2): bảng tính lưu lúc bấm thanh toán (không phải bảng tính hiện tại — khuyến mại có thể đã mất vì mất mạng).
     void runCheckout(() => sellFallback(tab.id, attempt.idempotencyKey, attempt.draft, attempt.priced ?? priced, tab.customer))

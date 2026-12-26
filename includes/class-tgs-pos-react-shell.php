@@ -34,6 +34,9 @@ final class TGS_POS_React_Shell
     const TICKET_TTL = 60;
     /** Service worker của fake API. Không đuôi .js để nginx không coi là file tĩnh. */
     const MOCK_WORKER_PATH = 'mock-sw';
+    /** [2026-12-26] G9a: service worker giữ vỏ máy bán khi mất mạng (chỉ shop nguồn `local`), phục vụ dưới /pos/ để có phạm vi /pos/. */
+    const OFFLINE_WORKER_PATH = 'offline-sw.js';
+    const OFFLINE_WORKER_FILE = 'pos-offline-sw.js';
     /**
      * [2026-12-23] Q1 (Hoàng chốt 23/12): tuỳ chọn site "Bắt buộc nối kế toán mới cho bán" — mặc định BẬT (không có option = bật).
      * Lưu '0' khi tắt. Chỉ quản trị site đó (manage_options) hoặc quản trị mạng được đổi (can_change_require_accounting).
@@ -151,6 +154,10 @@ final class TGS_POS_React_Shell
         }
         if ($path === self::MOCK_WORKER_PATH) {
             self::serve_mock_worker();
+            exit;
+        }
+        if ($path === self::OFFLINE_WORKER_PATH) {
+            self::serve_offline_worker();
             exit;
         }
         if (!is_user_logged_in()) {
@@ -746,6 +753,12 @@ ol { padding-left: 20px; line-height: 1.6; }
             // /pos/{bootstrap, catalog, stock, customers, orders, sequences/reserve, shifts} sang REST WP (react/src/api/client.ts) (đóng góp)
             'sourceMode' => class_exists('TGS_POS_Source_Mode') ? TGS_POS_Source_Mode::get() : 'ketoan',
         ];
+        // [2026-12-26 Võ Hoàng] G9a — mất mạng ở máy: chỉ shop nguồn `local` nhận service worker giữ vỏ + danh sách tệp bản dựng để tải sẵn.
+        // Shop nguồn ketoan không có hai khoá này → React không đăng ký (gỡ nếu còn sót) (đóng góp)
+        if ($boot['sourceMode'] === 'local') {
+            $boot['offlineWorker'] = $pos_path . '/' . self::OFFLINE_WORKER_PATH;
+            $boot['offlineAssets'] = self::offline_assets();
+        }
         header('Content-Type: text/html; charset=utf-8');
         ?>
 <!doctype html>
@@ -793,6 +806,48 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
         } catch (\Throwable $e) {
             return null;
         }
+    }
+
+    /**
+     * G9a: mọi tệp của bản dựng React (JS / CSS / tài nguyên trong manifest Vite) — service worker mất mạng tải sẵn để mở được mọi màn
+     * khi không có mạng. Chưa build → [].
+     *
+     * @return string[]
+     */
+    public static function offline_assets()
+    {
+        $file = self::dist_dir() . '/.vite/manifest.json';
+        if (!is_readable($file)) {
+            return [];
+        }
+        $manifest = json_decode((string) file_get_contents($file), true);
+        if (!is_array($manifest)) {
+            return [];
+        }
+        $base = untrailingslashit(self::dist_url()) . '/';
+        $out = [];
+        foreach ($manifest as $chunk) {
+            if (!is_array($chunk)) continue;
+            foreach (array_merge([$chunk['file'] ?? ''], (array) ($chunk['css'] ?? []), (array) ($chunk['assets'] ?? [])) as $one) {
+                $one = (string) $one;
+                if ($one !== '' && preg_match('#^assets/[A-Za-z0-9._/-]+$#', $one)) $out[$base . $one] = true;
+            }
+        }
+        return array_keys($out);
+    }
+
+    /** G9a: service worker mất mạng (dist/pos-offline-sw.js) — chỉ là tệp tĩnh, không mang dữ liệu người dùng. */
+    private static function serve_offline_worker()
+    {
+        $file = self::dist_dir() . '/' . self::OFFLINE_WORKER_FILE;
+        if (!is_readable($file)) {
+            status_header(404);
+            return;
+        }
+        status_header(200);
+        header('Content-Type: application/javascript; charset=utf-8');
+        header('Cache-Control: no-cache');
+        readfile($file);
     }
 
     /**

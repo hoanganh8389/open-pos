@@ -3,7 +3,7 @@ import { posBranchScope } from '@/infrastructure/posBranchScope'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { api } from '@/api/client'
+import { LOCAL_SOURCE, api } from '@/api/client'
 import { einvoiceLookupUrl, hasEinvoice } from '@/api/einvoice'
 import { useBootstrap, useFeatures } from '@/application/useBootstrap'
 import type { Order, Product, StockLevel } from '@/api/types'
@@ -67,7 +67,8 @@ export default function SaleScreen() {
   // [2026-12-01 02:05 PM Võ Hoàng] NT-BH-077 (L4): giữ sẵn dải số phiếu thật khi có mạng + ca đang mở (bill dự phòng in số thật).
   const fallbackOn = useFallback((s) => s.active)
   const features = useFeatures()
-  useCodePoolKeeper(boot.data?.branch.code, !!boot.data?.openShift, !fallbackOn && !boot.isError, localBusinessDate())
+  // [2026-12-26 Võ Hoàng] G9a — shop `local`: lúc bán mất mạng vẫn thử xin thêm số (website trả lời lại là nạp ngay) (đóng góp)
+  useCodePoolKeeper(boot.data?.branch.code, !!boot.data?.openShift, (LOCAL_SOURCE || !fallbackOn) && !boot.isError, localBusinessDate())
   const searchRef = useRef<HTMLInputElement>(null)
   const customerRef = useRef<HTMLInputElement>(null)
   const ready = useCart((s) => s.ready)

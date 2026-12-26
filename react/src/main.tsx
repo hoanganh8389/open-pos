@@ -9,6 +9,7 @@ import { API_MODE, REAL_GROUPS } from '@/app/env'
 import { Providers } from '@/app/providers'
 import { router } from '@/app/router'
 import { installStaleChunkReload } from '@/app/staleChunk'
+import { syncOfflineShell } from '@/infrastructure/offlineShell'
 import './index.css'
 import './assets/css/pos-tailwind-utilities.css'
 import './assets/css/pos-tailwind.css'
@@ -40,6 +41,8 @@ async function start() {
     })
   }
 
+  // [2026-12-26 Võ Hoàng] G9a: shop nguồn `local` — service worker giữ vỏ để mở được máy bán khi mất mạng; shop ketoan gỡ nếu còn sót (đóng góp)
+  void syncOfflineShell(BOOT, import.meta.env.VITE_API_MODE !== 'hybrid' && import.meta.env.VITE_API_MODE !== 'real')
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Providers>

@@ -58,6 +58,10 @@ export type PosBoot = {
    * đơn: các đường /pos/{bootstrap, catalog, stock, customers, orders, sequences/reserve, shifts} đi REST WP (api/client.ts localRoute).
    */
   sourceMode?: 'ketoan' | 'local'
+  /** [2026-12-26 Võ Hoàng] G9a: service worker giữ vỏ máy bán khi mất mạng (/pos/offline-sw.js) — chỉ shop nguồn `local` có. */
+  offlineWorker?: string
+  /** G9a: mọi tệp của bản dựng (manifest Vite) để service worker tải sẵn. */
+  offlineAssets?: string[]
 }
 
 /** Số cuối bộ đếm 'bt' của shop ở website (trang vỏ WP đưa). */

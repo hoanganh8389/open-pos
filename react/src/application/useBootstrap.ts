@@ -3,10 +3,14 @@ import { ApiError, api } from '@/api/client'
 import { useSession } from '@/api/session'
 import type { Bootstrap } from '@/api/types'
 import { localBusinessDate } from '@/core/businessDate'
-import { loadBootSnapshot, saveBootSnapshot } from '@/infrastructure/bootSnapshot'
+import { loadBootSnapshot, readBootSnapshot, saveBootSnapshot } from '@/infrastructure/bootSnapshot'
 import { DEMO_BRANCH_CODE, DEMO_USER_ID, IS_STANDALONE_DEMO } from '@/infrastructure/demoIdentity'
 import { BOOT } from '@/infrastructure/posBoot'
 import { useFallback } from './fallbackStore'
+import { LOCAL_OFFLINE_DAYS, LOCAL_OFFLINE_EXPIRED, offlineExpiredMessage, useOfflineBoot } from './offlineBoot'
+
+/** = LOCAL_SOURCE của api/client (đọc thẳng BOOT để không phụ thuộc thêm vào lớp gọi API). */
+const LOCAL_SOURCE = BOOT?.sourceMode === 'local'
 
 export function bootstrapKey(session = useSession.getState()) {
   return ['bootstrap', session.branchCode ?? BOOT?.branchCode ?? null, session.user?.id ?? null] as const
@@ -34,6 +38,20 @@ async function fetchBootstrap([, branch, user]: ReturnType<typeof bootstrapKey>,
   } catch (error) {
     assertScope()
     if (error instanceof ApiError && !error.retryable && error.status !== 401) throw error
+    // [2026-12-26 Võ Hoàng] G9a — shop nguồn `local`: bản lưu dùng được tới LOCAL_OFFLINE_DAYS ngày (dải báo "dữ liệu cũ từ <ngày>");
+    // quá hạn → báo rõ, không bán. Shop nguồn ketoan giữ đường cũ: chỉ bản cùng ngày (đóng góp)
+    if (LOCAL_SOURCE) {
+      const hit = await readBootSnapshot(scope, day, LOCAL_OFFLINE_DAYS)
+      assertScope()
+      if (hit && 'tooOld' in hit) {
+        useOfflineBoot.setState({ day: null, expired: hit.tooOld })
+        throw new ApiError(503, { code: LOCAL_OFFLINE_EXPIRED, message: offlineExpiredMessage(hit.tooOld) })
+      }
+      if (!hit) throw error
+      useOfflineBoot.setState({ day: hit.day, expired: null })
+      useFallback.getState().setActive(true)
+      return hit.data
+    }
     const saved = await loadBootSnapshot(scope, day)
     assertScope()
     if (!saved) throw error
@@ -42,6 +60,8 @@ async function fetchBootstrap([, branch, user]: ReturnType<typeof bootstrapKey>,
   }
   assertScope()
   if (user) void saveBootSnapshot(scope, data, day)
+  else if (LOCAL_SOURCE) void saveBootSnapshot(scope, data, day, true)
+  if (LOCAL_SOURCE) useOfflineBoot.setState({ day: null, expired: null })
   useFallback.getState().noteSuccess()
   return data
 }
