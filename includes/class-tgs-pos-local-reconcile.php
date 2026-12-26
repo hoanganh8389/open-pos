@@ -21,6 +21,8 @@
  *    run() sửa: ghi một dòng hộp thư (pos.order, id đơn) trạng thái dead + lỗi FALLBACK_NO_PAYLOAD (sổ không giữ thân đơn để dựng lại nháp
  *    gửi kế toán) — người quản trị thấy ở màn hộp thư / báo cáo, đối chiếu tay; máy bán gửi lại đơn dự phòng đó (/fallback-orders) thì dòng
  *    được thay thân đơn và tự về chờ gửi. Khoá (topic, ref_id) nên chạy lại nhiều lần vẫn một dòng.
+ *  - offline_review : (G9a, 26/12) đơn bán lúc máy mất mạng gửi bù mà lệch (giá / quyền / khuyến mại / hạn mức / tồn / số) — website đã nhận
+ *    theo tiền đã thu, chờ quản lý xem (biên nhận pending_approval, lý do ở order.offlineReview). Chỉ báo, không sửa.
  * run($date) chạy check, lưu báo cáo (tuỳ chọn tgs_pos_local_reconcile, giữ 30 lần), bắn `tgs_pos_local_reconcile_done` và
  * `tgs_pos_local_reconcile_bh10_sweep` (G6b: cầu nối gắn việc quét phiếu BH10 kế toán lập cho shop — việc của repo cầu nối).
  * Hẹn giờ: sự kiện WP-Cron đơn lúc 02:00 (giờ site) hằng ngày, chỉ ở shop đang `local` hoặc còn dữ liệu gốc WP.
@@ -141,6 +143,10 @@ final class TGS_POS_Local_Reconcile
                 $add($kind, ['outboxId' => (int) $b['outbox_id'], 'orderId' => $b['ref_id'], 'code' => $b['ref_code'], 'attempts' => (int) $b['attempts'], 'error' => (string) $b['last_error']]);
             }
         }
+        // [2026-12-26 Võ Hoàng] G9a — đơn bán lúc mất mạng website nhận nhưng lệch: chờ quản lý xem (đóng góp)
+        if ($has_orders) {
+            foreach (self::offline_reviews($date) as $r) $add('offline_review', $r);
+        }
         // [2026-12-24 Võ Hoàng] G6 — số kế toán ghi khác số WP (chốt 24/12 mục D) (đóng góp)
         foreach (self::code_mismatches() as $m) $add('code_mismatch', $m);
         // [2026-12-24 Võ Hoàng] G6 — đơn dự phòng còn ở sổ mà không có dòng hộp thư (chốt 24/12 ý 4) (đóng góp)
@@ -174,6 +180,23 @@ final class TGS_POS_Local_Reconcile
             'unusedCodes' => array_slice($unused, 0, self::LIST_MAX),
             'outbox' => class_exists('TGS_POS_Local_Outbox') ? TGS_POS_Local_Outbox::stats() : null,
         ];
+    }
+
+    /** G9a: đơn mất mạng của ngày bán đã nhận mà chờ quản lý xem — id, số, giờ bán trên máy, mã lý do. */
+    public static function offline_reviews($date, $limit = self::LIST_MAX)
+    {
+        global $wpdb;
+        $orders = TGS_POS_Local_Api::table('local_orders');
+        if (!$wpdb->get_var($wpdb->prepare('SHOW COLUMNS FROM ' . $orders . ' LIKE %s', 'review'))) return [];
+        $rows = (array) $wpdb->get_results($wpdb->prepare(
+            "SELECT order_id, code, offline_at, response FROM {$orders} WHERE business_date = %s AND review = 'pending_approval' ORDER BY offline_at LIMIT %d", $date, (int) $limit
+        ), ARRAY_A);
+        return array_map(static function ($r) {
+            $resp = json_decode((string) $r['response'], true);
+            $reasons = (array) ($resp['order']['offlineReview']['reasons'] ?? []);
+            return ['orderId' => $r['order_id'], 'code' => $r['code'], 'offlineAt' => TGS_POS_Local_Api::iso_utc((string) $r['offline_at']),
+                'reasons' => array_values(array_unique(array_map(static function ($x) { return (string) ($x['reason'] ?? ''); }, $reasons)))];
+        }, $rows);
     }
 
     /** G7: đơn gốc WP trong ngày có dòng khuyến mại theo chương trình (id đơn → dòng) — đối soát trừ hạn mức. */

@@ -24,7 +24,7 @@ final class TGS_POS_Local_Api
 {
     const NS = 'tgs-pos/v1';
     /** Tăng khi đổi lược đồ bảng G5 (dbDelta chạy lại một lần). */
-    const SCHEMA_VERSION = '2026-12-25.2'; // 12-25.2: local_returns + return_approvals + local_orders.offset_in (G8 hoàn / đổi); .3: outbox.waits (lượt chờ kế toán, không tính vào MAX_ATTEMPTS); 12-25.1: local_orders.status + payments (G8 QR)
+    const SCHEMA_VERSION = '2026-12-26.1'; // 12-26.1: local_orders.offline_at + review (G9a đơn bán lúc máy mất mạng); 12-25.2: local_returns + return_approvals + local_orders.offset_in (G8 hoàn / đổi); .3: outbox.waits (lượt chờ kế toán, không tính vào MAX_ATTEMPTS); 12-25.1: local_orders.status + payments (G8 QR)
     const SCHEMA_OPTION = 'tgs_pos_local_schema';
     const ERR_SOURCE = 'POS_SOURCE_KETOAN';
 
@@ -192,10 +192,13 @@ final class TGS_POS_Local_Api
                 ledger_sale_id bigint unsigned NOT NULL DEFAULT 0,
                 response longtext NOT NULL,
                 created_at datetime NOT NULL,
+                offline_at datetime NULL,
+                review varchar(20) NOT NULL DEFAULT '',
                 PRIMARY KEY  (order_id),
                 UNIQUE KEY code (code),
                 KEY shift_id (shift_id),
-                KEY business_date (business_date)
+                KEY business_date (business_date),
+                KEY review (review)
             ) {$c};",
             // Hộp thư đi (G6): chứng từ gốc chờ gửi kế toán; ghi CÙNG giao dịch với sổ. Một chứng từ một dòng / chủ đề.
             "CREATE TABLE {$t('outbox')} (
