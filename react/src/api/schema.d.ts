@@ -5295,6 +5295,8 @@ export interface components {
             times: number;
             /** @description SL đơn vị nhỏ nhất của dòng thuộc bộ (phần dư bán giá thường) */
             qty?: number;
+            /** @description NT-BH-144 (26/12): tiền giảm Core chia vào dòng cho bộ này, cả các lần bộ (detail.bundles[].lines[].amount) — chỉ để bill gom bộ thành một dòng giá bộ; không đổi tiền. Đơn cũ không có. */
+            amount?: number;
         };
         LotPart: {
             /** @description Số lô; trống = phần thiếu tồn lô */

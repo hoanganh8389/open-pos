@@ -40,12 +40,12 @@ const priced = (tab: InvoiceTab, r: CoreEvaluate) => { const { outcome, refs } =
 const lim = (remaining: number | null): PromoLimit[] => [{ policyKey: 'CT-KM', gift: { remaining: null }, discountQty: { remaining } }]
 
 describe('NT-BH-144 B2 — combo: SL được giảm theo bộ', () => {
-  it('3 khoai + 3 miến chỉ thành 1 bộ → dòng gửi promoQty 1 + 1 (máy chủ đếm 2, không phải 6); combo gửi đi không mang amount', () => {
+  it('3 khoai + 3 miến chỉ thành 1 bộ → dòng gửi promoQty 1 + 1 (máy chủ đếm 2, không phải 6); combo gửi đi mang amount (bill gom bộ, chốt 26/12)', () => {
     const p = priced(tabOf(3, 3), core(1))
     expect(p.lines.map((l) => [l.lineId, l.promoDiscount, l.promoQty])).toEqual([['k', 9_000, 1], ['m', 9_000, 1]])
     const d = draftLines(p)
     expect(d.map((l) => l.promoQty)).toEqual([1, 1])
-    expect(d[0]!.combo).toEqual([{ key: 'CT-KM', code: 'KM', name: 'Khoai + miến', times: 1, qty: 1 }])
+    expect(d[0]!.combo).toEqual([{ key: 'CT-KM', code: 'KM', name: 'Khoai + miến', times: 1, qty: 1, amount: 9_000 }])
     // Không hạn mức / còn đủ → giữ nguyên.
     expect(applyPromoLimits(p, lim(5)).priced).toBe(p)
   })

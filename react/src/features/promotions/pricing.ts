@@ -277,7 +277,7 @@ export function draftLines(priced: PricedTab, giftWarehouse?: string | null): Or
     // [2026-11-29 02:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-064: dòng giảm theo lô gửi kèm lô Core đã tính (thu ngân không chọn lô) (đóng góp)
     ...(l.policyRef && l.promoDiscount > 0 && l.lots ? { promoLots: l.lots.promoLots, lotPlan: l.lots.lotPlan } : {}),
     // [2026-12-25 Võ Hoàng] NGHIEM-THU — NT-BH-144: dòng thuộc bộ combo giá cố định — chỉ để in bill / truy vết (R-COMBO-4), tiền vẫn ở promoDiscount (đóng góp)
-    ...(l.policyRef && l.promoDiscount > 0 && l.combo?.length ? { combo: l.combo.map((c) => ({ key: c.key, code: c.code, name: c.name, times: c.times, ...(c.qty !== undefined ? { qty: c.qty } : {}) })) } : {}),
+    ...(l.policyRef && l.promoDiscount > 0 && l.combo?.length ? { combo: l.combo.map((c) => ({ key: c.key, code: c.code, name: c.name, times: c.times, ...(c.qty !== undefined ? { qty: c.qty } : {}), ...(c.amount !== undefined ? { amount: c.amount } : {}) })) } : {}),
     ...(l.gift
       ? {
           isGift: true,
