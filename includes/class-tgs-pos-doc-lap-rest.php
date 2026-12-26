@@ -267,7 +267,10 @@ final class TGS_POS_Doc_Lap_Rest
         // chuyển kho NỘI BỘ chi nhánh vừa lập ở kế toán (hộp "Chuyển sang kho quà" của máy bán lập KHO01 thẳng ở kế toán, máy bán đọc lại tồn
         // ngay sau đó) vào sổ WP đúng kho xuất / kho nhập. Cầu nối tự giãn cách + ngắt khi kế toán không trả lời; không có cầu nối → không làm
         // gì (P-0). Shop một kho / ketoan: không mời (đóng góp)
-        if ($list && self::warehouse_scope((int) get_current_blog_id()) !== null) {
+        // [2026-12-26 Võ Hoàng] Mời kéo cả ở shop local MỘT kho (đề xuất được anh Hoàng cho làm 26/12): phiếu KHO01 giữa hai chi nhánh (cầu nối
+        // #65) đổi tổng tồn của shop một kho — thu ngân thấy hàng chuyển đến / đi ngay lần đọc tồn, không chờ lịch mỗi giờ. Giới hạn ở cầu nối giữ
+        // nguyên (chờ ≤ 3 giây, 15 giây / shop, nghỉ 2 phút khi kế toán lỗi). Shop ketoan / chưa có mã chi nhánh: không mời (đóng góp)
+        if ($list && self::is_local_shop((int) get_current_blog_id())) {
             do_action('tgs_pos_local_pull_stock_docs', (int) get_current_blog_id(), (int) get_current_user_id());
         }
         return self::ok(self::stock_rows($list, (int) get_current_blog_id(), $scope));
@@ -591,6 +594,12 @@ final class TGS_POS_Doc_Lap_Rest
             }
         }
         return $out;
+    }
+
+    /** [2026-12-26 Võ Hoàng] Shop nguồn local có mã chi nhánh (một kho hay nhiều kho) — điều kiện mời cầu nối kéo phiếu kho khi đọc tồn (đóng góp) */
+    private static function is_local_shop($blog_id)
+    {
+        return class_exists('TGS_POS_Local_Api') && method_exists('TGS_POS_Local_Api', 'is_local') && TGS_POS_Local_Api::is_local((int) $blog_id) && self::branch_code() !== '';
     }
 
     /**
