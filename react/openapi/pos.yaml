@@ -2739,6 +2739,8 @@ components:
         name: { type: string, maxLength: 120, description: Tên bộ in trên bill }
         times: { type: integer, minimum: 1, description: Số bộ của cả đơn }
         qty: { type: number, minimum: 0, description: 'SL đơn vị nhỏ nhất của dòng thuộc bộ (phần dư bán giá thường)' }
+        # [2026-12-26 Võ Hoàng] NT-BH-144 chốt 26/12: bill gom bộ thành một dòng giá bộ — cần tiền giảm của dòng cho bộ (đóng góp)
+        amount: { type: integer, minimum: 0, description: 'NT-BH-144 (26/12): tiền giảm Core chia vào dòng cho bộ này, cả các lần bộ (detail.bundles[].lines[].amount) — chỉ để bill gom bộ thành một dòng giá bộ; không đổi tiền. Đơn cũ không có.' }
 
     LotPart:
       type: object

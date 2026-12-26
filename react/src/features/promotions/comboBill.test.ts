@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Order, OrderDraft, Product } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
-import { buildReceipt, comboLabels, renderReceiptHtml } from '@/core/receipt'
+import { buildReceipt, renderReceiptHtml } from '@/core/receipt'
 import { buildLocalOrder } from '@/features/fallback/localOrder'
 import { comboLinesOf, coreOutcome, type CoreEvaluate } from './corePromotions'
 import { draftLines, priceTab } from './pricing'
@@ -27,7 +27,7 @@ const tab = {
   ],
 } as unknown as InvoiceTab
 
-const bundle = { code: 'BO-BI-THIT', name: 'Bí đỏ + thịt 500 g', times: 1, discount: 40_000, lines: [{ lineKey: 'bi', qty: 1 }, { lineKey: 'thit', qty: 500 }] }
+const bundle = { code: 'BO-BI-THIT', name: 'Bí đỏ + thịt 500 g', times: 1, discount: 40_000, lines: [{ lineKey: 'bi', qty: 1, amount: 10_000 }, { lineKey: 'thit', qty: 500, amount: 30_000 }] }
 const res: CoreEvaluate = {
   applied: [{
     policyRef: { key: 'CT-COMBO', version: 2, hash: 'hc' }, explain: 'Combo Bí đỏ + thịt 500 g × 1: −40.000',
@@ -51,7 +51,7 @@ const combo = { key: 'CT-COMBO', code: 'BO-BI-THIT', name: 'Bí đỏ + thịt 5
 
 describe('NT-BH-144 · bộ combo từ kết quả Core', () => {
   it('detail.bundles của combo@2 → bộ theo dòng (mã chương trình + mã bộ + tên + số bộ + SL dòng thuộc bộ)', () => {
-    expect(comboLinesOf(res.applied)).toEqual({ bi: [{ ...combo, qty: 1 }], thit: [{ ...combo, qty: 500 }] })
+    expect(comboLinesOf(res.applied)).toEqual({ bi: [{ ...combo, qty: 1, amount: 10_000 }], thit: [{ ...combo, qty: 500, amount: 30_000 }] })
   })
 
   it('khuôn khác / thiếu chi tiết / chương trình không có dòng trên đơn → không có bộ', () => {
@@ -85,8 +85,8 @@ describe('NT-BH-144 · dòng đơn gửi máy chủ mang combo, tiền không đ
 
   it('dòng thuộc bộ gửi `combo`; dòng ngoài bộ và đơn không có bộ: không có trường', () => {
     const a = draftLines(pricedA)
-    expect(a.find((l) => l.lineId === 'bi')).toMatchObject({ promoDiscount: 10_000, combo: [{ ...combo, qty: 1 }] })
-    expect(a.find((l) => l.lineId === 'thit')).toMatchObject({ promoDiscount: 30_000, combo: [{ ...combo, qty: 500 }] })
+    expect(a.find((l) => l.lineId === 'bi')).toMatchObject({ promoDiscount: 10_000, combo: [{ ...combo, qty: 1, amount: 10_000 }] })
+    expect(a.find((l) => l.lineId === 'thit')).toMatchObject({ promoDiscount: 30_000, combo: [{ ...combo, qty: 500, amount: 30_000 }] })
     expect(a.find((l) => l.lineId === 'sua')).not.toHaveProperty('combo')
     const b = draftLines(pricedB)
     expect(b.every((l) => !('combo' in l))).toBe(true)
@@ -100,70 +100,141 @@ describe('NT-BH-144 · dòng đơn gửi máy chủ mang combo, tiền không đ
       payment: { mode: 'cash', cashGiven: 230_000 }, promotionSelections: [], policyRefs: pricedA.policyRefs,
     } as unknown as OrderDraft
     const o = buildLocalOrder(draft, pricedA)
-    expect(o.lines.find((l) => l.lineId === 'bi')?.combo).toEqual([{ ...combo, qty: 1 }])
+    expect(o.lines.find((l) => l.lineId === 'bi')?.combo).toEqual([{ ...combo, qty: 1, amount: 10_000 }])
     expect(o.lines.find((l) => l.lineId === 'sua')).not.toHaveProperty('combo')
     expect(o.total).toBe(230_000)
   })
 })
 
-describe('NT-BH-144 · bill in dòng combo', () => {
-  const line = (lineId: string, sku: string, name: string, unitName: string, unitQty: number, unitPrice: number, promoDiscount: number, extra = {}) => ({
-    lineId, productId: sku, sku, unitName, unitQty, clientUnitPrice: unitPrice, name, unitRatio: 1, unitPrice, taxRate: 0,
-    amount: Math.round(unitPrice * unitQty) - promoDiscount, taxAmount: 0, promoDiscount, promotions: [], ...extra,
-  })
-  const base: Order = {
-    id: 'o1', code: 'HD2612000001', status: 'completed', businessDate: '2026-12-25', createdAt: new Date(2026, 11, 25, 9, 0, 0).toISOString(),
-    customer: { id: '', name: 'Khách lẻ', phone: '' },
-    lines: [
-      line('bi', 'BI', 'Bí đỏ', 'Quả', 1, 60_000, 10_000, { combo: [{ ...combo, qty: 1 }] }),
-      line('thit', 'THIT', 'Thịt ba chỉ', 'Kg', 0.5, 360_000, 30_000, { combo: [{ ...combo, qty: 500 }] }),
-      line('sua', 'SUA', 'Sữa', 'Hộp', 1, 30_000, 0),
-    ],
-    subtotal: 230_000, taxTotal: 0, total: 230_000,
-    payment: { mode: 'cash', cashGiven: 230_000, change: 0 },
-    flags: { oversold: false, promoMismatch: false }, promotions: [], mirror: { status: 'pending' },
+// [2026-12-26 Võ Hoàng] NGHIEM-THU — NT-BH-144 chốt 26/12: bill gom mỗi bộ thành MỘT dòng giá bộ + hàng trong bộ + "Giá lẻ … - giảm …"; phần dư in dòng
+//   thường; thuế theo thuế suất trên Tổng thanh toán. Chỉ đổi cách in — tổng, giảm giá, thuế, thanh toán giữ nguyên (LUẬT I-0) (đóng góp)
+describe('NT-BH-144 · bill gom bộ combo (chốt 26/12)', () => {
+  /** Dòng đơn như máy chủ trả: thuế tách từ thành tiền (giá gồm thuế). */
+  const line = (lineId: string, name: string, unitName: string, unitQty: number, unitPrice: number, promoDiscount: number, taxRate: number, extra: object = {}, unitRatio = 1) => {
+    const total = Math.round(unitPrice * unitQty) - promoDiscount
+    const net = Math.round(total / (1 + taxRate / 100))
+    return { lineId, productId: lineId, sku: lineId, unitName, unitQty, clientUnitPrice: unitPrice, name, unitRatio, unitPrice, taxRate, amount: net, taxAmount: total - net, promoDiscount, promotions: [], ...extra }
+  }
+  const order = (lines: Order['lines']): Order => {
+    const total = lines.reduce((t, l) => t + l.amount + l.taxAmount, 0)
+    return {
+      id: 'o1', code: 'HD2612000001', status: 'completed', businessDate: '2026-12-26', createdAt: new Date(2026, 11, 26, 9, 0, 0).toISOString(),
+      customer: { id: '', name: 'Khách lẻ', phone: '' }, lines,
+      subtotal: lines.reduce((t, l) => t + l.amount, 0), taxTotal: lines.reduce((t, l) => t + l.taxAmount, 0), total,
+      payment: { mode: 'cash', cashGiven: total, change: 0 },
+      flags: { oversold: false, promoMismatch: false }, promotions: [], mirror: { status: 'pending' },
+    }
   }
   const ctx = { store: { name: 'Shop 1' }, cashier: 'A' }
   const strip = (o: Order): Order => ({ ...o, lines: o.lines.map((l) => omit(l, 'combo')) })
+  const vnd = (s: string) => Number(s.replace(/\./g, ''))
+  const rows = (m: ReturnType<typeof buildReceipt>) => m.items.map((i) => [i.name, i.qty, i.price, i.discount, i.total, ...(i.parts ?? []), ...(i.note ? [i.note] : [])])
 
-  it('V1: một dòng "Combo Bí đỏ + thịt 500 g × 1" dưới dòng cuối của bộ; không in mã bộ như mặt hàng', () => {
-    const m = buildReceipt(base, ctx)
-    expect(m.items.map((i) => i.combos)).toEqual([undefined, ['Combo Bí đỏ + thịt 500 g × 1'], undefined])
-    expect(m.items.map((i) => i.sku)).toEqual(['BI', 'THIT', 'SUA'])
+  // Giỏ thử TEST-BILL-COMBO-2612 (CN02): 2 R1A 100.000 + R1Q 20.000 + R1Q2 15.000, thuế 8 %. Core: bộ A (R1A + R1Q) giá 100.000 giảm 20.000
+  //   (R1A 16.667 · R1Q 3.333), bộ B (R1A + R1Q2) giá 99.000 giảm 16.000 (R1A 13.914 · R1Q2 2.086) — số thật evaluate trả 26/12.
+  const A = { key: 'TEST-BILL-COMBO-2612', code: 'A', name: 'Combo A (X + Y)', times: 1 }
+  const B = { key: 'TEST-BILL-COMBO-2612', code: 'B', name: 'Combo B (X + Z)', times: 1 }
+  const cart = (r1aQty = 2) => order([
+    line('R1A', 'Sữa thử R1 A', 'Hộp', r1aQty, 100_000, 30_581, 8, { combo: [{ ...A, qty: 1, amount: 16_667 }, { ...B, qty: 1, amount: 13_914 }] }),
+    line('R1Q', 'Quà thử R1 Q', 'Hộp', 1, 20_000, 3_333, 8, { combo: [{ ...A, qty: 1, amount: 3_333 }] }),
+    line('R1Q2', 'Quà thử R1 Q2', 'Hộp', 1, 15_000, 2_086, 8, { combo: [{ ...B, qty: 1, amount: 2_086 }] }),
+  ])
+
+  it('ví dụ chốt 26/12: mỗi bộ một dòng (tên như khai, SL = số bộ, đơn giá = giá bộ); không còn dòng R1A / R1Q / R1Q2 lẻ', () => {
+    const m = buildReceipt(cart(), ctx)
+    expect(rows(m)).toEqual([
+      ['Combo A (X + Y)', '1', '100.000', '0', '100.000', '· Sữa thử R1 A × 1', '· Quà thử R1 Q × 1', 'Giá lẻ 120.000 - giảm 20.000'],
+      ['Combo B (X + Z)', '1', '99.000', '0', '99.000', '· Sữa thử R1 A × 1', '· Quà thử R1 Q2 × 1', 'Giá lẻ 115.000 - giảm 16.000'],
+    ])
+    expect(m.summary.map((r) => [r.label, r.value])).toEqual([
+      ['Số lượng mặt hàng', '4'],
+      ['Tổng tiền hàng', '235.000'],
+      ['Tổng giảm giá', '-36.000'],
+      ['Thuế GTGT 8%', '14.742'],
+      ['TỔNG THANH TOÁN', '199.000'],
+    ])
     const html = renderReceiptHtml(m)
-    expect(html.match(/Combo Bí đỏ \+ thịt 500 g × 1/g)).toHaveLength(1)
-    expect(html.indexOf('Combo Bí đỏ')).toBeGreaterThan(html.indexOf('Thịt ba chỉ'))
-    expect(html.indexOf('Combo Bí đỏ')).toBeLessThan(html.indexOf('Sữa'))
-    expect(html).not.toContain('BO-BI-THIT')
+    expect(html).not.toContain('Combo Combo')
+    expect(html).not.toContain('× 1</td></tr><tr class="r-bundle"') // không còn hậu tố "× n" sau tên bộ
+    expect(html).toContain('Giá lẻ 120.000 - giảm 20.000')
   })
 
-  it('tiền trên bill giống hệt đơn không ghi combo (cột CK, tổng, thanh toán)', () => {
-    const a = buildReceipt(base, ctx)
-    const b = buildReceipt(strip(base), ctx)
-    expect(a.summary).toEqual(b.summary)
-    expect(a.payment).toEqual(b.payment)
-    expect(a.items.map((i) => omit(i, 'combos'))).toEqual(b.items)
-    expect(a.items[1]).toMatchObject({ qty: '0,5', discount: '30.000', total: '150.000' })
-  })
-
-  it('đơn cũ / không combo: bill như cũ, không có khoá combos, HTML không có dòng combo', () => {
-    const m = buildReceipt(strip(base), ctx)
-    expect(m.items.every((i) => !('combos' in i))).toBe(true)
-    expect(renderReceiptHtml(m)).not.toContain('r-combo"')
-  })
-
-  it('hai bộ, bộ 2 lần; tên có ký tự đặc biệt được thoát', () => {
-    const o: Order = {
-      ...base,
-      lines: [
-        line('bi', 'BI', 'Bí đỏ', 'Quả', 2, 60_000, 14_286, { combo: [{ ...combo, qty: 1 }, { key: 'CT-COMBO', code: 'BO-BI-HANH', name: 'Bí <hành>', times: 1, qty: 1 }] }),
-        line('thit', 'THIT', 'Thịt ba chỉ', 'Kg', 1, 360_000, 60_000, { combo: [{ ...combo, times: 2, qty: 1000 }] }),
-        line('hanh', 'HANH', 'Hành', 'Kg', 0.2, 50_000, 714, { combo: [{ key: 'CT-COMBO', code: 'BO-BI-HANH', name: 'Bí <hành>', times: 1, qty: 200 }] }),
-      ],
+  it('LUẬT I-0: tổng, giảm giá, thuế, thanh toán giống hệt đơn không ghi combo; cộng cột Thành tiền = TỔNG THANH TOÁN', () => {
+    for (const o of [cart(), cart(3)]) {
+      const a = buildReceipt(o, ctx)
+      const b = buildReceipt(strip(o), ctx)
+      expect(a.summary).toEqual(b.summary)
+      expect(a.payment).toEqual(b.payment)
+      expect(a.items.reduce((t, i) => t + vnd(i.total), 0)).toBe(o.total)
+      expect(b.items.reduce((t, i) => t + vnd(i.total), 0)).toBe(o.total)
     }
-    expect([...comboLabels(o.lines).entries()]).toEqual([[1, ['Combo Bí đỏ + thịt 500 g × 2']], [2, ['Combo Bí <hành> × 1']]])
+  })
+
+  it('phần dư: 3 R1A, 2 vào bộ → còn 1 R1A in dòng thường giá lẻ, đặt sau các bộ của dòng', () => {
+    const m = buildReceipt(cart(3), ctx)
+    expect(rows(m).map((r) => r.slice(0, 5))).toEqual([
+      ['Combo A (X + Y)', '1', '100.000', '0', '100.000'],
+      ['Combo B (X + Z)', '1', '99.000', '0', '99.000'],
+      ['Sữa thử R1 A', '1', '100.000', '0', '100.000'],
+    ])
+    expect(m.items[2]).toMatchObject({ sku: 'R1A', unit: 'Hộp' })
+    expect(m.summary.find((r) => r.label === 'TỔNG THANH TOÁN')?.value).toBe('299.000')
+  })
+
+  it('bộ lặp 2 lần + hàng cân: SL = 2, hàng trong MỘT bộ ("× 0,5 Kg"), thành tiền = giá bộ × 2; dòng ngoài bộ in như cũ', () => {
+    const bt = { key: 'CT-COMBO', code: 'BO-BI-THIT', name: 'Bí đỏ + thịt 500 g', times: 2 }
+    const o = order([
+      line('bi', 'Bí đỏ', 'Quả', 2, 60_000, 20_000, 0, { combo: [{ ...bt, qty: 2, amount: 20_000 }] }),
+      line('thit', 'Thịt ba chỉ', 'Kg', 1, 360_000, 60_000, 0, { combo: [{ ...bt, qty: 1000, amount: 60_000 }] }, 1000),
+      line('sua', 'Sữa', 'Hộp', 1, 30_000, 0, 0),
+    ])
+    expect(rows(buildReceipt(o, ctx))).toEqual([
+      ['Bí đỏ + thịt 500 g', '2', '200.000', '0', '400.000', '· Bí đỏ × 1', '· Thịt ba chỉ × 0,5 Kg', 'Giá lẻ 240.000 - giảm 40.000'],
+      ['Sữa', '1', '30.000', '0', '30.000'],
+    ])
+  })
+
+  it('đơn cũ: không combo, hoặc combo thiếu tiền giảm (đơn 25/12) → in từng dòng như cũ, chỉ đổi khối thuế', () => {
+    const old = cart().lines.map((l) => ({ ...l, combo: l.combo?.map((c) => omit(c, 'amount')) }))
+    for (const o of [strip(cart()), order(old)]) {
+      const m = buildReceipt(o, ctx)
+      expect(rows(m).map((r) => r.slice(0, 5))).toEqual([
+        ['Sữa thử R1 A', '2', '100.000', '30.581', '169.419'],
+        ['Quà thử R1 Q', '1', '20.000', '3.333', '16.667'],
+        ['Quà thử R1 Q2', '1', '15.000', '2.086', '12.914'],
+      ])
+      expect(m.items.every((i) => !('parts' in i))).toBe(true)
+      expect(renderReceiptHtml(m)).not.toContain('r-bundle')
+    }
+  })
+
+  it('in lại từ màn Đơn hàng: đơn đọc lại từ máy chủ (JSON) in y như lúc bán', () => {
+    const o = cart()
+    const again = JSON.parse(JSON.stringify(o)) as Order
+    expect(renderReceiptHtml(buildReceipt(again, ctx))).toBe(renderReceiptHtml(buildReceipt(o, ctx)))
+  })
+
+  it('đơn dự phòng (mất mạng): giỏ → Core → dòng đơn → đơn tại máy → bill gom bộ, tổng như đơn', () => {
+    const pricedA = priceTab(tab, coreOutcome(res, bySku).outcome, bySku, coreOutcome(res, bySku).refs)
+    const draft = {
+      id: 'o-local', businessDate: '2026-12-26', customer: { kind: 'walk-in' }, lines: draftLines(pricedA),
+      payment: { mode: 'cash', cashGiven: 230_000 }, promotionSelections: [], policyRefs: pricedA.policyRefs,
+    } as unknown as OrderDraft
+    const o = buildLocalOrder(draft, pricedA)
+    const m = buildReceipt(o, ctx)
+    expect(rows(m)).toEqual([
+      ['Bí đỏ + thịt 500 g', '1', '200.000', '0', '200.000', '· Bí đỏ × 1', '· Thịt ba chỉ × 0,5 Kg', 'Giá lẻ 240.000 - giảm 40.000'],
+      ['Sữa', '1', '30.000', '0', '30.000'],
+    ])
+    expect(m.summary.find((r) => r.label === 'TỔNG THANH TOÁN')?.value).toBe('230.000')
+    expect(buildReceipt(strip(o), ctx).summary).toEqual(m.summary)
+  })
+
+  it('tên bộ có ký tự đặc biệt được thoát', () => {
+    const o = cart()
+    o.lines = o.lines.map((l) => ({ ...l, combo: l.combo?.map((c) => ({ ...c, name: 'Bí <hành>' })) }))
     const html = renderReceiptHtml(buildReceipt(o, ctx))
-    expect(html).toContain('Combo Bí &lt;hành&gt; × 1')
+    expect(html).toContain('Bí &lt;hành&gt;')
     expect(html).not.toContain('Bí <hành>')
   })
 })

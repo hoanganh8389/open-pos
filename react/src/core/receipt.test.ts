@@ -1,7 +1,7 @@
 import { formatVnd } from '@tgs/pos-core'
 import { describe, expect, it } from 'vitest'
 import type { Order } from '@/api/types'
-import { buildReceipt, buildZReceipt, maskPhone, renderReceiptHtml } from './receipt'
+import { buildReceipt, buildZReceipt, maskPhone, renderReceiptHtml, taxRows } from './receipt'
 
 const order: Order = {
   id: 'o1',
@@ -42,8 +42,8 @@ describe('bill bán hàng', () => {
       ['Số lượng mặt hàng', '3'],
       ['Tổng tiền hàng', '664.000'],
       ['Tổng giảm giá', '-2.000'],
+      ['Thuế GTGT 8%', '49.037'],
       ['TỔNG THANH TOÁN', '662.000'],
-      ['Trong đó thuế GTGT', '49.037'],
     ])
     expect(m.payment.map((r) => r.value)).toEqual(['662.000', '700.000', '38.000'])
   })
@@ -120,9 +120,10 @@ describe('bill: tiền ship thu hộ + hoá đơn chờ kế toán', () => {
       { ...order, payment: { mode: 'cash', cashGiven: 700000 }, shipCollect: { amount: 30000, payments: [{ methodCode: 'TM', amount: 30000 }] } },
       { store: { name: 'Shop 1' }, cashier: 'A' },
     )
-    // Bill TGS (main): "Trong đó thuế GTGT" dưới Tổng thanh toán; ship cộng thêm dòng riêng ngay sau.
-    expect(r.summary.map((x) => [x.label, x.value]).slice(-3)).toEqual([
-      ['Trong đó thuế GTGT', '49.037'],
+    // Chốt 26/12: thuế theo thuế suất in trên Tổng thanh toán; ship cộng thêm dòng riêng ngay sau.
+    expect(r.summary.map((x) => [x.label, x.value]).slice(-4)).toEqual([
+      ['Thuế GTGT 8%', '49.037'],
+      ['TỔNG THANH TOÁN', '662.000'],
       ['Tiền ship thu hộ', '30.000'],
       ['Khách trả (gồm ship)', '692.000'],
     ])
@@ -159,5 +160,41 @@ describe('NT-DM-033 — bill số lượng lẻ', () => {
   it('in 0,3 / 0,155 / 0,333 Kg, không in "0"; tiền dòng như máy chủ (làm tròn đồng)', () => {
     expect(m.items.map((i) => [i.qty, i.unit, i.total, i.discount])).toEqual([['0,3', 'Kg', '7.500', '0'], ['0,155', 'Kg', '18.600', '0'], ['0,333', 'Kg', '11.100', '0']])
     expect(m.summary).toContainEqual({ label: 'Số lượng mặt hàng', value: '0,788' })
+  })
+})
+
+// [2026-12-26 Võ Hoàng] NGHIEM-THU — chốt 26/12: thuế in trên Tổng thanh toán, mỗi thuế suất một dòng (tăng dần); cộng lại = tổng thuế (đóng góp)
+describe('bill: thuế GTGT theo thuế suất (chốt 26/12)', () => {
+  const ctx = { store: { name: 'Shop 1' }, cashier: 'A' }
+  const ln = (lineId: string, rate: number, total: number) => {
+    const net = Math.round(total / (1 + rate / 100))
+    return { lineId, productId: lineId, sku: lineId, unitName: 'Hộp', unitQty: 1, clientUnitPrice: total, name: lineId, unitRatio: 1, unitPrice: total, taxRate: rate, amount: net, taxAmount: total - net, promoDiscount: 0, promotions: [] }
+  }
+  // Sữa 8 % 108.000 (thuế 8.000) + bánh 5 % 52.500 (thuế 2.500) + rau 0 % 20.000.
+  const lines = [ln('SUA8', 8, 108_000), ln('BANH5', 5, 52_500), ln('RAU0', 0, 20_000)]
+  const o: Order = { ...order, lines, subtotal: 170_000, taxTotal: 10_500, total: 180_500, payment: { mode: 'cash', cashGiven: 200_000, change: 19_500 } }
+
+  it('5 % rồi 8 % (tăng dần), 0 % không in; TỔNG THANH TOÁN là dòng cuối, ngay dưới thuế', () => {
+    const r = buildReceipt(o, ctx)
+    expect(r.summary.map((x) => [x.label, x.value])).toEqual([
+      ['Số lượng mặt hàng', '3'],
+      ['Tổng tiền hàng', '180.500'],
+      ['Thuế GTGT 5%', '2.500'],
+      ['Thuế GTGT 8%', '8.000'],
+      ['TỔNG THANH TOÁN', '180.500'],
+    ])
+    expect(r.summary.at(-1)).toMatchObject({ strong: true })
+    const html = renderReceiptHtml(r)
+    expect(html).not.toContain('Trong đó thuế')
+    expect(html.indexOf('Thuế GTGT 8%')).toBeLessThan(html.indexOf('TỔNG THANH TOÁN'))
+  })
+
+  it('cộng các dòng thuế = tổng thuế của đơn; lệch (máy chủ làm tròn khác) dồn vào thuế suất lớn tiền nhất', () => {
+    expect(taxRows(o).reduce((t, x) => t + Number(x.value.replace(/\./g, '')), 0)).toBe(10_500)
+    expect(taxRows({ ...o, taxTotal: 10_501 })).toEqual([{ label: 'Thuế GTGT 5%', value: '2.500' }, { label: 'Thuế GTGT 8%', value: '8.001' }])
+  })
+
+  it('đơn chỉ hàng 0 %: không in dòng thuế', () => {
+    expect(buildReceipt({ ...o, lines: [lines[2]!], taxTotal: 0, total: 20_000 }, ctx).summary.map((x) => x.label)).toEqual(['Số lượng mặt hàng', 'Tổng tiền hàng', 'TỔNG THANH TOÁN'])
   })
 })

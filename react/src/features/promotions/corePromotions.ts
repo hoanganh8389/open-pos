@@ -44,9 +44,9 @@ export type CoreRefs = {
 
 /**
  * [2026-12-25 Võ Hoàng] NT-BH-144 chốt 25/12 B2: bộ combo của dòng kèm `amount` = tiền giảm Core chia vào dòng cho bộ đó (detail.bundles[].lines[].amount).
- * Chỉ dùng trên máy (kẹp hạn mức theo trọn bộ); dòng đơn gửi máy chủ bỏ `amount` (khuôn LineCombo không đổi) (đóng góp).
+ * Dùng kẹp hạn mức theo trọn bộ; từ 26/12 gửi kèm dòng đơn (LineCombo.amount) để bill gom bộ thành một dòng giá bộ (đóng góp).
  */
-export type PricedCombo = LineCombo & { amount?: number }
+export type PricedCombo = LineCombo
 
 // [2026-12-25 Võ Hoàng] NGHIEM-THU — NT-BH-144: Core trả `applied[].result.detail.bundles` của khuôn sale.promo.combo@2 — đọc ra bộ nào, mấy bộ,
 //   dòng nào góp hàng; máy bán không tự tính bộ (đóng góp)
