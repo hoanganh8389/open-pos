@@ -40,7 +40,7 @@ if ($had_zt) $wpdb->query("RENAME TABLE `{$zt}` TO `{$zt}_khobak`");
 $wpdb->query("CREATE TABLE `{$sst}` (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, source VARCHAR(16) NOT NULL DEFAULT 'ketoan', source_code VARCHAR(191) NOT NULL,
     version INT UNSIGNED NOT NULL DEFAULT 1, content_hash CHAR(64) NOT NULL DEFAULT '', tenant_ref VARCHAR(64) NOT NULL DEFAULT '', scope_type VARCHAR(8) NOT NULL DEFAULT '',
     branch_code VARCHAR(32) NOT NULL DEFAULT '', setting_group VARCHAR(32) NOT NULL DEFAULT '', return_days INT NULL, return_cross_shop TINYINT(1) NULL, features TEXT NULL,
-    sale_warehouse VARCHAR(32) NULL, gift_warehouse VARCHAR(32) NULL, gift_issue VARCHAR(255) NULL, payload LONGTEXT NULL, is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+    sale_warehouse VARCHAR(32) NULL, gift_warehouse VARCHAR(32) NULL, gift_issue VARCHAR(255) NULL, bad_warehouse VARCHAR(32) NULL, bad_issue VARCHAR(255) NULL, payload LONGTEXT NULL, is_deleted TINYINT(1) NOT NULL DEFAULT 0,
     deleted_at DATETIME NULL, created_at DATETIME NULL, updated_at DATETIME NULL, pulled_at DATETIME NULL, PRIMARY KEY (id), UNIQUE KEY source_code (source, source_code)) " . $wpdb->get_charset_collate());
 $wpdb->query("CREATE TABLE `{$zt}` (id BIGINT NOT NULL AUTO_INCREMENT, zone_code VARCHAR(50) NOT NULL, zone_name VARCHAR(255) NULL, sort_order INT DEFAULT 0,
     is_deleted TINYINT DEFAULT 0, created_at DATETIME NULL, updated_at DATETIME NULL, deleted_at DATETIME NULL, user_id BIGINT NULL, PRIMARY KEY (id), UNIQUE KEY uq_zone_code (zone_code)) " . $wpdb->get_charset_collate());
@@ -56,15 +56,18 @@ foreach ([['G5T-SP1', 3, 'KBX'], ['G5T-SP1', 7, 'KKMX'], ['G5T-SP1', 4, 'KTLX'],
         'local_ledger_item_warehouse_zone' => $zone, 'is_deleted' => 0, 'created_at' => $now, 'updated_at' => $now]);
 }
 
-/** Cài đặt đã kéo: dòng tenant (kho lỗi theo returnBadWarehouses nếu có) + dòng kho của chi nhánh (kho bán / kho quà). */
-$settings = static function ($sale, $gift, $bad) use ($wpdb, $sst, $BR) {
+/**
+ * Cài đặt đã kéo: dòng tenant + dòng kho của chi nhánh (kho bán / kho quà / kho lỗi KTL như cầu nối #62 ghi: cột bad_warehouse + payload.badWarehouse).
+ * $bad === false → kế toán chưa trả trường kho lỗi (payload không có badWarehouse). $bad_issue: lý do kế toán báo khai sai.
+ */
+$settings = static function ($sale, $gift, $bad, $bad_issue = null) use ($wpdb, $sst, $BR) {
     $wpdb->query("DELETE FROM `{$sst}`");
-    $values = ['returnDays' => 3] + ($bad !== null ? ['returnBadWarehouses' => [$BR . '=' . $bad]] : []);
     $wpdb->insert($sst, ['source_code' => 'KHOT|pos', 'tenant_ref' => 'KHOT', 'scope_type' => 'tenant', 'setting_group' => 'pos', 'return_days' => 3, 'return_cross_shop' => 1,
-        'features' => wp_json_encode(['manualPromoAll' => true]), 'payload' => wp_json_encode(['values' => $values])]);
+        'features' => wp_json_encode(['manualPromoAll' => true]), 'payload' => wp_json_encode(['values' => ['returnDays' => 3]])]);
     if ($sale !== null) {
+        $payload = ['branch' => $BR, 'saleWarehouse' => $sale, 'giftWarehouse' => $gift, 'issue' => null] + ($bad !== false ? ['badWarehouse' => $bad, 'badIssue' => $bad_issue] : []);
         $wpdb->insert($sst, ['source_code' => 'KHOT|gift:' . $BR, 'tenant_ref' => 'KHOT', 'scope_type' => 'branch', 'branch_code' => $BR, 'setting_group' => 'gift_warehouse',
-            'sale_warehouse' => $sale, 'gift_warehouse' => $gift]);
+            'sale_warehouse' => $sale, 'gift_warehouse' => $gift, 'bad_warehouse' => $bad === false ? null : $bad, 'bad_issue' => $bad_issue, 'payload' => wp_json_encode($payload)]);
     }
 };
 $zones = static function (array $codes) use ($wpdb, $zt) {
@@ -129,8 +132,8 @@ try {
     check('local một kho: tồn SP1 = 44, quà = 44 (như cũ)', $stock('G5T-SP1') === 44.0 && $stock('G5T-SP1', 'gift') === 44.0);
     $zones(['08CC', '08-KM', '08-XL']);
     check('local, bảng phân kho mẫu cũ chưa chép từ kế toán (không có kho bán) → không coi là nhiều kho', TGS_POS_Doc_Lap_Rest::warehouse_scope($SITE) === null);
-    $settings(null, null, 'KTLX');
-    check('local, chưa kéo kho bán (không có dòng kho của chi nhánh) → như cũ dù có kho lỗi', TGS_POS_Doc_Lap_Rest::warehouse_scope($SITE) === null && $stock('G5T-SP1') === 44.0);
+    $settings(null, null, null);
+    check('local, chưa kéo kho bán (không có dòng kho của chi nhánh) → như cũ', TGS_POS_Doc_Lap_Rest::warehouse_scope($SITE) === null && $stock('G5T-SP1') === 44.0);
     $settings('KBX', null, null);
     $zones(['KBX']);
     [$st, $d] = $sell(7002, [$sale_line(45)], 45 * 108000);
@@ -185,6 +188,26 @@ try {
         return g5_rest('POST', '/pos/returns', ['id' => $id($rid), 'orderId' => $oid, 'lines' => $lines, 'refundMethod' => 'TM', 'reason' => 'thử nhiều kho'],
             ['X-Device-Id' => 'MAY-1', 'Idempotency-Key' => 'r-' . $rid]);
     };
+    // Kho lỗi KTL: chỉ lấy kho cầu nối đã kéo, phải là kho đang dùng của shop và khác kho bán (bộ lọc tạm đã bỏ).
+    $bad_try = static function ($n) use ($ret, $id) { return $ret($n, $id(7012), [['lineId' => 'l1', 'qty' => 1, 'condition' => 'bad']]); };
+    $settings('KBX', 'KKMX', false);
+    add_filter('tgs_pos_local_bad_warehouse', $kf = static function () { return 'KTLX'; });
+    [$st, $d] = $bad_try(7030);
+    remove_filter('tgs_pos_local_bad_warehouse', $kf);
+    check('kế toán chưa trả kho lỗi → trả hàng lỗi 422 POS_RETURN_NO_BAD_WAREHOUSE; bộ lọc tgs_pos_local_bad_warehouse KHÔNG còn tác dụng',
+        $st === 422 && ($d['error']['details']['reason'] ?? '') === 'POS_RETURN_NO_BAD_WAREHOUSE', "$st " . wp_json_encode($d));
+    $settings('KBX', 'KKMX', null, 'Kho KTL9 không thuộc chi nhánh');
+    [$st, $d] = $bad_try(7031);
+    check('kế toán báo kho lỗi khai sai (null + lý do) → 422, câu báo kèm lý do của kế toán', $st === 422 && strpos((string) ($d['message'] ?? ''), 'Kho KTL9 không thuộc chi nhánh') !== false, "$st " . wp_json_encode($d));
+    $settings('KBX', 'KKMX', 'KTL-LA');
+    [$st, $d] = $bad_try(7032);
+    check('kho lỗi không có trong danh mục kho đang dùng của shop → 422 kèm lý do', $st === 422 && strpos((string) ($d['message'] ?? ''), 'không có trong danh mục kho') !== false, "$st " . wp_json_encode($d));
+    $settings('KBX', 'KKMX', 'kbx');
+    [$st, $d] = $bad_try(7033);
+    check('kho lỗi trùng kho bán → 422 kèm lý do', $st === 422 && strpos((string) ($d['message'] ?? ''), 'là kho bán mặc định') !== false, "$st " . wp_json_encode($d));
+    $settings('KBX', 'KKMX', 'ktlx');
+    [$st, $d] = g5_rest('GET', '/pos/orders/' . $id(7012) . '/returnable');
+    check('kho lỗi đã kéo, đang dùng (khác hoa thường) → returnable báo kho lỗi KTLX (mã như bảng phân kho)', $st === 200 && ($d['data']['badWarehouse'] ?? '') === 'KTLX', "$st " . wp_json_encode($d['data']['badWarehouse'] ?? $d));
     [$st, $d] = $ret(7020, $id(7012), [['lineId' => 'l1', 'qty' => 1, 'condition' => 'bad']]);
     check('hoàn 1 SP1 hàng lỗi → 201, dòng về kho KTLX', $st === 201 && ($d['data']['lines'][0]['warehouseCode'] ?? '') === 'KTLX', "$st " . wp_json_encode($d));
     check('hoàn hàng lỗi: tồn bán KHÔNG tăng (0), KTLX 5', $stock('G5T-SP1') === 0.0 && $zone_sum('G5T-SP1', 'KTLX') === 5.0, [$stock('G5T-SP1'), $zone_sum('G5T-SP1', 'KTLX')]);

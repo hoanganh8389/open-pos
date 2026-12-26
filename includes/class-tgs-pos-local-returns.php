@@ -169,30 +169,33 @@ final class TGS_POS_Local_Returns
     }
 
     /**
-     * Mã kho hàng lỗi (KTL) đã khai cho shop ('' = chưa khai), chưa kiểm. [2026-12-26 Võ Hoàng] Tách khỏi bad_warehouse() để tính tồn nhiều kho
-     * (TGS_POS_Doc_Lap_Rest::warehouse_scope) biết shop có kho lỗi — kho lỗi không bao giờ vào tồn bán (đóng góp)
+     * Mã kho hàng lỗi (KTL) cầu nối đã kéo cho shop ('' = chưa có), chưa kiểm. Dùng để tính tồn nhiều kho (TGS_POS_Doc_Lap_Rest::warehouse_scope:
+     * kho lỗi không bao giờ vào tồn bán).
+     * [2026-12-26 Võ Hoàng] Nguồn duy nhất: kho KTL cầu nối kéo từ /m/pos/gift-warehouse (TGS_POS_Doc_Lap_Rest::pulled_bad_warehouse).
+     * Bỏ đường returnBadWarehouses trong payload BH17 (cầu nối không giữ khoá này) và bộ lọc tạm tgs_pos_local_bad_warehouse (đóng góp)
      */
     public static function bad_warehouse_code($branch)
     {
-        $code = '';
-        if (class_exists('TGS_POS_Doc_Lap_Rest')) {
-            [$tenant] = TGS_POS_Doc_Lap_Rest::sale_setting_rows($branch);
-            $payload = $tenant ? json_decode((string) ($tenant['payload'] ?? ''), true) : null;
-            foreach ((array) ($payload['values']['returnBadWarehouses'] ?? []) as $x) {
-                if (is_string($x) && ($i = strpos($x, '=')) > 0 && strcasecmp(trim(substr($x, 0, $i)), (string) $branch) === 0) $code = trim(substr($x, $i + 1));
-            }
-        }
-        return trim((string) apply_filters('tgs_pos_local_bad_warehouse', $code, $branch));
+        if (!class_exists('TGS_POS_Doc_Lap_Rest') || !method_exists('TGS_POS_Doc_Lap_Rest', 'pulled_bad_warehouse')) return '';
+        return (string) (TGS_POS_Doc_Lap_Rest::pulled_bad_warehouse($branch)['code'] ?? '');
     }
 
-    /** Kho hàng lỗi (KTL) của shop từ Cài đặt bán hàng đã kéo về (returnBadWarehouses "CN=KHO"): mã hoặc null + lý do. */
+    /**
+     * Kho hàng lỗi (KTL) của shop: ['code' => mã] hoặc ['code' => null, 'issue' => lý do]. [2026-12-26 Võ Hoàng] Kiểm trước khi cho trả hàng lỗi:
+     * kế toán báo khai sai (issue) → chặn kèm lý do của kế toán; mã phải là kho ĐANG DÙNG của shop (bảng phân kho chép từ kế toán) và khác kho
+     * bán. Chưa kéo được → null (trả hàng lỗi bị chặn như trước, có câu báo) (đóng góp)
+     */
     public static function bad_warehouse($branch)
     {
-        $code = self::bad_warehouse_code($branch);
-        if ($code === '') return ['code' => null];
+        $pulled = class_exists('TGS_POS_Doc_Lap_Rest') && method_exists('TGS_POS_Doc_Lap_Rest', 'pulled_bad_warehouse')
+            ? TGS_POS_Doc_Lap_Rest::pulled_bad_warehouse($branch) : ['code' => null, 'issue' => null, 'pulled' => false];
+        $code = (string) ($pulled['code'] ?? '');
+        if ($code === '') return !empty($pulled['issue']) ? ['code' => null, 'issue' => (string) $pulled['issue']] : ['code' => null];
         $set = class_exists('TGS_POS_Doc_Lap_Rest') ? TGS_POS_Doc_Lap_Rest::sale_setting_bootstrap($branch) : [];
-        if ($code === (string) ($set['warehouses']['sale'] ?? '')) return ['code' => null, 'issue' => 'kho ' . $code . ' là kho bán mặc định'];
-        return ['code' => $code];
+        if (strcasecmp($code, (string) ($set['warehouses']['sale'] ?? '')) === 0) return ['code' => null, 'issue' => 'kho ' . $code . ' là kho bán mặc định'];
+        $zones = TGS_POS_Doc_Lap_Rest::active_zones();
+        if (!isset($zones[strtoupper($code)])) return ['code' => null, 'issue' => 'kho ' . $code . ' không có trong danh mục kho đang dùng của cửa hàng'];
+        return ['code' => $zones[strtoupper($code)]];
     }
 
     /** Đầu vào luật (ReturnRuleInput) cho một đơn gốc WP. */

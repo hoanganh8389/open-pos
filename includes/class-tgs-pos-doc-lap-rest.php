@@ -660,6 +660,60 @@ final class TGS_POS_Doc_Lap_Rest
     }
 
     /**
+     * [2026-12-26 Võ Hoàng] Kho hàng lỗi (KTL) của chi nhánh mà cầu nối đã kéo từ /m/pos/gift-warehouse (open-ketoan-bridge #62: cột
+     * bad_warehouse / bad_issue của dòng `<tenant>|gift:<chi nhánh>`, payload.badWarehouse có mặt = đã kéo được trường này). Chỉ đọc bảng,
+     * không gọi lớp cầu nối (P-0). Bảng / cột chưa có, hoặc kế toán chưa trả trường → pulled=false (đóng góp)
+     *
+     * @return array{code: string|null, issue: string|null, pulled: bool}
+     */
+    public static function pulled_bad_warehouse($branch)
+    {
+        global $wpdb;
+        $none = ['code' => null, 'issue' => null, 'pulled' => false];
+        $t = $wpdb->base_prefix . 'tgs_acc_md_sale_setting';
+        if ((string) $branch === '' || !self::table_exists($t)) {
+            return $none;
+        }
+        $cols = array_flip(array_map('strval', (array) $wpdb->get_col("SHOW COLUMNS FROM `{$t}`")));
+        if (!isset($cols['bad_warehouse'], $cols['bad_issue'], $cols['payload'], $cols['source_code'])) {
+            return $none;
+        }
+        $keep = [self::$fallbacks, self::$sources];
+        [, $gift] = self::sale_setting_rows($branch);
+        [self::$fallbacks, self::$sources] = $keep;
+        if (!$gift || (string) ($gift['source_code'] ?? '') === '') {
+            return $none;
+        }
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $r = $wpdb->get_row($wpdb->prepare("SELECT bad_warehouse, bad_issue, payload FROM `{$t}` WHERE source = 'ketoan' AND source_code = %s AND is_deleted = 0",
+            (string) $gift['source_code']), ARRAY_A);
+        $p = $r ? json_decode((string) $r['payload'], true) : null;
+        if (!$r || !is_array($p) || !array_key_exists('badWarehouse', $p)) {
+            return $none;
+        }
+        $code = is_string($r['bad_warehouse']) ? trim($r['bad_warehouse']) : '';
+        $issue = is_string($r['bad_issue']) ? trim($r['bad_issue']) : '';
+        return ['code' => $code !== '' ? $code : null, 'issue' => $issue !== '' ? $issue : null, 'pulled' => true];
+    }
+
+    /** Mã kho đang dùng của shop (bảng phân kho {prefix}local_warehouse_zone, cầu nối chép từ kế toán): mã viết hoa => mã. Bảng chưa có → []. */
+    public static function active_zones($blog_id = null)
+    {
+        global $wpdb;
+        $zt = $wpdb->get_blog_prefix((int) ($blog_id ?: get_current_blog_id())) . 'local_warehouse_zone';
+        if (!self::table_exists($zt)) {
+            return [];
+        }
+        $out = [];
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        foreach ((array) $wpdb->get_col("SELECT zone_code FROM `{$zt}` WHERE is_deleted = 0 OR is_deleted IS NULL") as $z) {
+            $z = trim((string) $z);
+            if ($z !== '') $out[strtoupper($z)] = $z;
+        }
+        return $out;
+    }
+
+    /**
      * [2026-12-26 Võ Hoàng] Mã kho bán của shop đang mở theo cài đặt BH17 đã kéo (dòng kho của chi nhánh); '' khi chưa kéo / chưa có mã chi
      * nhánh. Chỉ đọc, không đổi nguồn / cờ dự phòng của yêu cầu đang chạy. Dùng ghi kho bán lên dòng bán của đơn kế toán chép về (đóng góp)
      */
