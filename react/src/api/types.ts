@@ -44,6 +44,8 @@ export type OrderLineDraft = S['OrderLineDraft'] & { zBill?: boolean }
 export type PaymentDraft = S['PaymentDraft']
 export type OrderDraft = S['OrderDraft']
 export type OrderLine = S['OrderLine']
+/** NT-BH-144: bộ combo giá cố định của dòng (in bill "Combo <tên> × n"). */
+export type LineCombo = S['LineCombo']
 export type Order = S['Order']
 export type OrderStatus = Order['status']
 export type CreateOrderResult = S['CreateOrderResult']

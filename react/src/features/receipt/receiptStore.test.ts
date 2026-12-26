@@ -23,7 +23,7 @@ describe('bill: logo + website BH17 (NT-BH-113)', () => {
       expect(m.store.logoUrl).toBeUndefined()
       expect(m.store.lines[0]).toBe('1900 636605  |  thegioisua.com')
       expect(m.footer.flat()).toContain('Hotline: 1900 636605')
-      expect(m.summary.map((r) => r.label)).toContain('Trong đó thuế GTGT')
+      expect(m.summary.at(-1)?.label).toBe('TỔNG THANH TOÁN') // chốt 26/12: thuế theo thuế suất in trên, tổng ở dưới cùng
       expect(renderReceiptHtml(m)).not.toContain('r-logo')
     }
   })
