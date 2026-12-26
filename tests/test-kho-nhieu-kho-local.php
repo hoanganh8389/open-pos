@@ -16,7 +16,8 @@ if (PHP_SAPI !== 'cli') exit;
  *   - shop local nhiều kho: bán SP1 33 (KTL, KKM, kho phụ không bán), quà SP1 7 (chỉ KKM, không cờ dự phòng);
  *   - ghi đơn: dòng quà so tồn KKM, dòng bán so tồn kho bán (trước đây cộng gộp → lọt), dòng ghi sổ đúng kho đã so (mã máy gửi sai → sửa);
  *   - hoàn hàng lỗi → dòng KTLX, tồn bán KHÔNG tăng; hoàn hàng tốt → tồn bán tăng;
- *   - quay về: chuyển shop về ketoan → cộng cả shop như cũ, sổ không xoá.
+ *   - quay về: chuyển shop về ketoan → cộng cả shop như cũ, sổ không xoá;
+ *   - đơn kế toán chép về (pos.order.recorded, shop ketoan): dòng bán không mang kho ghi kho bán đã kéo, dòng quà giữ KKM; chưa kéo kho bán → như cũ.
  */
 require __DIR__ . '/g5-test-lib.php';
 
@@ -193,7 +194,48 @@ try {
 
     /* ---------------- quay về: chuyển shop về ketoan ---------------- */
     g5_mode($SITE, 'ketoan');
+
     check('quay về ketoan: tồn cộng cả shop như cũ (sổ giữ nguyên) = 44 − 2 − 3 − 35 + 3 = 7', $stock('G5T-SP1') === 7.0, $stock('G5T-SP1'));
+
+    /* ---------------- đơn kế toán chép về (shop ketoan): dòng bán ghi kho bán ---------------- */
+    if (method_exists('TGS_POS_Doc_Lap_Rest', 'sale_warehouse')) {
+        $kev = static function (array $order, $version = 1) use ($BR) {
+            $evt = ['id' => wp_generate_uuid4(), 'type' => 'pos.order.recorded', 'version' => 1, 'tenantId' => 't', 'occurredAt' => gmdate('c'), 'subject' => 'pos.order.recorded',
+                'data' => ['branchCode' => $BR, 'version' => $version, 'docKey' => 'pos-order:' . $order['id'], 'order' => $order, 'cashier' => ['name' => '']]];
+            $body = wp_json_encode($evt, JSON_UNESCAPED_UNICODE);
+            $r = new WP_REST_Request('POST', '/tgs-pos/v1/ketoan-events');
+            $r->set_header('content-type', 'application/json');
+            $r->set_header('bizcity_signature', TGS_POS_Ketoan_Events::sign((string) time(), $body));
+            $r->set_body($body);
+            $res = rest_do_request($r);
+            return [$res->get_status(), (array) $res->get_data()];
+        };
+        $korder = static function ($n, array $lines) {
+            $total = 0;
+            foreach ($lines as $l) $total += (int) $l['amount'];
+            return ['id' => sprintf('a5e%05d-0000-4000-8000-000000000000', $n), 'code' => 'G5T-KT' . $n, 'status' => 'completed', 'businessDate' => current_time('Y-m-d'), 'createdAt' => gmdate('c'),
+                'lines' => $lines, 'subtotal' => $total, 'taxTotal' => 0, 'total' => $total, 'payment' => ['mode' => 'TM'], 'saleSource' => ''];
+        };
+        $kl = static function ($id, $qty, array $over = []) { return array_merge(['lineId' => $id, 'sku' => 'G5T-SP1', 'unitName' => 'Hộp', 'unitQty' => $qty, 'unitRatio' => 1, 'unitPrice' => 108000, 'taxRate' => 8,
+            'amount' => 100000 * $qty, 'taxAmount' => 8000 * $qty, 'promotions' => []], $over); };
+        $before = $stock('G5T-SP1');
+        check('sale_warehouse(): kho bán đã kéo = KBX', TGS_POS_Doc_Lap_Rest::sale_warehouse() === 'KBX');
+        wp_set_current_user(1);
+        [$st, $d] = $kev($korder(7100, [$kl('l1', 2), $kl('l2', 1, ['warehouseCode' => 'KBX']), $kl('q1', 1, ['isGift' => true, 'warehouseCode' => 'KKMX', 'amount' => 0, 'taxAmount' => 0, 'unitPrice' => 0])]));
+        $kz = (array) $wpdb->get_results($wpdb->prepare("SELECT li.local_ledger_item_gift_type AS g, li.local_ledger_item_warehouse_zone AS zone FROM {$wpdb->prefix}tgs_pos_mirror s
+            JOIN {$wpdb->prefix}local_ledger_item li ON li.local_ledger_id = s.ledger_id WHERE s.pg_id = %s AND s.role = 'export' ORDER BY li.local_ledger_item_id", $id(7100)), ARRAY_A);
+        check('đơn kế toán chép về: dòng bán không mang kho → KBX, dòng bán có KBX giữ, dòng quà KKMX giữ', $st === 200 && ($d['status'] ?? '') === 'applied' && count($kz) === 3
+            && $kz[0]['zone'] === 'KBX' && $kz[1]['zone'] === 'KBX' && $kz[2]['zone'] === 'KKMX', [$st, $d, $kz]);
+        check('shop ketoan: tồn cộng cả shop vẫn như cũ (trừ đúng 4 hộp)', $stock('G5T-SP1') === $before - 4.0, [$before, $stock('G5T-SP1')]);
+        $settings(null, null, null);
+        check('chưa kéo kho bán → sale_warehouse() rỗng', TGS_POS_Doc_Lap_Rest::sale_warehouse() === '');
+        [$st, $d] = $kev($korder(7101, [$kl('l1', 1)]));
+        $kz = (array) $wpdb->get_col($wpdb->prepare("SELECT li.local_ledger_item_warehouse_zone FROM {$wpdb->prefix}tgs_pos_mirror s JOIN {$wpdb->prefix}local_ledger_item li
+            ON li.local_ledger_id = s.ledger_id WHERE s.pg_id = %s AND s.role = 'export'", $id(7101)));
+        check('chưa kéo kho bán: dòng bán chép về không ghi kho (như cũ)', $st === 200 && count($kz) === 1 && $kz[0] === null, [$st, $d, $kz]);
+        $settings('KBX', 'KKMX', 'KTLX');
+        wp_set_current_user($staff);
+    }
 } finally {
     g5_cleanup_shop();
     $wpdb->query("DROP TABLE IF EXISTS `{$sst}`");
