@@ -38,6 +38,14 @@ try {
     [$st] = req(['current' => 'x', 'next' => 'y']);
     check('chưa đăng nhập → 401', $st === 401, (string) $st);
 
+    // [2026-12-31 Võ Hoàng] Gộp main→dev: cổng chung TGS_POS_Rest_Guard chặn mọi route tgs-pos/v1 với người không được dùng POS ở site
+    // (người đăng ký → 403 POS-AUTH-FORBIDDEN_SITE). Người dùng tạm cần vai trò trên mức người đăng ký như nhân viên POS thật.
+    wp_set_current_user($uid);
+    [$st, $b] = req(['current' => 'cu-123456', 'next' => 'moi-12345']);
+    check('người đăng ký (không được dùng POS ở site) → 403 POS-AUTH-FORBIDDEN_SITE, không đổi', $st === 403 && ($b['code'] ?? '') === 'POS-AUTH-FORBIDDEN_SITE' && wp_check_password('cu-123456', get_userdata($uid)->user_pass, $uid), $st . ' ' . json_encode($b));
+    (new WP_User($uid))->set_role('editor');
+    clean_user_cache($uid);
+    wp_set_current_user(0);
     wp_set_current_user($uid);
     $sessions = WP_Session_Tokens::get_instance($uid);
     $exp = time() + 14 * DAY_IN_SECONDS;

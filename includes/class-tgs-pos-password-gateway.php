@@ -45,6 +45,8 @@ final class TGS_POS_Password_Gateway
     public static function can_use()
     {
         if (!is_user_logged_in()) return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
+        // [2026-12-31 Võ Hoàng] Gộp main→dev: lớp thứ hai cùng luật cổng chung TGS_POS_Rest_Guard (đã chặn trước ở rest_request_before_callbacks) — SEC-01/02/03/07
+        if (class_exists('TGS_POS_Rest_Guard') && ($denied = TGS_POS_Rest_Guard::site_denied())) return $denied;
         return true;
     }
 
