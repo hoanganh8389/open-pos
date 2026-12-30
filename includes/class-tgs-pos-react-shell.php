@@ -1175,8 +1175,11 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
        mở màn bán (bán dự phòng). Quản trị của từng shop cũng đổi được ở Quản trị → POS → Nối kế toán.</p>
     <p>Cột <b>Đã từng nối kế toán</b>: lần đầu máy bán thấy shop đã nối thì ghi dấu; từ đó shop luôn mở màn bán (cầu nối tắt / mất cấu hình
        → bán dự phòng), không bị chặn. Chỉ xoá dấu khi shop bị nối nhầm.</p>
-    <p>[24/12/2026] Cột <b>Nguồn ghi đơn</b> (mặc định Kế toán): Website (local) = website ghi gốc đơn bán, gửi kế toán qua hộp thư đi,
-       chỉ tiền mặt, không voucher / điểm (trước G8). Chỉ đổi được khi cửa hàng không có ca đang mở; mỗi lần đổi ghi nhật ký.</p>
+    <?php // [2026-12-31 Võ Hoàng] cập nhật chữ chế độ local theo đã làm (G7, G8, G9a); voucher / điểm chờ G10, hàng chờ hoá đơn G9c (đóng góp) ?>
+    <p>[24/12/2026] Cột <b>Nguồn ghi đơn</b> (mặc định Kế toán): Website (local) = website ghi gốc đơn bán, gửi kế toán qua hộp thư đi.
+       Ở chế độ local đã bán được: tiền mặt, chuyển khoản QR, nhiều hình thức trong một đơn, khách hàng, hoàn / đổi hàng, khuyến mãi.
+       <b>Voucher và đổi điểm bị chặn tới G10</b>; hàng chờ hoá đơn (G9c) chưa làm. Chỉ đổi được khi cửa hàng không có ca đang mở;
+       mỗi lần đổi ghi nhật ký. Quản lý xem hộp thư và đối soát ở màn bán → Thiết lập → Hộp thư và đối soát.</p>
     <?php if (isset($_GET['tgs_saved'])) : ?><div class="notice notice-success"><p>Đã lưu.</p></div><?php endif; ?>
     <?php $source_error = isset($_GET['tgs_source_error']) ? sanitize_key(wp_unslash($_GET['tgs_source_error'])) : ''; ?>
     <?php if ($source_error !== '') : ?><div class="notice notice-error"><p><?php echo esc_html(self::source_mode_error_text($source_error)); ?></p></div><?php endif; ?>

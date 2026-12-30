@@ -506,7 +506,7 @@ Chạy trên máy local và UAT, bản gộp dev mới nhất, dựng `build:hyb
 - [ ] 1.1 Chặn kế toán trong `hosts`, F5 đầu ngày: màn bán mở, có danh mục, giá `SUA400` = 216.000đ.
 - [ ] 1.2 Bán giỏ chuẩn tiền mặt 648.000đ: bill số `P201`, có quà `BINH01` (KM tính tại máy), tồn `SUA400` còn 17, `BINH01` còn 4.
 - [ ] 1.3 Bán chuyển khoản QR và nhiều hình thức: ghi `local_ledger`, outbox có dòng `pending`.
-- [ ] 1.4 Hoàn 1 hộp của đơn 1.2: phiếu hoàn ghi WP, tồn lên 18.
+- [ ] 1.4 Hoàn 1 hộp của đơn 1.2, **trả kèm quà theo luật Core** (hoàn hàng mua thì quà `BINH01` đi kèm cũng trả về): phiếu hoàn ghi WP, tồn `SUA400` lên **14** (sau 1.2 + các đơn 1.3, cộng 1 hộp hoàn). <!-- [2026-12-31 Võ Hoàng] sửa theo diễn tập 30/12: hoàn CN01.BW00001 216.000đ, tồn 14 (bản cũ ghi 18 là quên các đơn 1.3 và quà) (đóng góp) -->
 - [ ] 1.5 Tạo khách mới `0912345678` lúc kế toán tắt: tạo được, mã = SĐT.
 - [ ] 1.6 Khách `0987654321` đưa `VC50K` hoặc đổi 200 điểm: bị chặn, câu báo "Voucher/điểm cần kết nối kế toán", đơn vẫn bán được không voucher.
 - [ ] 1.7 Chốt ca được; số tiền ca = tổng đơn tiền mặt.
