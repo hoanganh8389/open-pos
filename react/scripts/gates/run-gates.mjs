@@ -35,6 +35,8 @@ function composed(ctx) {
       [ctx.php, ['-n', '../tests/test-km-mau.php']],
       // G8 — cổng hoàn / đổi: luật trả của kế toán PHP == TS (tests/golden-carts/tra-mau.json).
       [ctx.php, ['-n', '../tests/test-tra-mau.php']],
+      // G7 — cổng bill Z: luật gắn / tách bill Z của kế toán PHP == TS (tests/golden-carts/z-mau.json).
+      [ctx.php, ['-n', '../tests/test-z-mau.php']],
       [ctx.php, ['-n', '../tests/test-legacy-route-parity.php']],
     ],
     cwd: react,

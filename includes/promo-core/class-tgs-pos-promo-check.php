@@ -183,6 +183,58 @@ final class TGS_POS_Promo_Check
         return null;
     }
 
+    // [2026-12-30 Võ Hoàng] G7 — khoá quà Z (bill Z) như checkGifts của kế toán: tính lại quà đúng bản chương trình trên đơn (đóng góp)
+    /**
+     * Khoá "<chương trình>|<mã quà>" của quà bỏ tích Xuất VAT mà luật Core tính ra cho đúng giỏ — như checkGifts + zGiftKeysOf của kế toán
+     * (modules/pos/api/gift-check.ts): dòng kiểm = checkLinesOfDraft (SL × unitRatio của dòng nháp, giá ÷ unitRatio làm tròn 4 số); không có quà theo chương trình → [];
+     * không có hàng mua → null (không kết luận); policies = mã các chương trình có quà (≤ 50, kèm bản trên đơn); giftChoice = mã quà trên đơn.
+     * Như kế toán: không gửi loại kênh, không mã giảm giá. Luật lỗi → null.
+     * @param array $ctx branch, docDate, channel, at, availability
+     * @return string[]|null
+     */
+    public static function z_gift_keys(array $draft, array $defs, array $ctx)
+    {
+        $sent = [];
+        $buy = [];
+        foreach ((array) ($draft['lines'] ?? []) as $l) {
+            if (!is_array($l)) continue;
+            // Như kế toán checkLinesOfDraft: tỉ lệ = unitRatio của dòng nháp (máy bán không gửi → 1), không phải tỉ lệ ĐVT của danh mục.
+            $r = isset($l['unitRatio']) && is_numeric($l['unitRatio']) && (float) $l['unitRatio'] > 0 ? (float) $l['unitRatio'] : 1.0;
+            $qty = self::r4((float) ($l['unitQty'] ?? 0) * $r);
+            if (!empty($l['isGift'])) {
+                if (self::is_program_gift($l) && $qty > 0) $sent[(string) $l['policyRef']['key']][(string) $l['sku']] = true;
+                continue;
+            }
+            if ($qty > 0) $buy[] = ['lineKey' => (string) $l['lineId'], 'sku' => (string) $l['sku'], 'qty' => $qty, 'price' => max(0, self::r4((float) ($l['clientUnitPrice'] ?? 0) / $r))];
+        }
+        if (!$sent) return [];
+        if (!$buy) return null;
+        $versions = [];
+        foreach ((array) ($draft['policyRefs'] ?? []) as $p) {
+            if (is_array($p) && is_string($p['key'] ?? null) && !empty($p['version'])) $versions[$p['key']] = (int) $p['version'];
+        }
+        $choice = [];
+        $pol = [];
+        foreach (array_slice(array_keys($sent), 0, 50) as $k) {
+            $k = (string) $k;
+            $pol[] = isset($versions[$k]) ? ['key' => $k, 'version' => $versions[$k]] : ['key' => $k];
+        }
+        foreach ($sent as $k => $m) { $s = array_map('strval', array_keys($m)); sort($s, SORT_STRING); $choice[(string) $k] = $s; }
+        $req = ['docDate' => (string) $ctx['docDate'], 'branchCode' => (string) $ctx['branch'], 'lines' => $buy, 'orderType' => 'retail', 'policies' => $pol, 'giftChoice' => $choice];
+        if (!empty($ctx['channel'])) $req['channel'] = (string) $ctx['channel'];
+        if (!empty($ctx['at'])) $req['at'] = $ctx['at'];
+        $av = (array) ($ctx['availability'] ?? []);
+        try {
+            $ev = TGS_POS_Promo_Core::evaluate_policies($defs, $req, ['availability' => static function ($def) use ($av) {
+                $k = is_array($def) ? ($def['policyKey'] ?? '') : '';
+                return $av[$k] ?? [];
+            }]);
+        } catch (Throwable $e) {
+            return null; // như kế toán: luật không tính được → không gắn thêm, không chặn bán
+        }
+        return class_exists('TGS_POS_Bill_Z') ? TGS_POS_Bill_Z::z_gift_keys_of((array) ($ev['gifts'] ?? [])) : [];
+    }
+
     /** giftOverOf của Core (modules/pos/api/domain/gift-check.ts): quà gửi theo chương trình × mã (ĐVT nhỏ nhất) so với Core tính lại. */
     public static function gift_over(array $gifts, array $ratio, array $ev)
     {

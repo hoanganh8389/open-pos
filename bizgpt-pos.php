@@ -328,6 +328,7 @@ if (file_exists($react_shell_file)) {
     // [2026-12-24 Võ Hoàng] G5 — luật kiểm đơn (hàm thuần, bản PHP của pos-core orderRules.ts; bộ giỏ mẫu tests/golden-carts) (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-order-rules.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-return-rules.php'; // G8: luật hoàn / đổi của kế toán (shop local)
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-bill-z.php'; // [2026-12-30 Võ Hoàng] G7: luật bill Z của kế toán (shop local), bản PHP của pos-core billZ.ts (đóng góp)
     // [2026-12-24 Võ Hoàng] G5 — nền ghi gốc cho shop nguồn `local` (cổng quyền, bảng) + WP cấp số phiếu bán theo dải 200 số / máy (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-api.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-sequence.php';

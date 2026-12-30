@@ -28,8 +28,9 @@ export const WP_POS_BASE: string = `${(BOOT?.wpRest ?? '/wp-json/').replace(/\/?
 
 // [2026-12-25 Võ Hoàng] G7 — khuyến mãi tại chỗ: chương trình BH18 đã kéo về + hạn mức số lượng đọc ở WP (đóng góp)
 // [2026-12-25 Võ Hoàng] G8 — tra / kiểm khách theo SĐT ở WP (sổ khách shop + danh bạ mạng) khi nguồn `local` (đóng góp)
+// [2026-12-30 Võ Hoàng] G7 — lượt còn của chương trình (GET /pos/promo/quota, NT-BH-025) hỏi WP: lượt đơn WP chưa lên kế toán vẫn được đếm (đóng góp)
 // [2026-12-25 Võ Hoàng] G8 — hoàn / đổi đơn gốc WP: tra đơn theo mã, phần còn trả được, phiếu trả, yêu cầu trả quá hạn, đổi hàng đi WP (đóng góp)
-const LOCAL_GET = new Set(['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/customers/lookup', '/pos/customers/check', '/pos/shifts/current', '/pos/promotions', '/pos/promo/limits', '/pos/orders/lookup'])
+const LOCAL_GET = new Set(['/pos/bootstrap', '/pos/catalog/snapshot', '/pos/catalog/search', '/pos/stock', '/pos/customers', '/pos/customers/lookup', '/pos/customers/check', '/pos/shifts/current', '/pos/promotions', '/pos/promo/limits', '/pos/promo/quota', '/pos/orders/lookup'])
 const LOCAL_GET_PATTERNS = [/^\/pos\/orders\/[A-Za-z0-9._:-]{1,64}\/returnable$/]
 const LOCAL_POST = new Set(['/pos/orders', '/pos/sequences/reserve', '/pos/shifts/open', '/pos/shifts/close', '/pos/returns', '/pos/return-approvals', '/pos/exchanges'])
 // [2026-12-25 Võ Hoàng] G8 — đơn QR chờ tiền của shop `local` nằm ở WP: xác nhận đã nhận tiền / tạo mã mới / huỷ đi WP (đóng góp)

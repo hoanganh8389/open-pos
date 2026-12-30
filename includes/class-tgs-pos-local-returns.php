@@ -89,9 +89,12 @@ final class TGS_POS_Local_Returns
     public static function sold_lines(array $order)
     {
         $out = [];
-        foreach ((array) ($order['lines'] ?? []) as $l) {
+        // [2026-12-30 Võ Hoàng] G7 — như kế toán soldLinesOf: dòng bill Z (zBill.lines) vẫn là dòng của chứng từ bán, trả được như dòng quà (đóng góp)
+        $z = [];
+        foreach ((array) ($order['zBill']['lines'] ?? []) as $l) if (is_array($l)) $z[(string) ($l['lineId'] ?? '')] = true;
+        foreach (array_merge((array) ($order['lines'] ?? []), (array) ($order['zBill']['lines'] ?? [])) as $l) {
             if (!is_array($l)) continue;
-            $gift = !empty($l['isGift']);
+            $gift = !empty($l['isGift']) || isset($z[(string) ($l['lineId'] ?? '')]);
             $x = [
                 'lineId' => (string) $l['lineId'], 'sku' => (string) $l['sku'], 'name' => (string) ($l['name'] ?? $l['sku']), 'unitName' => (string) ($l['unitName'] ?? ''),
                 'unitRatio' => isset($l['unitRatio']) ? $l['unitRatio'] + 0 : 1, 'soldQty' => $l['unitQty'] + 0, 'net' => (int) ($l['amount'] ?? 0),
@@ -99,10 +102,10 @@ final class TGS_POS_Local_Returns
                 'itemId' => isset($l['itemId']) && $l['itemId'] !== '' ? (string) $l['itemId'] : null, 'isGift' => $gift,
             ];
             if (isset($l['promotionId'])) $x['promotionId'] = (int) $l['promotionId'];
-            if ($gift && !isset($l['promotionId']) && !empty($l['policyRef']['key']) && is_string($l['policyRef']['key'])) $x['policyKey'] = (string) $l['policyRef']['key'];
+            if (!empty($l['isGift']) && !isset($l['promotionId']) && !empty($l['policyRef']['key']) && is_string($l['policyRef']['key'])) $x['policyKey'] = (string) $l['policyRef']['key'];
             if (self::loyalty_gift($l)) $x['loyaltyGift'] = true;
             if (TGS_POS_Order_Rules::is_manual_gift($l)) $x['manualGift'] = true;
-            if ($gift && !empty($l['giftKey'])) $x['giftKey'] = (string) $l['giftKey'];
+            if (!empty($l['isGift']) && !empty($l['giftKey'])) $x['giftKey'] = (string) $l['giftKey'];
             $out[] = $x;
         }
         return $out;
@@ -151,7 +154,7 @@ final class TGS_POS_Local_Returns
         foreach ($sold as $l) if (!empty($l['isGift']) && empty($l['loyaltyGift']) && !isset($l['promotionId']) && !empty($l['policyKey'])) $keys[$l['policyKey']] = true;
         if (!$keys) return [];
         $want = [];
-        foreach ((array) ($order['lines'] ?? []) as $l) if (!empty($l['isGift']) && !empty($l['policyRef']['key']) && isset($l['policyRef']['version'])) $want[(string) $l['policyRef']['key']] = (int) $l['policyRef']['version'];
+        foreach (array_merge((array) ($order['lines'] ?? []), (array) ($order['zBill']['lines'] ?? [])) as $l) if (is_array($l) && !empty($l['isGift']) && !empty($l['policyRef']['key']) && isset($l['policyRef']['version'])) $want[(string) $l['policyRef']['key']] = (int) $l['policyRef']['version']; // G7: + dòng bill Z
         $out = array_fill_keys(array_keys($keys), null);
         if (!class_exists('TGS_POS_Promo_Store') || !TGS_POS_Promo_Store::has_schema()) return $out;
         global $wpdb;
