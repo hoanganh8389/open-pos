@@ -1,0 +1,135 @@
+# Sổ tay chuyển shop sang chế độ "local" (website ghi đơn gốc)
+
+Dành cho: **quản trị mạng** (người có quyền trang mạng WordPress) và **quản lý cửa hàng**.
+Viết từ buổi diễn tập 30/12/2026 trên máy local (WP tạm + kế toán giả), sau bản sửa PR open-pos #316 và open-ketoan-bridge #74.
+
+> Nói ngắn: shop "ketoan" thì máy bán gửi đơn thẳng cho kế toán. Shop "local" thì **website ghi đơn trước**, rồi website
+> gửi dần sang kế toán qua **hộp thư đi**. Kế toán sập vẫn bán; máy mất mạng vẫn bán tiền mặt bằng số bill website cấp sẵn.
+
+---
+
+## 1. Kiểm trước khi chuyển (quản trị mạng)
+
+Làm hết các dòng dưới, dòng nào chưa đạt thì **chưa chuyển**.
+
+| # | Kiểm gì | Lệnh / chỗ xem | Đạt khi |
+|---|---|---|---|
+| 1 | Shop có mã chi nhánh ở cầu nối | `wp tgs-acc status --shop=<id blog>` | dòng "chi nhánh" ra mã (vd `CN01`), **không** phải "(chưa có)". Thiếu thì quét BH10 lỗi `tgs_ketoan_no_shop`. Sửa: điền mã chi nhánh của site (option `tgs_acc_branch_code` hoặc hằng `TGS_ACC_BRANCH_CODES`). |
+| 2 | Nối được kế toán | `wp tgs-acc connection --shop=<id blog>` | xanh |
+| 3 | Đã kéo danh mục (cron cầu nối), khuyến mãi, **hình thức thanh toán** | `wp tgs-acc masterdata --shop=<id blog>` (khuyến mãi, hạn mức, hình thức thanh toán…) | có hàng, có CTKM, có hình thức (TM/CK/QR…). Thiếu hình thức thì máy chỉ bán được tiền mặt (lỗi `PAYMENT_METHOD_NOT_ALLOWED`). |
+| 4 | Shop nhiều kho đã đặt kho mặc định | màn kho của shop | có kho mặc định |
+| 5 | Bật tài khoản quét BH10 | `wp tgs-pos sweep-account enable --shop=<id blog>` | báo bật, ra tên tài khoản quét |
+| 6 | Không còn ca mở | màn ca trên POS | mọi ca đã chốt (còn ca mở thì trang mạng từ chối đổi) |
+| 7 | Đã giao quyền giảm tay / quà tay (nếu cần) | trang mạng "POS React" → mục vai trò được giảm tay / quà tay | đúng danh sách vai trò (mặc định rỗng = không ai) |
+
+## 2. Các bước chuyển (quản trị mạng)
+
+1. Vào **Quản trị mạng → Cài đặt → POS React** (`settings.php?page=tgs-pos-engine`).
+2. Ở dòng của shop, chọn nguồn ghi đơn **local** → **Lưu**. Thấy "Đã lưu" và nhật ký ghi `ketoan → local` (người, giờ).
+3. Báo thu ngân: mở `/pos/` của shop **khi có mạng**, rồi **F5 một lần** (để trình duyệt lưu sẵn trang bán dùng khi mất mạng).
+4. Mở ca như thường. Bán thử 1 đơn tiền mặt nhỏ, kiểm số bill nối tiếp số cũ của shop (cùng dãy `…BT…`).
+
+**Không chuyển nhiều shop một lúc.** Làm từng shop, theo dõi 1–2 ngày rồi mới làm shop tiếp theo.
+
+## 3. Thu ngân thấy gì
+
+- Bán, in bill, khuyến mãi, quà bill Z, tạo khách, hoàn / đổi, QR: **như cũ**.
+- Ghi nợ: bị chặn (luật TGS: thu đủ, không nợ, không dư) — báo "không cho ghi nợ".
+- Voucher và điểm: **chưa dùng được** ở shop local (báo "voucher không dùng được"). Xem mục 7.
+- Máy mất mạng: hiện dải vàng **"Đang bán mất mạng"** và "Còn N số phiếu dự trữ". Chỉ thu **tiền mặt**. Có mạng lại máy tự gửi bù.
+- Hết số dự trữ khi đang mất mạng: báo "máy đã hết số bill website cấp sẵn: không bán tiếp được". Không in số giả.
+- Hoàn / đổi vượt quyền: chờ người duyệt ở màn **"Duyệt trả / đổi"** của shop.
+
+Lưu ý cho thu ngân:
+- **Không xoá dữ liệu trình duyệt** khi máy còn đơn chưa gửi (dải vàng "Còn đơn mất mạng chưa gửi").
+- Mỗi trình duyệt / hồ sơ trình duyệt mới = một "máy" mới = website giữ thêm 200 số bill cho máy đó. Dùng cố định một trình duyệt.
+- Trả hàng có quà kèm: phải trả cả quà theo tỷ lệ (luật như kế toán). Ví dụ mua 3 hộp được 1 quà, trả 1 hộp thì vẫn phải trả quà
+  (giữ 2 hộp không còn đủ điều kiện quà). Máy báo `POS_GIFT_REQUIRED` nếu thiếu quà.
+
+## 4. Kiểm hằng ngày (quản lý cửa hàng / quản trị mạng)
+
+### 4.1 Hộp thư đi (đơn website gửi sang kế toán)
+
+Xem: `GET /wp-json/tgs-pos/v1/local-outbox` của shop (chưa có màn React riêng; quản trị xem bằng trình duyệt khi đã đăng nhập).
+
+| Trạng thái | Nghĩa | Làm gì |
+|---|---|---|
+| `pending` | vừa ghi, chờ gửi | không cần làm gì, thường hết trong vài phút |
+| `waiting` | kế toán đang sập / khoá kỳ / quá giờ; **không tính lần thử** | chờ kế toán lên lại; tự gửi |
+| `sent` | kế toán đã nhận | xong |
+| `dead` | kế toán từ chối hẳn (dữ liệu sai) | gọi quản trị: xem lý do, sửa rồi bấm gửi lại (`POST /local-outbox/{id}/replay`) |
+
+Cuối ngày mong muốn: **không còn `pending`/`waiting` cũ, `dead` = 0**.
+Muốn gửi ngay: `POST /wp-json/tgs-pos/v1/local-outbox/run`.
+
+### 4.2 Đối soát đêm (tự chạy 02:00 cho ngày hôm trước)
+
+Xem: `GET /wp-json/tgs-pos/v1/local-reconcile`; chạy tay: `POST /wp-json/tgs-pos/v1/local-reconcile/run`.
+Đối soát cũng tự gọi quét BH10 (phiếu bán lập ở kế toán lúc website sập).
+
+| Mã | Nghĩa dễ hiểu | Mức | Làm gì |
+|---|---|---|---|
+| `missing_ledger` | đơn có trong website nhưng thiếu sổ đơn | lỗi | báo kỹ thuật |
+| `orphan_ledger` | sổ đơn có mà website không có đơn | lỗi | báo kỹ thuật |
+| `duplicate_code` | một số bill dùng cho 2 đơn | lỗi nặng | dừng, báo kỹ thuật ngay |
+| `ketoan_code` | đơn website mang số kiểu kế toán (BH/TL…) | lỗi | báo kỹ thuật |
+| `missing_outbox` | đơn chưa có dòng hộp thư → kế toán sẽ không nhận | lỗi | báo kỹ thuật |
+| `outbox_stale` | dòng hộp thư chờ quá lâu | cảnh báo | xem kế toán có sống không, chạy gửi ngay |
+| `outbox_dead` | kế toán từ chối hẳn | lỗi | xem lý do, sửa, gửi lại |
+| `outbox_period_locked` | kỳ kế toán đã khoá, đơn không vào được | cảnh báo | kế toán mở kỳ hoặc quyết hướng xử lý |
+| `unused_codes` | số bill đã giữ cho máy nhưng chưa dùng | **chỉ báo cáo** | không phải lỗi; nhiều quá là do nhiều trình duyệt mới |
+| `code_no_order` | số bill đã ghi dùng nhưng không có đơn | lỗi | báo kỹ thuật |
+| `code_mismatch` | số bill trên đơn khác số đã giữ | lỗi | báo kỹ thuật |
+| `promo_limit_gap` / `promo_limit_over` | số lượt khuyến mãi lệch / vượt hạn mức | cảnh báo / lỗi | báo người lập CTKM |
+| `promo_use_missing` | đơn có khuyến mãi mà thiếu phiếu đếm lượt | lỗi | báo kỹ thuật |
+| `promo_quota_gap` / `promo_quota_over` | hạn mức số lượng quà / hàng giảm lệch / vượt | cảnh báo / lỗi | báo người lập CTKM |
+| `promo_customer_over` / `promo_customer_unchecked` | vượt lượt theo khách / chưa kiểm được lượt theo khách | lỗi / cảnh báo | báo người lập CTKM |
+| `fallback_missing_outbox` | đơn mất mạng gửi bù mà thiếu dòng hộp thư | lỗi | báo kỹ thuật |
+| `offline_flag_rejected` | đơn gắn "bán mất mạng" nhưng máy lại có gọi website trong ±2 phút quanh giờ bán → website đã kiểm chặt như đơn có mạng | cảnh báo | xem có phải thu ngân giả mất mạng không; mất mạng thật dưới 2 phút cũng ra mã này |
+| `offline_review` | đơn mất mạng cần người xem lại | cảnh báo | quản lý xem |
+| `qr_waiting` | đơn QR còn chờ tiền về | cảnh báo | kiểm tiền về, chốt hoặc huỷ đơn |
+
+**Đối soát "ok" = không có mã mức lỗi.** Trong diễn tập, đối soát chỉ báo `offline_flag_rejected` (do mất mạng thử < 2 phút) và `qr_waiting` — đó là đúng thiết kế.
+
+## 5. Xử lý sự cố
+
+### 5.1 Kế toán sập
+- Shop local **vẫn bán bình thường** (đã thử: bán qua giao diện, đơn 201).
+- Hộp thư chuyển `waiting`, không tính lần thử. Kế toán lên lại thì tự gửi (giãn chờ dần; muốn nhanh thì chạy gửi ngay).
+- Sau khi kế toán lên: kiểm hộp thư về 0 `pending/waiting`, `dead` = 0; chạy đối soát.
+
+### 5.2 Website (WP) sập
+1. Shop bán ở kế toán: lập **phiếu bán BH10** trên kế toán như quy trình dự phòng.
+2. Website lên lại: đối soát đêm tự quét BH10 về; muốn ngay thì chạy `wp tgs-acc bh10-sweep --shop=<id blog>`.
+3. Kiểm: lần quét đầu `applied = số phiếu`; quét lại `applied = 0` (không ghi trùng). Tồn kho website trừ theo phiếu.
+4. BH10 **không** vào hộp thư (kế toán đã có) và **không** tính vào ca POS.
+5. Quét lỗi `tgs_ketoan_no_shop` = shop chưa có mã chi nhánh (xem mục 1 dòng 1).
+
+### 5.3 Máy mất mạng
+- Máy bán tiền mặt bằng số bill website cấp sẵn (mỗi máy giữ 200 số, hạn 7 ngày; máy giữ sẵn khoảng 50 số trong trình duyệt và tự xin thêm khi còn dưới 20).
+- Tải lại trang hay mở tab mới vẫn bán được (nếu đã F5 một lần khi có mạng — mục 2 bước 3).
+- Có mạng lại: máy tự gửi bù; mỗi đơn vào website đúng một lần, giữ đúng giờ bán.
+- Đơn mất mạng không dùng được QR / chuyển khoản / voucher / điểm.
+
+### 5.4 Hết dải số
+- Có mạng: máy tự xin dải mới, thu ngân không thấy gì.
+- Đang mất mạng mà hết số: **không bán tiếp được** (không in số giả). Nối mạng lại hoặc dùng máy khác còn số.
+- Báo cáo "Số bill bị thiếu" trong dãy là do số giữ cho máy chưa dùng hết (`unused_codes`), không phải mất đơn.
+
+## 6. Quay về chế độ "ketoan"
+
+1. Chốt mọi ca của shop.
+2. Kiểm hộp thư: không còn `pending` / `waiting` / `dead` (gửi hết hoặc xử lý xong `dead`). Các máy không còn đơn mất mạng chưa gửi.
+3. Chạy đối soát, không còn mã mức lỗi.
+4. Trang mạng **POS React** → chọn nguồn **ketoan** → **Lưu**. Nhật ký ghi `local → ketoan`.
+5. Thu ngân F5 `/pos/`: máy gọi kế toán như trước (trình duyệt tự gỡ trang lưu sẵn của chế độ local).
+6. Đơn đã ghi ở website vẫn còn nguyên; đối soát đêm vẫn chạy cho tới khi hết việc của bảng đơn website.
+
+## 7. Giới hạn đã biết
+
+- **Voucher và điểm** bị chặn ở shop local tới khi làm xong G10.
+- **Hàng chờ hoá đơn (G9c)** chưa làm.
+- **BH10 bán quá tồn**: quét vẫn ghi và tồn website ra âm, **chưa có cờ cảnh báo quá tồn** (diễn tập: bán 10 khi tồn 3 → tồn −7, không có cờ). Quản lý tự soát tồn âm sau khi quét BH10.
+- Chưa có màn React cho hộp thư và đối soát — đang xem qua đường dẫn REST.
+- Dòng chữ trên trang mạng "chỉ tiền mặt, không voucher / điểm (trước G8)" đã cũ: QR, nhiều hình thức, khuyến mãi, khách, hoàn / đổi đã chạy.
+- Mới diễn tập với kế toán giả; **chưa** diễn tập với kế toán thật.
