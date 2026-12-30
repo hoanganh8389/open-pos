@@ -50,21 +50,21 @@ Lưu ý cho thu ngân:
 
 ### 4.1 Hộp thư đi (đơn website gửi sang kế toán)
 
-Xem: `GET /wp-json/tgs-pos/v1/local-outbox` của shop (chưa có màn React riêng; quản trị xem bằng trình duyệt khi đã đăng nhập).
+Xem: màn bán → menu **Thiết lập → Hộp thư và đối soát** (`/pos/local-sync`; chỉ quản trị shop / quản trị mạng, chỉ hiện ở shop local hoặc shop đã có hộp thư). Đường REST vẫn dùng được: `GET /wp-json/tgs-pos/v1/local-outbox`.
 
 | Trạng thái | Nghĩa | Làm gì |
 |---|---|---|
-| `pending` | vừa ghi, chờ gửi | không cần làm gì, thường hết trong vài phút |
-| `waiting` | kế toán đang sập / khoá kỳ / quá giờ; **không tính lần thử** | chờ kế toán lên lại; tự gửi |
+| `pending` (màn ghi "Chờ gửi") | vừa ghi, chờ gửi | không cần làm gì, thường hết trong vài phút |
+| "Chờ kế toán" | vẫn là `pending` ở máy chủ nhưng đang chờ kế toán (sập / khoá kỳ / quá giờ / chưa bật cầu nối): `waits` > 0 hoặc lỗi `UNREACHABLE:` / `PERIOD_LOCKED:`; **không tính lần thử** | chờ kế toán lên lại; tự gửi |
 | `sent` | kế toán đã nhận | xong |
-| `dead` | kế toán từ chối hẳn (dữ liệu sai) | gọi quản trị: xem lý do, sửa rồi bấm gửi lại (`POST /local-outbox/{id}/replay`) |
+| `dead` ("Hỏng") | kế toán từ chối hẳn (dữ liệu sai) | gọi quản trị: xem lý do, sửa rồi bấm **Gửi lại** trên màn (`POST /local-outbox/{id}/replay`) |
 
-Cuối ngày mong muốn: **không còn `pending`/`waiting` cũ, `dead` = 0**.
-Muốn gửi ngay: `POST /wp-json/tgs-pos/v1/local-outbox/run`.
+Cuối ngày mong muốn: **không còn dòng Chờ gửi / Chờ kế toán cũ, Hỏng = 0**.
+Muốn gửi ngay: nút **Gửi ngay** trên màn (`POST /wp-json/tgs-pos/v1/local-outbox/run`).
 
 ### 4.2 Đối soát đêm (tự chạy 02:00 cho ngày hôm trước)
 
-Xem: `GET /wp-json/tgs-pos/v1/local-reconcile`; chạy tay: `POST /wp-json/tgs-pos/v1/local-reconcile/run`.
+Xem: cùng màn **Hộp thư và đối soát** (khối "Đối soát đêm": mã nhóm theo mức Lỗi / Cảnh báo / Chỉ báo cáo, có câu giải thích; nút **Chạy đối soát** theo ngày). REST: `GET /wp-json/tgs-pos/v1/local-reconcile`; chạy tay: `POST /wp-json/tgs-pos/v1/local-reconcile/run`.
 Đối soát cũng tự gọi quét BH10 (phiếu bán lập ở kế toán lúc website sập) — **quét trước rồi mới kiểm**, nên phiếu BH10 quá tồn vừa kéo về có
 ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-pos/v1/local-reconcile/reviews` (`?status=seen` xem dòng đã xem).
 
@@ -98,8 +98,8 @@ ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-p
 
 ### 5.1 Kế toán sập
 - Shop local **vẫn bán bình thường** (đã thử: bán qua giao diện, đơn 201).
-- Hộp thư chuyển `waiting`, không tính lần thử. Kế toán lên lại thì tự gửi (giãn chờ dần; muốn nhanh thì chạy gửi ngay).
-- Sau khi kế toán lên: kiểm hộp thư về 0 `pending/waiting`, `dead` = 0; chạy đối soát.
+- Dòng hộp thư hiện "Chờ kế toán" (vẫn `pending`, đếm `waits`), không tính lần thử. Kế toán lên lại thì tự gửi (giãn chờ dần; muốn nhanh thì chạy gửi ngay).
+- Sau khi kế toán lên: kiểm hộp thư về 0 Chờ gửi / Chờ kế toán, Hỏng = 0; chạy đối soát.
 
 ### 5.2 Website (WP) sập
 1. Shop bán ở kế toán: lập **phiếu bán BH10** trên kế toán như quy trình dự phòng.
@@ -123,7 +123,7 @@ ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-p
 ## 6. Quay về chế độ "ketoan"
 
 1. Chốt mọi ca của shop.
-2. Kiểm hộp thư: không còn `pending` / `waiting` / `dead` (gửi hết hoặc xử lý xong `dead`). Các máy không còn đơn mất mạng chưa gửi.
+2. Kiểm hộp thư: không còn Chờ gửi / Chờ kế toán / Hỏng (gửi hết hoặc xử lý xong dòng Hỏng). Các máy không còn đơn mất mạng chưa gửi.
 3. Chạy đối soát, không còn mã mức lỗi.
 4. Trang mạng **POS React** → chọn nguồn **ketoan** → **Lưu**. Nhật ký ghi `local → ketoan`.
 5. Thu ngân F5 `/pos/`: máy gọi kế toán như trước (trình duyệt tự gỡ trang lưu sẵn của chế độ local).
@@ -135,6 +135,4 @@ ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-p
 - **Hàng chờ hoá đơn (G9c)** chưa làm.
 - **BH10 bán quá tồn**: quét vẫn ghi và tồn website ra âm (kế toán là gốc của BH10). Từ 31/12/2026 có cờ quá tồn trên phiếu + hàng chờ xem,
   đối soát báo `bh10_oversold` (diễn tập: bán 10 khi tồn 3 → tồn −7, một dòng chờ xem "bán 10 / còn 3"; quét lại không thêm dòng).
-- Chưa có màn React cho hộp thư và đối soát — đang xem qua đường dẫn REST.
-- Dòng chữ trên trang mạng "chỉ tiền mặt, không voucher / điểm (trước G8)" đã cũ: QR, nhiều hình thức, khuyến mãi, khách, hoàn / đổi đã chạy.
 - Mới diễn tập với kế toán giả; **chưa** diễn tập với kế toán thật.
