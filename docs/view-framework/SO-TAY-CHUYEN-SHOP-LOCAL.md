@@ -77,6 +77,7 @@ ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-p
 | `missing_outbox` | đơn chưa có dòng hộp thư → kế toán sẽ không nhận | lỗi | báo kỹ thuật |
 | `outbox_stale` | dòng hộp thư chờ quá lâu | cảnh báo | xem kế toán có sống không, chạy gửi ngay |
 | `outbox_dead` | kế toán từ chối hẳn | lỗi | xem lý do, sửa, gửi lại |
+| `outbox_forbidden` | kế toán trả **403 — thiếu quyền** (tài khoản gửi đơn của cầu nối không có quyền / chi nhánh ngoài phạm vi). Từ 31/12 website **không thử lại mãi** nữa: dòng hỏng ngay, lý do "Thiếu quyền — …" | lỗi | quản trị kế toán cấp quyền cho tài khoản cầu nối, rồi bấm **Gửi lại**. Lỗi 401 / 5xx / mất kết nối vẫn tự chờ và thử lại như cũ |
 | `outbox_period_locked` | kỳ kế toán đã khoá, đơn không vào được | cảnh báo | kế toán mở kỳ hoặc quyết hướng xử lý |
 | `unused_codes` | số bill đã giữ cho máy nhưng chưa dùng | **chỉ báo cáo** | không phải lỗi; nhiều quá là do nhiều trình duyệt mới |
 | `code_no_order` | số bill đã ghi dùng nhưng không có đơn (đơn bị từ chối ở bước cuối, máy không gửi lại) | **chỉ báo cáo** | không phải lỗi; cùng loại "Số bill bị thiếu" |
