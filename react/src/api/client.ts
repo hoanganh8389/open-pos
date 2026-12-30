@@ -139,8 +139,9 @@ async function requestOnce<T>(path: string, opts: RequestOptions): Promise<ApiRe
  * Công tắc `strictInbound` của vỏ WP (TGS_POS_STRICT_INBOUND = false trong wp-config) chỉ ghi nhật ký, không chặn — đường quay về;
  * khoá nguy hiểm (__proto__…) luôn bị chặn.
  */
-export function guardInbound<T>(path: string, opts: RequestOptions, branch: string | null, result: ApiResult<T>, strict = BOOT?.strictInbound !== false): ApiResult<T> {
-  const verdict = inspectInbound({ method: opts.method ?? 'GET', path, branch, query: opts.query, body: opts.body }, result.data)
+export function guardInbound<T>(path: string, opts: RequestOptions, branch: string | null, result: ApiResult<T>, strict = BOOT?.strictInbound !== false,
+  local = !opts.base && localRoute(path, opts.method ?? 'GET')): ApiResult<T> {
+  const verdict = inspectInbound({ method: opts.method ?? 'GET', path, branch, query: opts.query, body: opts.body, local }, result.data)
   if (!verdict) return result
   const enforced = strict || verdict.issues.some((i) => i.rule === 'dangerous-key')
   logInbound(verdict, result.requestId, enforced)

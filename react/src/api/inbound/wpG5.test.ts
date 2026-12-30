@@ -43,3 +43,34 @@ describe('G5: phản hồi WP (nguồn local) qua khuôn G1 (inspectInbound)', (
     expect(inspectInbound(ctx('POST', '/pos/orders', { body: draft, branch: 'KHAC1' }), created)).not.toBeNull()
   })
 })
+
+// [2026-12-30] Diễn tập UAT shop local (T3): máy xin 50 số (POOL_SIZE) mà WP trả cả dải 200 số chưa dùng của máy → G1 chặn
+// "more-codes-than-requested", dải không vào máy, mất mạng không bán được. Đường WP (local) nhận cả dải; đường kế toán giữ luật cũ.
+describe('G9a: xin dải số ở WP (nguồn local) trả nhiều hơn số xin', () => {
+  const shop = 'CN01'
+  const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => `${shop}BT${String(from + i).padStart(5, '0')}`)
+  const body = { kind: 'sale', count: 50, businessDate: '2026-12-30', deviceId: 'MAY-1' }
+  const res = (codes: string[]) => ({ kind: 'sale', codes, expiresAt: '2027-01-06T05:07:48Z' })
+  const c = (local?: boolean) => ({ method: 'POST', path: '/pos/sequences/reserve', branch: shop, body, ...(local === undefined ? {} : { local }) })
+
+  it('WP trả 200 số (cả dải của máy) cho lần xin 50 → dùng được', () => {
+    expect(inspectInbound(c(true), res(range(11107, 200)))).toBeNull()
+  })
+  it('còn 19 số → WP trả 19 + dải mới 200 = 219 số tăng dần → dùng được', () => {
+    expect(inspectInbound(c(true), res([...range(11288, 19), ...range(11508, 200)]))).toBeNull()
+  })
+  it('WP vẫn bị chặn khi số sai chi nhánh / không tăng dần / trùng', () => {
+    expect(inspectInbound(c(true), res(['CN02BT00001']))?.issues.map((i) => i.rule)).toContain('code-foreign-branch')
+    expect(inspectInbound(c(true), res([...range(11107, 3), ...range(11107, 1)]))?.issues.map((i) => i.rule)).toEqual(expect.arrayContaining(['duplicate-code', 'code-not-monotonic']))
+  })
+  it('kế toán (không phải đường WP) trả nhiều hơn số xin → vẫn chặn như cũ', () => {
+    expect(inspectInbound(c(), res(range(11107, 200)))?.issues.map((i) => i.rule)).toContain('more-codes-than-requested')
+    expect(inspectInbound(c(false), res(range(11107, 51)))?.issues.map((i) => i.rule)).toContain('more-codes-than-requested')
+  })
+  it('guardInbound: đường WP (local = true) không ném lỗi; đường kế toán ném ApiError 502', async () => {
+    const { ApiError, guardInbound } = await import('../client')
+    const result = { data: res(range(11107, 200)), replayed: false }
+    expect(guardInbound('/pos/sequences/reserve', { method: 'POST', body }, shop, result, true, true)).toBe(result)
+    expect(() => guardInbound('/pos/sequences/reserve', { method: 'POST', body }, shop, result, true, false)).toThrow(ApiError)
+  })
+})
