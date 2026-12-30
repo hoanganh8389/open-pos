@@ -21,6 +21,11 @@ Làm hết các dòng dưới, dòng nào chưa đạt thì **chưa chuyển**.
 | 5 | Bật tài khoản quét BH10 | `wp tgs-pos sweep-account enable --shop=<id blog>` | báo bật, ra tên tài khoản quét |
 | 6 | Không còn ca mở | màn ca trên POS | mọi ca đã chốt (còn ca mở thì trang mạng từ chối đổi) |
 | 7 | Đã giao quyền giảm tay / quà tay (nếu cần) | trang mạng "POS React" → mục vai trò được giảm tay / quà tay | đúng danh sách vai trò (mặc định rỗng = không ai) |
+<!-- [2026-12-31 Võ Hoàng] mục 8–11 rút từ diễn tập với kế toán thật 31/12 (đóng góp) -->
+| 8 | **Mã shop website = mã chi nhánh kế toán** | mã site của shop (`wp_blogs.tgs_site_code`, màn quản trị mạng) so với mã chi nhánh ở kế toán | trùng từng ký tự (vd cùng `CN01`). Lệch thì đơn / phiếu gửi sang sai chi nhánh hoặc bị từ chối. |
+| 9 | **Kho quà đã khai ở BH17** | kế toán → BH17 (cài đặt POS) → kho quà của chi nhánh | có kho quà. Chưa khai thì đơn có quà gửi sang kế toán bị lệch kho. |
+| 10 | **Tồn đầu kỳ đã nhập tay ở website** | so tồn từng mã ở website với tồn ở kế toán cùng ngày | khớp. Tồn đầu kỳ của kế toán **không** chép về website; phải nhập tay trước khi chuyển, nếu không máy chặn bán quá tồn hoặc tồn website lệch. |
+| 11 | **Phiếu mua hàng lập đúng màn MH** | phiếu mua của shop ở kế toán | phiếu mua lập ở màn mua hàng (số có tiền tố `mh:`) mới kéo về website. Phiếu lập qua màn chứng từ chung `/documents` (không có `mh:`) **không** kéo về — tồn website thiếu phần đó, phải lập lại đúng màn hoặc nhập tay. |
 
 ## 2. Các bước chuyển (quản trị mạng)
 
@@ -45,6 +50,9 @@ Lưu ý cho thu ngân:
 - Mỗi trình duyệt / hồ sơ trình duyệt mới = một "máy" mới = website giữ thêm 200 số bill cho máy đó. Dùng cố định một trình duyệt.
 - Trả hàng có quà kèm: phải trả cả quà theo tỷ lệ (luật như kế toán). Ví dụ mua 3 hộp được 1 quà, trả 1 hộp thì vẫn phải trả quà
   (giữ 2 hộp không còn đủ điều kiện quà). Máy báo `POS_GIFT_REQUIRED` nếu thiếu quà.
+- Lượt khuyến mãi khi trả hàng (chốt anh Hoàng 31/12: **giữ đúng như kế toán**, là thiết kế, không phải lỗi): trả **một phần** đơn
+  (kể cả trả cả quà) thì **không** thu lại lượt / suất đã dùng; trả **hết** hàng mua của đơn thì trả lại lượt của đơn đó.
+  Kế toán (Core) làm y như vậy, nên hạn mức ở website và kế toán không lệch.
 
 ## 4. Kiểm hằng ngày (quản lý cửa hàng / quản trị mạng)
 
@@ -116,7 +124,15 @@ ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-p
 - Có mạng lại: máy tự gửi bù; mỗi đơn vào website đúng một lần, giữ đúng giờ bán.
 - Đơn mất mạng không dùng được QR / chuyển khoản / voucher / điểm.
 
-### 5.4 Hết dải số
+### 5.4 Đơn đổi có quà nằm ở "Đơn mất mạng chờ duyệt"
+Đơn đổi hàng có quà có thể bị kế toán ghi sổ rồi đưa vào chờ duyệt vì lệch kho (quà xuất kho quà, kế toán so kho khác).
+Chốt anh Hoàng 31/12: **chấp nhận, quản lý duyệt tay**. Cách duyệt:
+1. Người có quyền "Duyệt đơn bán lúc mất mạng bị lệch" (chủ đơn vị, kế toán trưởng) vào kế toán → **Bán hàng → Đơn bán máy POS (BH13)**.
+2. Chọn thẻ **Đơn mất mạng chờ duyệt (n)**; lọc kỳ / chi nhánh nếu cần.
+3. Bấm dòng đơn để xem cột **Lý do**; đúng là đơn đổi có quà lệch kho thì tích dòng → **Duyệt**, ghi chú (vd "đổi có quà, lệch kho quà") → xác nhận.
+4. Đơn đã ghi sổ theo tiền đã thu; duyệt chỉ đóng việc, không sửa đơn. Cần điều chỉnh kho thì lập chứng từ khác (phiếu chuyển / phiếu kế toán).
+
+### 5.5 Hết dải số
 - Có mạng: máy tự xin dải mới, thu ngân không thấy gì.
 - Đang mất mạng mà hết số: **không bán tiếp được** (không in số giả). Nối mạng lại hoặc dùng máy khác còn số.
 - Báo cáo "Số bill bị thiếu" trong dãy là do số giữ cho máy chưa dùng hết (`unused_codes`), không phải mất đơn.
@@ -136,4 +152,10 @@ ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-p
 - **Hàng chờ hoá đơn (G9c)** chưa làm.
 - **BH10 bán quá tồn**: quét vẫn ghi và tồn website ra âm (kế toán là gốc của BH10). Từ 31/12/2026 có cờ quá tồn trên phiếu + hàng chờ xem,
   đối soát báo `bh10_oversold` (diễn tập: bán 10 khi tồn 3 → tồn −7, một dòng chờ xem "bán 10 / còn 3"; quét lại không thêm dòng).
-- Mới diễn tập với kế toán giả; **chưa** diễn tập với kế toán thật.
+- **Kéo khuyến mãi cần khoá chung của mạng**: cầu nối kéo chương trình khuyến mãi về bảng mạng `tgs_pos_promo_*` chỉ từ site chính,
+  bằng khoá kế toán dùng chung cho cả mạng. Nếu đổi sang mỗi site một khoá riêng thì việc kéo không chạy được (shop `local` không có
+  chương trình mới); bảng mạng cũng dùng chung cho mọi shop trong mạng, không tách theo đơn vị. Hiện mạng dùng khoá chung nên chạy đúng.
+  Chốt anh Hoàng 31/12: không sửa mã, ghi nhận là giới hạn — **không đổi sang khoá riêng từng site** khi còn shop `local`.
+- **Lượt khuyến mãi khi trả một phần đơn không thu lại** (như kế toán) — xem mục 3.
+- **Đơn đổi có quà lệch kho** vào chờ duyệt ở kế toán — quản lý duyệt tay (mục 5.4).
+- Đã diễn tập với kế toán thật 31/12 (các mục 8–11 ở bảng 1 rút từ buổi này).
