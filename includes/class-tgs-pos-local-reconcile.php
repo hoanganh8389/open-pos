@@ -20,6 +20,8 @@
  *    lần kéo gần nhất; đã dùng vượt mức (phiếu BH10 / lúc WP sập); đơn gốc WP có dòng khuyến mại mà sổ không có lượt trừ. Chỉ báo, không sửa.
  *  - promo_quota_gap / promo_quota_over : (G7, 30/12) hạn mức LƯỢT theo shop (NT-BH-025) — lượt WP đếm khác số kế toán đếm lần kéo gần nhất
  *    (khi chưa có đơn WP mới sau lần kéo); lượt đã dùng vượt hạn mức (đơn mất mạng gửi bù / phiếu BH10). Chỉ báo, không sửa.
+ *  - promo_customer_over / promo_customer_unchecked : (G7, 30/12) lượt theo KHÁCH (hạn mức `@khach`, NT-BH-049) — khách đã dùng vượt lượt
+ *    (đơn mất mạng gửi bù); khách chỉ đếm được đơn WP vì lúc bán không hỏi được kế toán theo SĐT. Chỉ báo, không sửa.
  *  - fallback_missing_outbox : (chốt 24/12 ý 4) đơn dự phòng (POST /fallback-orders, bảng trạng thái entity fallback_order) còn ở sổ của
  *    shop mà không có dòng hộp thư đi — kế toán sẽ không bao giờ nhận. Quét MỌI ngày (đơn dự phòng có thể từ trước), không chỉ ngày đối soát.
  *    run() sửa: ghi một dòng hộp thư (pos.order, id đơn) trạng thái dead + lỗi FALLBACK_NO_PAYLOAD (sổ không giữ thân đơn để dựng lại nháp

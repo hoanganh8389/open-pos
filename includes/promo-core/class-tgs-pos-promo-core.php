@@ -1598,6 +1598,102 @@ final class TGS_POS_Promo_Core
         return false;
     }
 
+    // [2026-12-30 Võ Hoàng] G7 — điền nhóm / nhãn và dự phân lô cho dòng như Core (withClasses / withLots @ 6d487c523), dữ liệu cầu nối kéo về (đóng góp)
+    /** Bộ chương trình có cần nhóm / nhãn (phạm vi @2) và lô (lọc lô / HSD) không — như needClasses / hasLotFilter của evaluatePolicies. */
+    public static function context_needs(array $defs)
+    {
+        $out = ['classes' => false, 'lots' => false, 'groups' => [], 'brands' => []];
+        foreach ($defs as $d) {
+            $d = self::to_array($d);
+            $rc = (string) ($d['ruleContract'] ?? '');
+            $p = $d['params'] ?? null;
+            if (substr($rc, -2) !== '@2' || !is_array($p)) continue;
+            $sc = is_array($p['scope'] ?? null) ? $p['scope'] : [];
+            foreach ((array) ($sc['groupCodes'] ?? []) as $g) if (is_string($g)) { $out['groups'][$g] = true; $out['classes'] = true; }
+            foreach ((array) ($sc['brandCodes'] ?? []) as $b) if (is_string($b)) { $out['brands'][$b] = true; $out['classes'] = true; }
+            if (self::has_lot_filter($p)) $out['lots'] = true;
+        }
+        $out['groups'] = array_keys($out['groups']);
+        $out['brands'] = array_keys($out['brands']);
+        return $out;
+    }
+
+    /** Nhóm của mặt hàng kèm mọi nhóm cha — dừng khi vòng lặp hoặc đủ 20 cấp (chain của Core). Bản TS: classChain. */
+    public static function class_chain($group, array $parent)
+    {
+        $out = [];
+        $c = is_string($group) && $group !== '' ? $group : null;
+        while ($c !== null && $c !== '' && !in_array($c, $out, true) && count($out) < 20) {
+            $out[] = $c;
+            $c = array_key_exists($c, $parent) && is_string($parent[$c]) ? $parent[$c] : null;
+        }
+        return $out;
+    }
+
+    /** Bảng tra mã → ['g' => nhóm kèm cha, 'b' => nhãn] (classLookup của bản TS). */
+    public static function class_lookup(array $group_of, array $brand_of, array $parent)
+    {
+        $skus = array_values(array_unique(array_merge(array_map('strval', array_keys($group_of)), array_map('strval', array_keys($brand_of)))));
+        usort($skus, static function ($a, $b) { return strcmp($a, $b); });
+        $out = [];
+        foreach ($skus as $sku) {
+            $out[$sku] = ['g' => self::class_chain($group_of[$sku] ?? null, $parent), 'b' => isset($brand_of[$sku]) && is_string($brand_of[$sku]) ? $brand_of[$sku] : null];
+        }
+        return $out;
+    }
+
+    /** withClasses của Core: dòng đã có nhóm / nhãn giữ nguyên; mã không có → [] / null. Bản TS: fillClasses. */
+    public static function fill_classes(array $lines, array $lookup)
+    {
+        $out = [];
+        foreach ($lines as $l) {
+            $l = self::to_array($l);
+            $sku = (string) ($l['sku'] ?? '');
+            $hit = array_key_exists($sku, $lookup) ? $lookup[$sku] : null;
+            if (!isset($l['groupCodes'])) $l['groupCodes'] = $hit ? array_values((array) $hit['g']) : [];
+            if (!array_key_exists('brandCode', $l)) $l['brandCode'] = $hit ? $hit['b'] : null;
+            $out[] = $l;
+        }
+        return $out;
+    }
+
+    /**
+     * withLots của Core: dự phân lô theo thứ tự lô đã xếp; nhiều dòng cùng mã lấy nối tiếp; thiếu tồn lô = lô trống; dòng đã có lô giữ nguyên;
+     * không có chi nhánh → không điền. $pool: [['sku', 'lotNo', 'expDate', 'qty'], …]. Bản TS: fillLots.
+     */
+    public static function fill_lots(array $lines, $branch, array $pool)
+    {
+        if (!is_string($branch) || $branch === '') return $lines;
+        $by = [];
+        foreach ($pool as $p) {
+            $p = self::to_array($p);
+            $by[(string) $p['sku']][] = ['lotNo' => (string) $p['lotNo'], 'expDate' => isset($p['expDate']) && is_string($p['expDate']) ? $p['expDate'] : null, 'avail' => (float) $p['qty']];
+        }
+        $out = [];
+        foreach ($lines as $l) {
+            $l = self::to_array($l);
+            if (isset($l['lots'])) { $out[] = $l; continue; }
+            $lots = [];
+            $left = $l['qty'];
+            $sku = (string) ($l['sku'] ?? '');
+            if (isset($by[$sku])) {
+                foreach ($by[$sku] as &$a) {
+                    if ($left <= 0) break;
+                    $take = TGS_POS_Promo_Js::r4(min($left, $a['avail']));
+                    if ($take <= 0) continue;
+                    $lots[] = ['lotNo' => $a['lotNo'], 'expDate' => $a['expDate'], 'qty' => $take];
+                    $a['avail'] = TGS_POS_Promo_Js::r4($a['avail'] - $take);
+                    $left = TGS_POS_Promo_Js::r4($left - $take);
+                }
+                unset($a);
+            }
+            if ($left > 0) $lots[] = ['lotNo' => '', 'expDate' => null, 'qty' => $left];
+            $l['lots'] = $lots;
+            $out[] = $l;
+        }
+        return $out;
+    }
+
     /**
      * evaluatePolicies của Core trên định nghĩa tại chỗ (evaluateLocalPolicies). Ném InvalidArgumentException khi docDate sai khuôn.
      * $opts: 'availability' => callable($def, ['branchCode' =>, 'docDate' =>]) → [] | ['skip' => lý do] | ['info' => ['quota' => …]];

@@ -4,10 +4,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SALE_RULE_CONTRACTS, evaluateLocalPolicies, jsLocaleCompare, type LocalPolicyDef } from './index'
-import { KM_COUNT, KM_FIXED, kmCarts, vectorFile, type KmFile, type VectorFile } from './golden'
+import { CTX_COUNT, KM_COUNT, KM_FIXED, contextCarts, kmCarts, vectorFile, type CtxCart, type CtxFile, type KmFile, type VectorFile } from './golden'
+import { classChain, fillClasses, fillLots } from './context'
 
 const VEC = resolve(process.cwd(), '../tests/golden-carts/km-vectors.json')
 const KM = resolve(process.cwd(), '../tests/golden-carts/km-mau.json')
+const CTX = resolve(process.cwd(), '../tests/golden-carts/km-ngu-canh.json')
 
 describe('promo-core — 12 khuôn Core', () => {
   it('đủ 12 khuôn miền sale, id không trùng', () => {
@@ -70,16 +72,57 @@ describe('evaluateLocalPolicies — như evaluatePolicies của Core', () => {
   })
 })
 
+// [2026-12-30 Võ Hoàng] G7 — điền nhóm / nhãn / lô như Core (đóng góp)
+describe('điền ngữ cảnh như Core (withClasses / withLots)', () => {
+  it('nhóm kèm mọi nhóm cha; vòng lặp / cha không có dừng; tối đa 20 cấp', () => {
+    expect(classChain('SUA-BOT-1', { 'SUA-BOT-1': 'SUA-BOT', 'SUA-BOT': 'SUA', SUA: null })).toEqual(['SUA-BOT-1', 'SUA-BOT', 'SUA'])
+    expect(classChain('V1', { V1: 'V2', V2: 'V1' })).toEqual(['V1', 'V2'])
+    expect(classChain(null, {})).toEqual([])
+    const deep: Record<string, string> = {}
+    for (let i = 0; i < 30; i++) deep[`G${i}`] = `G${i + 1}`
+    expect(classChain('G0', deep)).toHaveLength(20)
+  })
+  it('mã không có ở danh mục → [] / null; dòng đã có nhóm / nhãn giữ nguyên', () => {
+    const out = fillClasses([{ lineKey: 'a', sku: 'X', qty: 1 }, { lineKey: 'b', sku: 'A', qty: 1, groupCodes: ['G'], brandCode: null }], { A: { g: ['H'], b: 'VNM' } })
+    expect(out.map((l) => [l.groupCodes, l.brandCode])).toEqual([[[], null], [['G'], null]])
+  })
+  it('dự phân lô: hạn gần trước, hai dòng cùng mã lấy nối tiếp, thiếu tồn = lô trống, không chi nhánh → không điền', () => {
+    const pool = [{ sku: 'A', lotNo: 'L1', expDate: '2026-12-05', qty: 2 }, { sku: 'A', lotNo: 'L2', expDate: '2027-01-01', qty: 1 }]
+    const out = fillLots([{ lineKey: 'a', sku: 'A', qty: 1.5 }, { lineKey: 'b', sku: 'A', qty: 3 }], 'CN01', pool)
+    expect(out.map((l) => l.lots)).toEqual([[{ lotNo: 'L1', expDate: '2026-12-05', qty: 1.5 }], [{ lotNo: 'L1', expDate: '2026-12-05', qty: 0.5 }, { lotNo: 'L2', expDate: '2027-01-01', qty: 1 }, { lotNo: '', expDate: null, qty: 1.5 }]])
+    expect(fillLots([{ lineKey: 'a', sku: 'A', qty: 1 }], undefined, pool)[0]!.lots).toBeUndefined()
+    expect(pool[0]!.qty).toBe(2)
+  })
+})
+
 describe('tệp ca đóng băng cho PHP (cổng TS == PHP)', () => {
   if (process.env.UPDATE_GOLDEN === '1') {
     it('ghi lại km-vectors.json + km-mau.json', () => {
       mkdirSync(dirname(VEC), { recursive: true })
       writeFileSync(VEC, JSON.stringify(vectorFile()) + '\n')
       writeFileSync(KM, JSON.stringify(kmCarts()) + '\n')
-      expect(existsSync(VEC) && existsSync(KM)).toBe(true)
+      writeFileSync(CTX, JSON.stringify(contextCarts()) + '\n')
+      expect(existsSync(VEC) && existsSync(KM) && existsSync(CTX)).toBe(true)
     })
     return
   }
+  it(`km-ngu-canh.json: ${CTX_COUNT} giỏ điền nhóm / nhãn / lô như Core, phủ đủ nhánh`, () => {
+    const file = JSON.parse(readFileSync(CTX, 'utf8')) as CtxFile
+    expect(file).toEqual(JSON.parse(JSON.stringify(contextCarts())))
+    let classed = 0, lotted = 0, applied = 0, noBranch = 0
+    const ctxKeys = (c: CtxCart) => new Set(c.defs.filter((d) => /groupCodes|brandCodes|lotFilter/.test(JSON.stringify(d.params))).map((d) => d.policyKey))
+    for (const c of file.carts) {
+      if (c.filled.some((l) => (l.groupCodes ?? []).length > 0)) classed++
+      if (c.filled.some((l) => (l.lots ?? []).some((x) => x.lotNo !== ''))) lotted++
+      if (!c.request.branchCode) noBranch++
+      const k = ctxKeys(c)
+      applied += c.expected.applied.filter((a) => k.has(a.policyRef.key)).length
+    }
+    expect(classed).toBeGreaterThan(200)
+    expect(lotted).toBeGreaterThan(150)
+    expect(applied).toBeGreaterThan(80) // chương trình có phạm vi nhóm / nhãn hoặc lọc lô được áp
+    expect(noBranch).toBeGreaterThan(10)
+  })
   it('km-vectors.json đúng bộ sinh hiện tại (vectors Core + ca khuôn)', () => {
     const file = JSON.parse(readFileSync(VEC, 'utf8')) as VectorFile
     expect(file).toEqual(JSON.parse(JSON.stringify(vectorFile())))

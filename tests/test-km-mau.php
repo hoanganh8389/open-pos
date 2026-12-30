@@ -5,6 +5,8 @@
  *   (a) tests/golden-carts/km-vectors.json → vectors: khuôn nhận tham số và ra đúng tham số sau khuôn; evaluate / explain / treatment / window;
  *   (b) km-vectors.json → schema: tham số sai / thiếu / thừa — khuôn nhận hay từ chối, tham số sau khuôn, publishChecks;
  *   (c) tests/golden-carts/km-mau.json → evaluate_policies trên từng giỏ BH18 (bảng "còn áp được" lấy từ giỏ).
+ *   (d) [2026-12-30] tests/golden-carts/km-ngu-canh.json → điền nhóm / nhãn (cây nhóm + nhóm / nhãn từng mã) và dự phân lô (lô đã kéo) như
+ *       withClasses / withLots của Core, rồi evaluate_policies: dòng sau điền + kết quả phải khớp bản TS.
  * Số so theo giá trị (1 và 1.0 bằng nhau), đối tượng không kể thứ tự khoá, danh sách theo thứ tự. Lệch → mã thoát 1; tệp không đọc được → 2.
  * Không cần WordPress / CSDL. GATE-8 chạy: php -n ../tests/test-km-mau.php (từ thư mục react/).
  *
@@ -175,6 +177,38 @@ foreach ($km->carts as $cart) {
     foreach ($stat as $k => $_) $stat[$k] += isset($cart->expected->$k) ? count($cart->expected->$k) : 0;
 }
 
+// (d) điền nhóm / nhãn / lô như Core ───────────────────────────────────────────────────────────────────────────────────
+// [2026-12-30 Võ Hoàng] G7 — shop local: nhóm / nhãn / lô kéo về từ kế toán, điền như withClasses / withLots (đóng góp)
+$ctx = tgs_km_mau_load('km-ngu-canh.json');
+$x_ok = 0;
+$x_bad = 0;
+foreach ($ctx->carts as $cart) {
+    $diff = [];
+    try {
+        $defs = [];
+        foreach ($cart->defs as $d) {
+            $a = TGS_POS_Promo_Core::to_array($d);
+            if (property_exists($d, 'params')) $a['params'] = $d->params;
+            $defs[] = $a;
+        }
+        $avail = TGS_POS_Promo_Core::to_array($cart->availability);
+        $lookup = TGS_POS_Promo_Core::class_lookup(TGS_POS_Promo_Core::to_array($cart->groupOf), TGS_POS_Promo_Core::to_array($cart->brandOf), TGS_POS_Promo_Core::to_array($cart->parent));
+        $pool = TGS_POS_Promo_Core::to_array($cart->lots);
+        $branch = $cart->request->branchCode ?? null;
+        $wc = static function ($ls) use ($lookup) { return TGS_POS_Promo_Core::fill_classes(TGS_POS_Promo_Core::to_array($ls), $lookup); };
+        $wl = static function ($ls) use ($branch, $pool) { return TGS_POS_Promo_Core::fill_lots(TGS_POS_Promo_Core::to_array($ls), $branch, $pool); };
+        tgs_km_mau_same($wl($wc($cart->request->lines)), $cart->filled, $cart->id . '.filled', $diff);
+        $got = TGS_POS_Promo_Core::evaluate_policies($defs, $cart->request, [
+            'availability' => static function ($def) use ($avail) { return $avail[$def['policyKey']] ?? []; }, 'with_classes' => $wc, 'with_lots' => $wl,
+        ]);
+        tgs_km_mau_same($got, $cart->expected, $cart->id, $diff);
+    } catch (Throwable $e) {
+        $diff[] = 'lỗi PHP: ' . $e->getMessage() . ' @' . $e->getLine();
+    }
+    $report("giỏ {$cart->id}", $diff);
+    $diff ? $x_bad++ : $x_ok++;
+}
+
 // Ca cố định của phép tính kiểu JS.
 $js = [
     ['round(-2.5) = -2', TGS_POS_Promo_Js::round(-2.5), -2.0],
@@ -214,6 +248,7 @@ if (!$doc_err) {
 echo "Vectors Core: {$va_ok} khớp, {$va_bad} lệch (trên " . count($vec->vectors) . ")\n";
 echo "Ca khuôn:     {$sb_ok} khớp, {$sb_bad} lệch (trên " . count($vec->schema) . ")\n";
 echo "Giỏ BH18:     {$c_ok} khớp, {$c_bad} lệch (trên " . count($km->carts) . ") — quà {$stat['gifts']}, giảm {$stat['discounts']}, bỏ qua {$stat['skipped']}, kẹp trần {$stat['capped']}, chờ chọn quà {$stat['pendingChoices']}\n";
+echo "Điền nhóm / nhãn / lô: {$x_ok} khớp, {$x_bad} lệch (trên " . count($ctx->carts) . ")\n";
 echo 'Phép tính JS: ' . (count($js) + 1 - $js_bad) . ' khớp, ' . $js_bad . " lệch\n";
 if ($fail_total || $js_bad) {
     echo "LỆCH: luật khuyến mãi PHP chưa khớp bản TS (chép Core) — sửa includes/promo-core, KHÔNG sửa tệp ca.\n";

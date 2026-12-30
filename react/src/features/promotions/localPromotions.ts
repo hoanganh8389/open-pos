@@ -1,6 +1,6 @@
 // [2026-12-25 Võ Hoàng] G7 — khuyến mãi tại chỗ cho shop nguồn `local`: luật Core (pos-core promo-core) chạy ngay trên máy bán (đóng góp)
 import { useQuery } from '@tanstack/react-query'
-import { evaluateLocalPolicies, type LocalEvaluateRequest, type LocalPolicyDef } from '@tgs/pos-core'
+import { evaluateLocalPolicies, fillClasses, fillLots, type ClassLookup, type LocalEvaluateRequest, type LocalPolicyDef, type LotRow } from '@tgs/pos-core'
 import { request } from '@/api/client'
 import type { CoreEvaluate } from './corePromotions'
 
@@ -20,6 +20,27 @@ export type LocalPromoData = {
   branch?: string
   today?: string
   syncedAt?: string | null
+  /** [2026-12-30] Mã → { nhóm kèm cha, nhãn } cho chương trình phạm vi nhóm / nhãn; null = không cần hoặc website chưa kéo (bỏ qua chương trình đó). */
+  classes?: ClassLookup | null
+  /** [2026-12-30] Lô còn tồn của shop (hạn sớm trước) cho chương trình lọc lô / HSD; null = không cần hoặc chưa kéo. */
+  lots?: LotRow[] | null
+}
+
+function normClasses(v: unknown): ClassLookup | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null
+  const out: ClassLookup = {}
+  for (const [sku, x] of Object.entries(v as Record<string, unknown>)) {
+    const o = x as { g?: unknown; b?: unknown } | null
+    if (!o || !Array.isArray(o.g)) continue
+    out[sku] = { g: o.g.filter((c): c is string => typeof c === 'string'), b: typeof o.b === 'string' ? o.b : null }
+  }
+  return out
+}
+
+function normLots(v: unknown): LotRow[] | null {
+  if (!Array.isArray(v)) return null
+  return v.filter((x): x is LotRow => !!x && typeof x === 'object' && typeof (x as LotRow).sku === 'string' && typeof (x as LotRow).lotNo === 'string' && Number.isFinite(Number((x as LotRow).qty)))
+    .map((x) => ({ sku: x.sku, lotNo: x.lotNo, expDate: typeof x.expDate === 'string' ? x.expDate : null, qty: Number(x.qty) }))
 }
 
 const STORE_KEY = 'tgs-pos-local-promotions'
@@ -35,6 +56,7 @@ export function normalizeLocalPromo(raw: unknown): LocalPromoData | null {
     items: r.items as LocalPolicyDef[], availability: av, version: typeof r.version === 'string' ? r.version : '',
     ...(typeof r.branch === 'string' ? { branch: r.branch } : {}), ...(typeof r.today === 'string' ? { today: r.today } : {}),
     syncedAt: typeof r.syncedAt === 'string' ? r.syncedAt : null,
+    ...('classes' in r ? { classes: normClasses(r.classes) } : {}), ...('lots' in r ? { lots: normLots(r.lots) } : {}),
   }
 }
 
@@ -71,10 +93,18 @@ export function useLocalPromoDefs(branch: string | undefined, enabled: boolean) 
   })
 }
 
-/** Tính khuyến mại tại chỗ: thân giống hệt thân gửi Core (coreEvaluateBody), kết quả cùng khuôn CoreEvaluate. */
+/**
+ * Tính khuyến mại tại chỗ: thân giống hệt thân gửi Core (coreEvaluateBody), kết quả cùng khuôn CoreEvaluate.
+ * [2026-12-30] Có nhóm / nhãn / lô website đã kéo → điền dòng như withClasses / withLots của Core (WP kiểm đơn bằng cùng dữ liệu).
+ */
 export function evaluateLocal(data: LocalPromoData, body: Record<string, unknown>): CoreEvaluate {
-  const r = evaluateLocalPolicies(data.items, body as unknown as LocalEvaluateRequest, {
+  const req = body as unknown as LocalEvaluateRequest
+  const classes = data.classes
+  const lots = data.lots
+  const r = evaluateLocalPolicies(data.items, req, {
     availability: (def) => data.availability[def.policyKey] ?? {},
+    ...(classes ? { withClasses: (ls) => fillClasses(ls, classes) } : {}),
+    ...(lots ? { withLots: (ls) => fillLots(ls, req.branchCode, lots) } : {}),
   })
   return r as unknown as CoreEvaluate
 }

@@ -10,6 +10,7 @@
  */
 import { SALE_RULE_CONTRACTS } from './registry'
 import { evaluateLocalPolicies, type LocalEvaluateRequest, type LocalEvaluateResult, type LocalEvalLine, type LocalPolicyDef } from './evaluate'
+import { classLookup, fillClasses, fillLots, type LotRow } from './context'
 
 export const KM_SEED = 20261225
 export const KM_COUNT = 1000
@@ -272,4 +273,58 @@ export function kmCarts(seed = KM_SEED, count = KM_COUNT): KmFile {
     carts.push({ id: `km-${String(n).padStart(4, '0')}`, defs: j(defs), availability: j(availability), request: j(request), expected: j(expected) })
   }
   return { version: 1, seed, note: 'Sinh bởi react/packages/pos-core/src/promo-core/golden.ts (UPDATE_GOLDEN=1). Kết quả do bản TS (chép Core evaluatePolicies) tính; PHP phải ra đúng như vậy.', carts }
+}
+
+// [2026-12-30 Võ Hoàng] G7 — ca điền nhóm / nhãn / lô như Core (withClasses / withLots) cho shop local: TS == PHP (đóng góp)
+export const CTX_SEED = 20261230
+export const CTX_COUNT = 400
+export type CtxCart = {
+  id: string; defs: LocalPolicyDef[]; availability: KmCart['availability']; request: LocalEvaluateRequest
+  parent: Record<string, string | null>; groupOf: Record<string, string | null>; brandOf: Record<string, string | null>; lots: LotRow[]
+  filled: LocalEvalLine[]; expected: LocalEvaluateResult
+}
+export type CtxFile = { version: 1; seed: number; note: string; carts: CtxCart[] }
+
+const CTX_PARENT: Record<string, string | null> = { 'SUA-BOT-1': 'SUA-BOT', 'SUA-BOT': 'SUA', SUA: null, 'SUA-NUOC': 'SUA', TA: null, VONG1: 'VONG2', VONG2: 'VONG1', MO: 'KHONG-CO' }
+const CTX_GROUPS = [null, 'SUA-BOT-1', 'SUA-BOT-1', 'SUA-BOT', 'SUA-BOT', 'SUA-NUOC', 'SUA', 'TA', 'VONG1', 'MO', 'LA'] as const
+const CTX_BRANDS = [null, 'VNM', 'VNM', 'TH', 'NUTI'] as const
+
+/** Ca điền ngữ cảnh: bộ chương trình nghiêng về phạm vi nhóm / nhãn và lọc lô, dòng giỏ KHÔNG mang nhóm / nhãn / lô (bộ tính tự điền). */
+export function contextCarts(seed = CTX_SEED, count = CTX_COUNT): CtxFile {
+  const r = rng(seed)
+  const all = pool()
+  const ctx = all.filter((x) => /groupCodes|brandCodes|lotFilter/.test(JSON.stringify(x.params)))
+  const carts: CtxCart[] = []
+  for (let n = 1; n <= count; n++) {
+    const defs = makeDefs(r, r.chance(0.8) ? ctx : all)
+    const skus = new Set<string>()
+    for (const d of defs) skusOf(d.params, skus)
+    for (const x of ['A', 'B', 'C']) skus.add(x)
+    const lines = makeLines(r, [...skus]).map((l) => {
+      const o = { ...l }
+      if (!r.chance(0.1)) { delete o.groupCodes; delete o.brandCode }
+      if (!r.chance(0.1)) delete o.lots
+      return o
+    })
+    const request = makeRequest(r, defs, lines)
+    if (r.chance(0.1)) delete request.branchCode
+    const availability = makeAvailability(r, defs)
+    const groupOf: Record<string, string | null> = {}
+    const brandOf: Record<string, string | null> = {}
+    const lots: LotRow[] = []
+    for (const sku of [...skus].sort()) {
+      if (r.chance(0.85)) { groupOf[sku] = r.pick(CTX_GROUPS); brandOf[sku] = r.pick(CTX_BRANDS) }
+      if (r.chance(0.7)) {
+        const k = r.int(1, 3)
+        for (let i = 0; i < k; i++) lots.push({ sku, lotNo: `L${i + 1}`, expDate: r.pick(['2026-12-05', '2026-12-20', '2027-01-15', '2027-07-01', null]), qty: r.pick([0.5, 1, 2, 3, 5, 12]) })
+      }
+    }
+    const lookup = classLookup(groupOf, brandOf, CTX_PARENT)
+    const withClasses = (ls: LocalEvalLine[]) => fillClasses(ls, lookup)
+    const withLots = (ls: LocalEvalLine[]) => fillLots(ls, request.branchCode, lots)
+    const filled = withLots(withClasses(request.lines))
+    const expected = evaluateLocalPolicies(defs, request, { availability: (d) => availability[d.policyKey] ?? {}, withClasses, withLots })
+    carts.push({ id: `ctx-${String(n).padStart(4, '0')}`, defs: j(defs), availability: j(availability), request: j(request), parent: CTX_PARENT, groupOf, brandOf, lots, filled: j(filled), expected: j(expected) })
+  }
+  return { version: 1, seed, note: 'Sinh bởi react/packages/pos-core/src/promo-core/golden.ts contextCarts (UPDATE_GOLDEN=1). Bản TS điền nhóm / nhãn / lô như Core rồi tính; PHP phải ra đúng như vậy.', carts }
 }

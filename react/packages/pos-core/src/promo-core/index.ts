@@ -12,3 +12,5 @@ export { SALE_RULE_CONTRACTS, getSaleRuleContract } from './registry'
 export type { AnyRuleContract, FieldDoc, PublishIssue, RuleContract, Treatment, Vector } from './types'
 export { evaluateLocalPolicies, listLocalPolicies, type LocalPolicyDef, type LocalPolicyView, type LocalEvaluateRequest, type LocalEvaluateResult, type LocalEvalLine, type LocalAvailability } from './evaluate'
 export { jsLocaleCompare, collationKey } from './collate'
+// [2026-12-30 Võ Hoàng] G7 — điền nhóm / nhãn / lô như Core cho shop local (đóng góp)
+export { classChain, classLookup, fillClasses, fillLots, type ClassInfo, type ClassLookup, type LotRow } from './context'
