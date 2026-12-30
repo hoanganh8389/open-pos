@@ -1,7 +1,5 @@
 // [2026-12-25 10:15 AM Võ Hoàng] NGHIEM-THU — NT-BH-145: bấm "Xem" ở thông báo "khách vừa phản hồi" → tab Đơn online mở bộ lọc "Khách phản hồi (chưa xem)" (đóng góp)
 import { useSyncExternalStore } from 'react'
-import { toast } from 'sonner'
-import { pageTabs } from '@/features/sale/legacy/pageTabs'
 
 // Cùng khuôn transferFocus: thông báo đặt lệnh rồi mở tab; màn Đơn online (mới mở hay đang mở sẵn) nghe và đổi bộ lọc.
 let seq = 0
@@ -59,13 +57,4 @@ export function chime(): void {
   } catch {
     // nuot-loi: không phát được âm thanh thì vẫn còn thông báo trên màn
   }
-}
-
-/** NT-BH-145: số đơn có phản hồi chưa xem tăng → chuông + thông báo "Xem" (mở tab Đơn online, lọc phản hồi). Gọi từ useOnlineBadge. */
-export function alertOnlineFeedback(added: number): void {
-  chime()
-  toast.warning(`Khách vừa phản hồi ${added} đơn online (sửa / huỷ / nhắn / khiếu nại).`, {
-    duration: 15_000,
-    action: { label: 'Xem', onClick: () => { onlineFocus.set(); const t = pageTabs.get().tabs.find((x) => x.route === 'online-orders'); if (t) pageTabs.activate(t.id) } },
-  })
 }

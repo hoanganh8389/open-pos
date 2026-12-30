@@ -16,11 +16,6 @@
         "max": 2,
         "note": "Math.round in money modules outside @tgs/pos-core; many are sale path (I-0): review by separate PR, ratchet prevents growth."
       },
-      "math-round:react/src/features/checkout/QrDialog.tsx": {
-        "finding": "RULE-1-F2",
-        "max": 1,
-        "note": "Math.round in money modules outside @tgs/pos-core; many are sale path (I-0): review by separate PR, ratchet prevents growth."
-      },
       "math-round:react/src/features/loyalty/formatPoints.ts": {
         "finding": "RULE-1-F2",
         "max": 1,

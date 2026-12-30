@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { PosButton, PosIconButton } from '@/shared/ui/pos'
 import { SALES_TAB, pageTabs, usePageTabs, type PageTab } from './pageTabs'
 import { transferFocus } from '@/features/khoChuyen/transferFocus'
-import { alertOnlineFeedback } from '@/features/online/onlineFocus'
+import { alertOnlineFeedback } from './onlineAlert'
 
 // Khối đầu trang (logo, menu, thẻ nhân viên) nay là component React: features/sale/header/PosHeader.tsx (25/11/2026).
 

@@ -66,7 +66,7 @@ export function useOnlineOrders(status: OnlineFilter, q = '', enabled = true) {
  * Số việc chờ shop (đơn Mới + yêu cầu chưa duyệt + khiếu nại chưa xong + đơn có phản hồi chưa xem) — số trong ngoặc ở tab ghim, có số thì tab nhấp nháy.
  * NT-BH-145: số đơn có phản hồi chưa xem TĂNG so với lần tải trước → tiếng chuông + thông báo "Xem" (mở tab Đơn online, lọc phản hồi). Chạy cả khi đang ở màn bán.
  */
-// Lớp api không gọi lên features (check-architecture): chuông + thông báo "Xem" do nơi gọi truyền vào (features/online/onlineFocus.alertOnlineFeedback).
+// Lớp api không gọi lên features (check-architecture): chuông + thông báo "Xem" do nơi gọi truyền vào (features/sale/legacy/onlineAlert.alertOnlineFeedback).
 export function useOnlineBadge(enabled: boolean, onFeedbackUp?: (added: number) => void) {
   const data = useOnlineOrders('open', '', enabled).data
   const feedback = data?.counts.feedback
