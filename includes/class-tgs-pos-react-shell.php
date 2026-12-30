@@ -228,7 +228,29 @@ final class TGS_POS_React_Shell
         return (int) TGS_POS_Site::opt((int) $blog_id, self::OPT_LINKED_AT, 0);
     }
 
-    /** Ghi dấu "đã từng nối" một lần — add_option không ghi đè giá trị đã có. Chỉ gọi khi cổng thấy đã nối. */
+    /**
+     * [2026-12-30] G9b (phiếu UAT 8.2): site đã THẬT SỰ nối kế toán chưa — điều kiện ghi dấu "đã từng nối".
+     * Trước: chỉ cần cầu nối có địa chỉ + khoá (accounting_connected) — mà cầu nối dùng khoá chung của mạng cho mọi site, nên shop mới (chưa có
+     * mã chi nhánh, chưa kéo danh mục) vừa mở /pos/ đã bị ghi dấu và chặn "chưa nối" (8.1) không bao giờ bật.
+     * Nay: cầu nối có cấu hình VÀ filter `tgs_pos_ketoan_site_linked` trả true — cầu nối (open-ketoan-bridge) trả lời: bắt tay kế toán được
+     * bằng khoá của site + đã kéo xong danh mục cho đúng site đó (chi nhánh của site có ở kế toán). Không có cầu nối / cầu nối bản cũ → false.
+     * Chỉ hỏi khi shop CHƯA có dấu (shop đã có dấu không đi qua đây — giữ nguyên hành vi).
+     * Đường lùi về cách cũ (ghi dấu khi có địa chỉ + khoá): add_filter('tgs_pos_ketoan_site_linked', '__return_true') trong mu-plugin.
+     */
+    public static function site_linked($blog_id)
+    {
+        $blog_id = (int) $blog_id;
+        if (!self::accounting_connected($blog_id)) {
+            return false;
+        }
+        try {
+            return (bool) apply_filters('tgs_pos_ketoan_site_linked', false, $blog_id);
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
+    /** Ghi dấu "đã từng nối" một lần — add_option không ghi đè giá trị đã có. Chỉ gọi khi site_linked() đúng. */
     private static function mark_linked($blog_id)
     {
         $blog_id = (int) $blog_id;
@@ -284,18 +306,21 @@ final class TGS_POS_React_Shell
 
     /**
      * [2026-12-23] Cổng mở màn bán /pos/ của một shop:
-     * - 'shell'                : đã nối kế toán (kể cả kế toán đang sập — bán dự phòng), hoặc đã tắt bắt buộc và đường bán độc lập sẵn sàng.
+     * - 'shell'                : có dấu đã từng nối (kể cả kế toán đang sập — bán dự phòng); chưa có dấu mà site_linked() đúng (ghi dấu);
+     *                            hoặc đã tắt bắt buộc và đường bán độc lập sẵn sàng.
      * - 'not_connected'        : chưa từng nối, tuỳ chọn bắt buộc BẬT (mặc định) → màn "Cửa hàng chưa nối phần mềm kế toán".
      * - 'standalone_not_ready' : chưa từng nối, tuỳ chọn TẮT, đường bán độc lập chưa có → màn "Chế độ bán độc lập chưa sẵn sàng".
      */
     public static function sale_gate($blog_id)
     {
-        if (self::accounting_connected($blog_id)) {
-            self::mark_linked($blog_id);
+        // [2026-12-23] P-0: đã từng nối (có dấu) → luôn mở màn bán, kể cả cầu nối tắt / mất cấu hình / kế toán sập (React bán dự phòng).
+        if (self::linked_at($blog_id) > 0) {
             return 'shell';
         }
-        // [2026-12-23] P-0: đã từng nối mà nay cầu nối tắt / mất cấu hình → vẫn mở màn bán, React bán dự phòng (không chặn bán).
-        if (self::linked_at($blog_id) > 0) {
+        // [2026-12-30] G9b: chưa có dấu → chỉ coi là đã nối (và ghi dấu) khi bắt tay kế toán được + đã kéo xong danh mục cho site này.
+        // Có địa chỉ + khoá mà chưa đạt (shop mới dùng khoá chung của mạng) = CHƯA TỪNG nối → đi tiếp xuống công tắc bắt buộc.
+        if (self::site_linked($blog_id)) {
+            self::mark_linked($blog_id);
             return 'shell';
         }
         if (self::require_accounting($blog_id)) {

@@ -9,6 +9,8 @@
  *   3. Đã nối nhưng kế toán sập (cầu nối trỏ localhost:9 — cổng đóng) → mở vỏ React (bán dự phòng), 200, cổng KHÔNG gọi kế toán.
  * [2026-12-23] P-0: dấu "đã từng nối" (tgs_pos_ketoan_linked_at) — cổng thấy đã nối thì ghi một lần (không ghi đè); có dấu thì cầu nối
  * tắt / mất cấu hình vẫn mở vỏ (bán dự phòng); kích hoạt plugin không tạo dấu; chỉ quản trị mạng xoá tay (có nonce).
+ * [2026-12-30] G9b: "thấy đã nối" = có địa chỉ + khoá VÀ cầu nối trả lời filter tgs_pos_ketoan_site_linked (bắt tay + đã kéo danh mục cho
+ * site) — chỉ có địa chỉ + khoá (khoá chung của mạng) thì CHƯA nối, không ghi dấu (3d). Ma trận đủ 3 nguồn: test-dau-da-noi-ke-toan.php.
  * Quyền đổi công tắc: quản trị mạng (mọi shop) hoặc quản trị đúng shop (manage_options); có nonce theo shop.
  *
  * Chạy trên WP multisite tạm (có blog 2 và 3), không chạy trên site thật:
@@ -64,6 +66,10 @@ if ($CHILD !== '') {
     update_option(TGS_POS_React_Shell::OPT_REQUIRE_ACCOUNTING, strpos($CHILD, 'off') !== false ? '0' : '1');
     if (strpos($CHILD, 'standalone') !== false) {
         add_filter('tgs_pos_standalone_sale_ready', '__return_true');
+    }
+    // [2026-12-30] G9b: 'linked' = cầu nối trả lời đã bắt tay + đã kéo danh mục cho site (ép bằng filter, không gọi kế toán)
+    if (strpos($CHILD, 'linked') !== false) {
+        add_filter('tgs_pos_ketoan_site_linked', '__return_true', 999);
     }
     $http = [];
     add_filter('pre_http_request', function ($pre, $args, $url) use (&$http) { $http[] = $url; return new WP_Error('tgs_test_blocked', 'chặn'); }, 1, 3);
@@ -163,20 +169,27 @@ try {
     $cache = new ReflectionProperty('TGS_POS_React_Shell', 'ready_cache');
     $cache->setAccessible(true);
     $uses = TGS_POS_React_Shell::uses_accounting();
+    // [2026-12-30] G9b: "có địa chỉ + khoá" (cầu nối) chưa đủ — phải thêm bắt tay + đã kéo danh mục cho site (filter
+    // tgs_pos_ketoan_site_linked, cầu nối trả lời; ở đây ép đúng / sai bằng filter ưu tiên cao). Chi tiết: test-dau-da-noi-ke-toan.php.
     foreach ([true, false] as $ready) {
-        foreach (['1', '0'] as $req) {
-            $cache->setValue(null, [$BLOG => $ready]);
-            update_blog_option($BLOG, $OPT, $req);
-            delete_blog_option($BLOG, $LNK);
-            $want = ($uses && $ready) ? 'shell' : ($req === '1' ? 'not_connected' : 'standalone_not_ready');
-            $got = TGS_POS_React_Shell::sale_gate($BLOG);
-            check("sale_gate chưa có dấu, gốc=" . ($uses ? '…/m' : 'không') . " cầu nối=" . ($ready ? 'có' : 'chưa') . " bắt buộc=$req → $want", $got === $want, $got);
-            $after = $linked($BLOG);
-            if ($uses && $ready) {
-                check("  → đã nối thì ghi dấu đã từng nối (bắt buộc=$req)", (int) $after > time() - 600 && (int) $after <= time(), var_export($after, true));
-            } else {
-                check("  → chưa nối thì KHÔNG ghi dấu (bắt buộc=$req)", $after === null, var_export($after, true));
+        foreach ([false, true] as $linkOk) {
+            $force = $linkOk ? '__return_true' : '__return_false';
+            add_filter('tgs_pos_ketoan_site_linked', $force, 999);
+            foreach (['1', '0'] as $req) {
+                $cache->setValue(null, [$BLOG => $ready]);
+                update_blog_option($BLOG, $OPT, $req);
+                delete_blog_option($BLOG, $LNK);
+                $want = ($uses && $ready && $linkOk) ? 'shell' : ($req === '1' ? 'not_connected' : 'standalone_not_ready');
+                $got = TGS_POS_React_Shell::sale_gate($BLOG);
+                check("sale_gate chưa có dấu, gốc=" . ($uses ? '…/m' : 'không') . " cầu nối=" . ($ready ? 'có' : 'chưa') . " bắt tay+danh mục=" . ($linkOk ? 'xong' : 'chưa') . " bắt buộc=$req → $want", $got === $want, $got);
+                $after = $linked($BLOG);
+                if ($uses && $ready && $linkOk) {
+                    check("  → đã nối thật thì ghi dấu đã từng nối (bắt buộc=$req)", (int) $after > time() - 600 && (int) $after <= time(), var_export($after, true));
+                } else {
+                    check("  → chưa nối thật thì KHÔNG ghi dấu (bắt buộc=$req)", $after === null, var_export($after, true));
+                }
             }
+            remove_filter('tgs_pos_ketoan_site_linked', $force, 999);
         }
     }
     // Có dấu: cầu nối chưa sẵn sàng vẫn mở vỏ, cả khi công tắc bật lẫn tắt; dấu không bị ghi đè
@@ -244,6 +257,35 @@ try {
     $map[$BLOG] = 'TGS-THU';
     update_site_option($MAPOPT, $map);
     delete_site_transient('tgs_okt_conn_' . $BLOG);
+    // 3e. [2026-12-30] G9b — lần đầu đã nối thật (bắt tay + kéo danh mục xong, cầu nối trả lời filter) → mở vỏ + ghi dấu (tiến trình thật)
+    delete_blog_option($BLOG, $LNK);
+    $r = run_child('on-down-linked');
+    if (isset($r['error'])) {
+        check('con chạy được (on-down-linked)', false, $r['error']);
+    } elseif (!$uses || !$r['bridge']) {
+        skip('nhánh 3e lần đầu nối thật', 'không có TGS_POS_API_BASE …/m hoặc mã cầu nối');
+    } else {
+        $v = $linked($BLOG);
+        check('3e lần đầu nối thật (bắt tay + kéo danh mục xong) → mở vỏ, ghi dấu đã từng nối (chưa có trước đó)', $r['gate'] === 'shell' && $r['shell'] && (int) $r['linked_before'] === 0 && (int) $v > time() - 600, json_encode($r) . ' ' . var_export($v, true));
+    }
+    // 3d. [2026-12-30] G9b — có địa chỉ + khoá nhưng CHƯA có dấu và chưa bắt tay được (kế toán sập ngay từ đầu) = chưa từng nối
+    foreach (['on-down' => 'not_connected', 'off-down' => 'standalone_not_ready'] as $case => $want) {
+        delete_blog_option($BLOG, $LNK);
+        delete_site_transient('tgs_okt_conn_' . $BLOG);
+        $r = run_child($case);
+        if (isset($r['error'])) {
+            check("con chạy được (3d $case)", false, $r['error']);
+        } elseif (!$uses || !$r['bridge']) {
+            skip("nhánh 3d $case", 'không có TGS_POS_API_BASE …/m hoặc mã cầu nối');
+        } else {
+            $other = array_values(array_filter($r['http'], function ($u) { return !preg_match('#/api/v1/tenant$#', (string) $u); }));
+            check("3d $case: chưa có dấu + chưa bắt tay được → $want, không vỏ React", $r['gate'] === $want && !$r['shell'] && $r['status'] === 503, json_encode($r));
+            check("3d $case: không ghi dấu", $linked($BLOG) === null, var_export($linked($BLOG), true));
+            check("3d $case: nhiều nhất một lượt hỏi tenant (bắt tay), không lượt nào khác", count($r['http']) <= 1 && $other === [], json_encode($r['http']));
+        }
+    }
+    // 3. Đã nối (có dấu — chốt 23/12: "đã nối" = dấu đã từng nối), kế toán sập — cả BẬT lẫn TẮT.
+    update_blog_option($BLOG, $LNK, '23122026');
     foreach (['on-down', 'off-down'] as $case) {
         delete_site_transient('tgs_okt_conn_' . $BLOG);
         $r = run_child($case);
@@ -257,10 +299,7 @@ try {
             check("3 $case: kế toán thật sự không phản hồi (mở kết nối tới địa chỉ cầu nối bị từ chối)", is_string($r['health']) && strpos($r['health'], 'down:') === 0, (string) $r['health']);
             check("3 $case: đã nối + kế toán sập → mở vỏ React (bán dự phòng), 200, không trang chưa nối", $r['gate'] === 'shell' && $r['shell'] && !$r['not_connected'] && !$r['standalone_page'] && in_array($r['status'], [200, false], true), json_encode($r));
             check("3 $case: cổng mở màn bán không gọi kế toán", $r['http'] === [], json_encode($r['http']));
-            if ($case === 'on-down') {
-                $v = $linked($BLOG);
-                check('3 on-down: lần đầu thấy đã nối → ghi dấu đã từng nối (chưa có trước đó)', (int) $r['linked_before'] === 0 && (int) $v > time() - 600, var_export($v, true));
-            }
+            check("3 $case: dấu giữ nguyên (không ghi đè)", $linked($BLOG) === '23122026', var_export($linked($BLOG), true));
         }
     }
     // 3c. Blog chưa từng kiểm được tenant (không có trong bản đồ, đệm trống): vé SSO hỏi kế toán /api/v1/tenant MỘT lượt (thiết kế 26/11,
