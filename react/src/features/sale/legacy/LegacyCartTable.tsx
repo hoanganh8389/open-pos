@@ -173,8 +173,8 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
         {/* [2026-11-28 09:20 PM Võ Hoàng] Hiện thuế suất đã khai (giá đã gồm thuế) — thử giao diện 28/11 thấy cột trống khó đối chiếu (đóng góp) */}
         <td data-cell-key="tax">
           {l.product.taxRate === null ? (
-            <span className="pos-cart-tax-missing" title="Mã hàng này chưa khai thuế suất trong danh mục — không ra đơn được">
-              chưa khai
+            <span className="pos-cart-tax-missing" title="Chưa khai thuế suất trong danh mục — không ra đơn được">
+              Thiếu
             </span>
           ) : (
             <span title="Thuế suất GTGT — giá bán đã gồm thuế">{l.product.taxRate}%</span>
@@ -408,7 +408,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             <tr>
               {/* [2026-12-17 Võ Hoàng] "SL tồn" → "Tồn kho bán": màn bán chỉ trừ / hiện tồn kho bán; Sổ kho, Báo cáo tồn kho hiện
                   từng kho (kho bán + kho khuyến mại) nên tổng ở đó có thể lớn hơn — ghi rõ để thu ngân khỏi tưởng lệch (đóng góp) */}
-              {['STT', 'Mã hàng', 'Tên hàng', 'SL', 'ĐVT', 'Đơn giá', 'Tồn kho bán', 'Thuế(%)', 'CK(%)', 'CK(VNĐ)', 'Thành tiền', 'HSD', 'Ghi chú'].map((h, i) => (
+              {['STT', 'Mã hàng', 'Tên hàng', 'SL', 'ĐVT', 'Đơn giá', 'Tồn kho bán', 'VAT', 'CK(%)', 'CK(VNĐ)', 'Thành tiền', 'HSD', 'Ghi chú'].map((h, i) => (
                 <th key={h} data-column-key={COLS[i]} title={COLS[i] === 'stock' ? STOCK_HINT : undefined}>
                   {h}
                 </th>

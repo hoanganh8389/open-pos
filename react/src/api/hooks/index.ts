@@ -63,7 +63,8 @@ export function useFeatures(): { customerEdit: boolean; stockOthers: boolean; se
   // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110 hoá đơn kế toán phát hành sau, NT-BH-111 tiền ship thu hộ (đóng góp)
   return {
     customerEdit: f?.customerEdit === true,
-    stockOthers: f?.stockOthers === true,
+    // [2026-12-30 Võ Hoàng] Bản TGS (main) không cho xem tồn cửa hàng khác ở cột Tồn kho bán, kể cả khi BH17 bật (góp ý 30/12) (đóng góp)
+    stockOthers: false,
     sellOnCredit: f?.sellOnCredit === true,
     onlineOrders: f?.onlineOrders === true,
     invoiceHold: f?.invoiceHold === true,
