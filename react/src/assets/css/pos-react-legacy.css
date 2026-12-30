@@ -309,3 +309,62 @@ main.pos-compact-panel--table > p[role='status'] { margin: 4px 12px 0; }
 }
 @keyframes pos-pay-missing-pulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.22); } 50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0.35); } }
 @media (prefers-reduced-motion: reduce) { .pos-compact-field--payment .pos-compact-input.is-pay-missing { animation: none; } }
+
+/* [2026-12-30 Võ Hoàng] Màn bán ở laptop nhỏ: chữ nhẹ, dễ nhìn hơn (góp ý 30/12 — chữ to, đậm, rối mắt ở màn nhỏ).
+   Nhãn cạnh tên hàng (GIẢM TAY / KM / TẶNG / chưa khai thuế) nhạt hơn ở mọi cỡ màn; màn ≥1600px giữ cỡ chữ như cũ. */
+.pos-cart-tag, .pos-cart-tax-missing { font-size: 10.5px; font-weight: 600; letter-spacing: 0; padding: 0 6px; line-height: 17px; }
+.pos-cart-tag { margin-right: 4px; }
+.pos-cart-tax-missing { margin-right: 4px; }
+
+@media (max-width: 1599px) {
+  .pos-compact-shell { font-size: 13px; }
+  .pos-compact-field__label { font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; color: #5B6777; margin-bottom: 3px; }
+  .pos-compact-input, .pos-compact-textarea { font-weight: 500; }
+  .pos-compact-searchbox__input { font-weight: 500; }
+  .pos-compact-field--payment .pos-compact-input { font-weight: 600; }
+  .pos-compact-tab { font-weight: 500; }
+  .pos-compact-table thead th { font-weight: 600; color: #374151; }
+  .pos-compact-table td[data-cell-key="name"] { font-weight: 500; }
+  .pos-compact-table td[data-cell-key="sku"] { font-weight: 400; }
+  .pos-compact-table td[data-cell-key="price"] { font-weight: 500; }
+  .pos-compact-table td[data-cell-key="total"] { font-weight: 600; }
+  .pos-compact-qty-display { font-weight: 600; }
+  .pos-compact-qty-step { font-weight: 500; }
+  .pos-compact-table--footer td { font-weight: 600; }
+  .pos-compact-table--footer td .font-semibold { font-weight: 600; }
+  .pos-compact-footer-discount { font-weight: 600; }
+  .pos-compact-summary__line { font-weight: 400; }
+  .pos-compact-summary__line strong { font-weight: 600; }
+  .pos-compact-summary__line--grand span { font-weight: 600; }
+  .pos-compact-summary__line--grand strong { font-weight: 700; }
+  .pos-compact-submit { font-weight: 600; }
+}
+
+@media (min-width: 1280px) and (max-width: 1599px) {
+  .pos-compact-input, .pos-compact-textarea { font-size: 13.5px; min-height: 34px; padding: 4px 10px; }
+  .pos-compact-searchbox__input { font-size: 14px; min-height: 36px; }
+  .pos-compact-tab { font-size: 12.5px; padding: 4px 9px; }
+  .pos-compact-table { font-size: 13.5px; }
+  .pos-compact-table thead th { font-size: 12px; padding-top: 6px; padding-bottom: 6px; }
+  .pos-compact-table td[data-cell-key="total"] { font-size: 14px; }
+  .pos-compact-qty-display { font-size: 14px; padding: 2px; }
+  .pos-compact-qty-step { font-size: 17px; }
+  .pos-compact-table--footer td { font-size: 13.5px; }
+  .pos-compact-summary__line { font-size: 13px; }
+  .pos-compact-summary__line strong { font-size: 14px; }
+  .pos-compact-summary__line--grand strong { font-size: 22px; }
+  .pos-compact-submit { font-size: 16px; min-height: 48px; }
+  .pos-compact-menu__btn { font-size: 12.5px; }
+}
+
+/* [2026-12-30 Võ Hoàng] Nút Hiệu ứng: bỏ vòng toả màu nhấp nháy quanh nút (góp ý 30/12). */
+.pos-compact-focus-btn::before { animation: none !important; box-shadow: none !important; }
+
+/* [2026-12-30 Võ Hoàng] Footer màn bán 1025–1279px (góp ý 30/12 — thu nhỏ thì vỡ): cột ghi chú bị ép còn ~70px, thẻ tiền tràn lên;
+   lưới khách thừa một cột trống 170px. Bỏ cột trống, chia lại: khách | ghi chú (≥150px) + thẻ tiền 260px. */
+@media (min-width: 1025px) and (max-width: 1279px) {
+  .pos-compact-panel--footer { grid-template-columns: minmax(0, 1fr) 430px; }
+  .pos-compact-customer__grid { grid-template-columns: minmax(180px, 1fr) minmax(0, 1.6fr); }
+  .pos-compact-summary { grid-template-columns: minmax(150px, 1fr) 260px; }
+  .pos-compact-summary > .pos-compact-field { min-width: 0; }
+}

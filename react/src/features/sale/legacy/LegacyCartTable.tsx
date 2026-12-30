@@ -14,7 +14,7 @@ import { ReasonDialog } from './ReasonDialog'
 // Bảng hàng giống màn POS cũ (#pos-compact-cart-table, 13 cột: STT · Mã hàng · Tên hàng · SL · ĐVT · Đơn giá · SL tồn · Thuế(%) ·
 // CK(%) · CK(VNĐ) · Thành tiền · HSD · Ghi chú) + dòng Tổng hợp ở chân (#pos-compact-cart-footer-table). Thao tác trên
 // dòng: sửa SL (− / gõ / +), đổi ĐVT, chiết khấu % hoặc tiền, xoá dòng; tiền giảm khuyến mại (Core) ghi "KM −x" trước tên,
-// quà ghi "TẶNG". Cột thuế hiện thuế suất đã khai (giá POS đã gồm VAT); mã chưa khai thuế ghi "chưa khai".
+// quà ghi "TẶNG". Cột thuế hiện thuế suất đã khai (giá POS đã gồm VAT); mã chưa khai thuế ghi "Thiếu VAT".
 
 const n = (v: number) => formatVnd(v)
 
@@ -91,8 +91,8 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             </span>
           )}
           {l.product.taxRate === null && (
-            <span className="pos-cart-tax-missing" title="Mã hàng này chưa khai thuế suất trong danh mục — không ra đơn được">
-              chưa khai thuế
+            <span className="pos-cart-tax-missing" title="Chưa khai thuế suất trong danh mục — không ra đơn được">
+              Thiếu VAT
             </span>
           )}
           <span>{l.product.name}</span>
