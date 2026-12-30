@@ -50,10 +50,11 @@ const PAGES: Record<ReactRoute, ComponentType> = {
   'shelf-layout': lazy(() => import('@/features/thietLap/ShelfLayoutPage')),
   'transfer-request-form': lazy(() => import('@/features/khoChuyen/TransferRequestFormPage')), // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
   'online-orders': lazy(() => import('@/features/online/OnlineOrdersPage')), // [2026-12-10 Võ Hoàng] NT-BH-109 đơn online chờ
+  'local-sync': lazy(() => import('@/features/localSync/LocalSyncPage')), // [2026-12-31 Võ Hoàng] hộp thư + đối soát shop local
 }
 
 /** Nhóm dữ liệu của trang con — làm mới khi mở lại tab (không đụng danh mục / bảng giá của màn bán). */
-const TAB_DATA = new Set(['online', 'orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'payments', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho', 'thietLap'])
+const TAB_DATA = new Set(['online', 'orders', 'shift', 'returns', 'customers', 'dashboard', 'loyalty', 'cskh', 'activity-log', 'payments', 'einvoiceStatus', 'khoChuyen', 'cashFund', 'cashTransfers', 'kho', 'thietLap', 'localSync'])
 
 function TabBody({ tab, visible }: { tab: PageTab; visible: boolean }) {
   const [loaded, setLoaded] = useState(false)

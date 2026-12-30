@@ -20,6 +20,20 @@ if (!function_exists('tgs_pos_money_section_enabled')) {
     }
 }
 
+/**
+ * [2026-12-31 Võ Hoàng] Mục "Hộp thư và đối soát" (màn React /pos/local-sync): chỉ quản trị shop (manage_options) / quản trị mạng — đúng
+ * quyền REST TGS_POS_Local_Outbox::can_manage — và chỉ ở shop đang `local` hoặc đã có bảng hộp thư (từng chạy local, còn việc gửi). (đóng góp)
+ */
+if (!function_exists('tgs_pos_local_sync_menu_visible')) {
+    function tgs_pos_local_sync_menu_visible()
+    {
+        if (!class_exists('TGS_POS_Local_Api') || !(current_user_can('manage_options') || is_super_admin())) {
+            return false;
+        }
+        return TGS_POS_Local_Api::is_local() || TGS_POS_Local_Api::has_table('outbox');
+    }
+}
+
 if (!function_exists('tgs_pos_get_sidebar_items')) {
     function tgs_pos_get_sidebar_items()
     {
@@ -137,6 +151,10 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                             'icon'     => 'spark-box',
                             'navigate' => true,
                         ]]
+                        : []),
+                    // [2026-12-31 Võ Hoàng] shop chế độ local: hộp thư đi gửi kế toán + đối soát đêm + phiếu BH10 bán quá tồn (đóng góp)
+                    ...(tgs_pos_local_sync_menu_visible()
+                        ? [['key' => 'local_sync', 'label' => 'Hộp thư và đối soát', 'url' => home_url('pos/local-sync'), 'icon' => 'paper-plane']]
                         : []),
                     ['key' => 'settings', 'label' => 'Cài đặt', 'url' => home_url('pos-settings'), 'icon' => 'settings'],
                 ],
