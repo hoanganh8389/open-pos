@@ -41,8 +41,35 @@ final class TGS_POS_Local_Outbox
     const STATUSES = ['pending', 'sending', 'sent', 'dead'];
     /** Đầu lỗi của dòng chờ vì kỳ kế toán đã khoá (đối soát đọc để báo outbox_period_locked). */
     const PERIOD_LOCKED_PREFIX = 'PERIOD_LOCKED: ';
-    /** Mã HTTP coi là "chưa tới được kế toán" (ngoài 5xx): 0 = không có trả lời, 401 / 403 = chưa nối / vé hết hạn, 408 = quá giờ. */
-    const UNREACHABLE_HTTP = [0, 401, 403, 408];
+    /** Mã HTTP coi là "chưa tới được kế toán" (ngoài 5xx): 0 = không có trả lời, 401 = vé hết hạn, 408 = quá giờ.
+     *  [2026-12-31 Võ Hoàng] bỏ 403 (chốt Hoàng 31/12): 403 = kế toán từ chối vì thiếu quyền → forbidden(), dòng hỏng ngay (đóng góp) */
+    const UNREACHABLE_HTTP = [0, 401, 408];
+    /** Đầu lỗi của dòng hỏng vì kế toán trả 403 (thiếu quyền) — đối soát đọc để báo outbox_forbidden, màn hộp thư đọc để ghi câu tiếng Việt. */
+    const FORBIDDEN_PREFIX = 'FORBIDDEN: ';
+    /** Lỗi "chưa nối" (kế toán chưa biết / chưa nối blog, cầu nối chưa cấu hình) — chờ, kể cả khi đi kèm 403. */
+    const NOT_LINKED_RE = '/NO_TRANSPORT|NOT_CONNECTED|ACC_NOT_READY|KETOAN_NOT_CONFIGURED|BLOG_NOT_LINKED|BLOG_UNKNOWN/i';
+
+    /**
+     * [2026-12-31 Võ Hoàng] Kế toán trả 403 = tài khoản / vé gửi đơn thiếu quyền (vd chi nhánh ngoài phạm vi). Thử lại không bao giờ được
+     * nên không chờ mãi: dòng hỏng ngay, người quản trị sửa quyền rồi bấm Gửi lại. 403 kèm lỗi "chưa nối" vẫn là chờ. `permanent` / ok
+     * → không. Hàm thuần. (đóng góp)
+     */
+    public static function forbidden($res)
+    {
+        if (is_array($res) && (!empty($res['ok']) || !empty($res['permanent']))) return false;
+        if (is_wp_error($res)) {
+            $data = $res->get_error_data();
+            $status = is_array($data) && isset($data['status']) ? (int) $data['status'] : null;
+            $text = $res->get_error_code() . ' ' . $res->get_error_message() . ' ' . (is_array($data) ? (string) ($data['reason'] ?? '') : '');
+        } elseif (is_array($res)) {
+            $status = isset($res['status']) && is_numeric($res['status']) ? (int) $res['status'] : null;
+            $text = (string) ($res['code'] ?? '') . ' ' . (string) ($res['error'] ?? '') . ' ' . (string) ($res['reason'] ?? '');
+            if ($status === null && preg_match('/\bHTTP (\d{3})\b/', $text, $m)) $status = (int) $m[1];
+        } else {
+            return false;
+        }
+        return $status === 403 && !preg_match(self::NOT_LINKED_RE, $text);
+    }
 
     public static function init()
     {
@@ -139,6 +166,7 @@ final class TGS_POS_Local_Outbox
     {
         if (is_array($res) && !empty($res['permanent'])) return false;
         if (is_array($res) && !empty($res['ok'])) return false;
+        if (self::forbidden($res)) return false;
         $status = null;
         $text = '';
         if (is_wp_error($res)) {
@@ -196,6 +224,13 @@ final class TGS_POS_Local_Outbox
             return 'sent';
         }
         $error = is_wp_error($res) ? $res->get_error_code() . ': ' . $res->get_error_message() : (is_array($res) ? (string) ($res['error'] ?? 'lỗi không rõ') : 'đường gửi trả kết quả lạ');
+        // [2026-12-31 Võ Hoàng] 403 thiếu quyền → hỏng ngay, lý do rõ (chốt Hoàng 31/12) (đóng góp)
+        if (self::forbidden($res)) {
+            $error = self::FORBIDDEN_PREFIX . 'kế toán từ chối vì thiếu quyền (HTTP 403) — kiểm quyền gửi đơn / phạm vi chi nhánh của tài khoản cầu nối rồi bấm Gửi lại. ' . $error;
+            $wpdb->update($t, ['status' => 'dead', 'attempts' => $n, 'last_error' => mb_substr($error, 0, 2000), 'next_at' => gmdate('Y-m-d H:i:s')], ['outbox_id' => $id]);
+            do_action('tgs_pos_local_outbox_dead', $id, $error);
+            return 'dead';
+        }
         $locked = self::period_locked($res);
         if ($locked || self::unreachable($res)) {
             // Chưa tới được kế toán: chờ, không tính lần thử (chốt 24/12 mục B). Giãn cách theo số lượt chờ, tối đa 1 giờ.

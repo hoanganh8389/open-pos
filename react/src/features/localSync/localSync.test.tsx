@@ -44,6 +44,7 @@ describe('chữ và phép tính', () => {
     expect(outboxReason({ lastError: 'UNREACHABLE: HTTP 503' })).toBe('Không gọi được kế toán — HTTP 503')
     expect(outboxReason({ lastError: 'PERIOD_LOCKED: kỳ 12/2026' })).toBe('Kỳ kế toán đã khoá — kỳ 12/2026')
     expect(outboxReason({ lastError: 'VALIDATION: thiếu đơn vị' })).toBe('VALIDATION: thiếu đơn vị')
+    expect(outboxReason({ lastError: 'FORBIDDEN: kế toán từ chối vì thiếu quyền (HTTP 403)' })).toBe('Thiếu quyền — kế toán từ chối vì thiếu quyền (HTTP 403)')
     expect(outboxReason({ lastError: null })).toBe('')
   })
 
@@ -57,7 +58,7 @@ describe('chữ và phép tính', () => {
 
   it('mã đối soát: đủ mã của sổ tay, mã chỉ báo cáo khớp danh sách loại trừ của máy chủ', () => {
     for (const code of ['missing_ledger', 'orphan_ledger', 'duplicate_code', 'ketoan_code', 'missing_outbox', 'outbox_stale', 'outbox_dead',
-      'outbox_period_locked', 'unused_codes', 'code_no_order', 'code_mismatch', 'promo_limit_gap', 'promo_limit_over', 'promo_use_missing',
+      'outbox_period_locked', 'outbox_forbidden', 'unused_codes', 'code_no_order', 'code_mismatch', 'promo_limit_gap', 'promo_limit_over', 'promo_use_missing',
       'promo_quota_gap', 'promo_quota_over', 'promo_customer_over', 'promo_customer_unchecked', 'fallback_missing_outbox',
       'offline_flag_rejected', 'offline_flag_ignored', 'offline_review', 'qr_waiting', 'qr_manual', 'bh10_oversold']) {
       expect(CODE_INFO[code], code).toBeDefined()

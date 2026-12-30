@@ -40,6 +40,8 @@ export function outboxReason(item: Pick<OutboxItem, 'lastError'>): string {
   if (err.startsWith('UNREACHABLE:')) return `Không gọi được kế toán — ${err.slice('UNREACHABLE:'.length).trim()}`
   if (err.startsWith('PERIOD_LOCKED: ')) return `Kỳ kế toán đã khoá — ${err.slice('PERIOD_LOCKED: '.length).trim()}`
   if (err.startsWith('NO_TRANSPORT:')) return 'Chưa có đường gửi kế toán (plugin cầu nối chưa bật)'
+  // [2026-12-31 Võ Hoàng] kế toán trả 403: dòng hỏng ngay, máy chủ đã ghi câu tiếng Việt sau tiền tố (đóng góp)
+  if (err.startsWith('FORBIDDEN: ')) return `Thiếu quyền — ${err.slice('FORBIDDEN: '.length).trim()}`
   return err
 }
 
@@ -74,6 +76,11 @@ export const CODE_INFO: Record<string, CodeInfo> = {
   ketoan_code: { label: 'Đơn mang số kế toán', level: 'error', meaning: 'đơn website mang số kiểu kế toán (BH/TL…)', action: 'Báo kỹ thuật.' },
   missing_outbox: { label: 'Đơn chưa vào hộp thư', level: 'error', meaning: 'đơn chưa có dòng hộp thư → kế toán sẽ không nhận', action: 'Báo kỹ thuật.' },
   fallback_missing_outbox: { label: 'Đơn mất mạng thiếu hộp thư', level: 'error', meaning: 'đơn mất mạng gửi bù mà thiếu dòng hộp thư', action: 'Báo kỹ thuật.' },
+  outbox_forbidden: {
+    label: 'Kế toán từ chối: thiếu quyền', level: 'error',
+    meaning: 'kế toán trả 403 — tài khoản gửi đơn của cầu nối thiếu quyền (vd chi nhánh ngoài phạm vi); website không thử lại nữa',
+    action: 'Nhờ quản trị kế toán cấp quyền gửi đơn / phạm vi chi nhánh cho tài khoản cầu nối, rồi bấm Gửi lại ở bảng hộp thư.',
+  },
   outbox_dead: { label: 'Hộp thư hỏng', level: 'error', meaning: 'kế toán từ chối hẳn', action: 'Xem lý do ở bảng hộp thư, sửa rồi bấm Gửi lại.' },
   code_mismatch: { label: 'Số kế toán khác số website', level: 'error', meaning: 'số bill trên đơn khác số đã giữ', action: 'Báo kỹ thuật.' },
   promo_use_missing: { label: 'Thiếu phiếu đếm lượt KM', level: 'error', meaning: 'đơn có khuyến mãi mà thiếu phiếu đếm lượt', action: 'Báo kỹ thuật.' },
