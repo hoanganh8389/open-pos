@@ -8018,7 +8018,7 @@ export interface components {
             productName?: string;
             /** @description Mã kho tính tồn (trống = cả shop) */
             warehouse: string;
-            /** @description Số bán trên phiếu (cùng mã */
+            /** @description Số bán trên phiếu (cùng mã, cùng kho) */
             sold: number;
             /** @description Tồn website trước khi ghi phiếu */
             available: number;

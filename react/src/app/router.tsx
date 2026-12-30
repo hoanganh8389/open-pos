@@ -56,6 +56,8 @@ const StockMaxNewPage = lazy(() => import('@/features/thietLap/StockMaxNewPage')
 const ShelfLayoutPage = lazy(() => import('@/features/thietLap/ShelfLayoutPage'))
 // [2026-11-25 Võ Hoàng] Kho: tạo / sửa đề nghị chuyển kho (?edit_po_id=) (đóng góp)
 const TransferRequestFormPage = lazy(() => import('@/features/khoChuyen/TransferRequestFormPage'))
+// [2026-12-31 Võ Hoàng] Shop chế độ local: hộp thư đi + đối soát đêm + phiếu BH10 bán quá tồn (không có trang cũ) (đóng góp)
+const LocalSyncPage = lazy(() => import('@/features/localSync/LocalSyncPage'))
 
 export const router = createBrowserRouter(
   [
@@ -104,6 +106,7 @@ export const router = createBrowserRouter(
         { path: 'stock-max-new', element: <StockMaxNewPage /> },
         { path: 'shelf-layout', element: <ShelfLayoutPage /> },
         { path: 'transfer-request-form', element: <TransferRequestFormPage /> },
+        { path: 'local-sync', element: <LocalSyncPage /> },
         ...(ApiCheckPage ? [{ path: 'dev/api', element: <ApiCheckPage /> }] : []),
         { path: '*', element: <NotFound /> },
       ],

@@ -49,6 +49,8 @@ export const REACT_ROUTE_BY_SLUG: Record<string, ReactRoute> = {
   'pos-stock-max-new': 'stock-max-new',
   'pos-shelf-layout': 'shelf-layout',
   'pos-transfer-request-create': 'transfer-request-form', // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
+  // [2026-12-31 Võ Hoàng] Màn React không có trang cũ: mục menu trỏ thẳng /pos/local-sync (slug cuối = route) — hộp thư + đối soát shop local
+  'local-sync': 'local-sync',
 }
 export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' | 'overview' | 'shift'
   | 'sales-report' | 'sales-summary' | 'sales-collection' | 'category-sales' | 'daily-sales'
@@ -60,6 +62,7 @@ export type ReactRoute = 'orders' | 'customers' | 'returns' | 'customer-lookup' 
   | 'stock-max-existing' | 'stock-max-new' | 'shelf-layout' // [2026-11-25 Võ Hoàng] thiết lập
   | 'transfer-request-form' // [2026-11-25 Võ Hoàng] tạo / sửa đề nghị chuyển kho
   | 'online-orders' // [2026-12-10 Võ Hoàng] NT-BH-109 đơn online chờ (tab ghim)
+  | 'local-sync' // [2026-12-31 Võ Hoàng] hộp thư + đối soát shop local
 
 /** Mục menu không phải trang (url là `#…`) nhưng có màn React — vd "Cấu hình QR và bill bán hàng" (#tgs-qr-config, modal màn cũ). */
 export const REACT_ROUTE_BY_HASH: Record<string, ReactRoute> = {

@@ -68,6 +68,8 @@ final class TGS_POS_Header_Menu
         'viettel_tax' => 'reports',
         // "Cài đặt" (pos-settings.php) — mở trong hộp thoại như mọi trang con khác của "Thiết lập".
         'settings' => 'settings',
+        // [2026-12-31 Võ Hoàng] "Hộp thư và đối soát" (shop local, chỉ quản trị) — nhóm Thiết lập (đóng góp)
+        'local_sync' => 'settings',
     ];
 
     /**

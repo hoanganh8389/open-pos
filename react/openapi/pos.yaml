@@ -4707,7 +4707,7 @@ components:
         sku: { type: string }
         productName: { type: string, description: Tên hàng (tsm) — trống khi không tra được }
         warehouse: { type: string, description: Mã kho tính tồn (trống = cả shop) }
-        sold: { type: number, description: Số bán trên phiếu (cùng mã, cùng kho) }
+        sold: { type: number, description: 'Số bán trên phiếu (cùng mã, cùng kho)' }
         available: { type: number, description: Tồn website trước khi ghi phiếu }
         stockAfter: { type: number, description: Tồn website ngay sau khi ghi (âm) }
         status: { type: string, enum: [pending, seen] }
