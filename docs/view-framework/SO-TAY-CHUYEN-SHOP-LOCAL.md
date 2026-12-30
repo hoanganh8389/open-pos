@@ -99,9 +99,26 @@ ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-p
 | `offline_flag_ignored` | như trên nhưng đơn khớp nên website **vẫn nhận** như đơn có mạng (thường là mất mạng thật dưới 2 phút) | **chỉ báo cáo** | không phải lỗi, đối soát vẫn "ok" |
 | `offline_review` | đơn mất mạng cần người xem lại | cảnh báo | quản lý xem |
 | `qr_waiting` | đơn QR còn chờ tiền về | cảnh báo | kiểm tiền về, chốt hoặc huỷ đơn |
+| `qr_manual` | đơn QR xác nhận tay, chưa đối chiếu sao kê | cảnh báo | đối chiếu sao kê ngân hàng |
 | `bh10_oversold` | phiếu BH10 kế toán lập (lúc website sập) kéo về mà **bán quá tồn website** — website vẫn ghi, tồn ra âm. Mỗi dòng: số phiếu, mã hàng, kho, số bán, số còn lúc kéo về | cảnh báo (chờ xem) | quản lý soát lại tồn thực tế của mã đó (kiểm kê / phiếu nhập còn thiếu), xong bấm **Đã xem** (`POST /local-reconcile/reviews/{id}/seen`). Dòng còn chờ thì đêm nào cũng báo |
 
-**Đối soát "ok" = không có mã mức lỗi.** Trong diễn tập, đối soát chỉ báo `offline_flag_rejected` (do mất mạng thử < 2 phút) và `qr_waiting` — đó là đúng thiết kế. Từ 31/12 đơn mất mạng ngắn mà website vẫn nhận ra `offline_flag_ignored` (chỉ báo cáo), không còn lẫn với đơn bị từ chối. `code_no_order` cũng chỉ báo cáo (số bỏ trống), không làm đối soát hỏng.
+**Đối soát "ok" = báo cáo không có mã nào ngoài 3 mã chỉ báo cáo.** Máy chủ tính `ok = true` chỉ khi mọi mã có dòng đều thuộc danh sách
+`TGS_POS_Local_Reconcile::INFO_KINDS`: `unused_codes`, `code_no_order`, `offline_flag_ignored`. **Mã mức cảnh báo cũng làm `ok = false`**
+(cùng như mã mức lỗi) — cột "Mức" chỉ để xếp thứ tự và chọn chữ trên màn, không quyết định "ok".
+
+Mã chặn "ok" (có từ một dòng là `ok = false`):
+
+- Mức lỗi: `missing_ledger`, `orphan_ledger`, `duplicate_code`, `ketoan_code`, `missing_outbox`, `fallback_missing_outbox`, `outbox_dead`,
+  `outbox_forbidden`, `code_mismatch`, `promo_use_missing`, `promo_limit_over`, `promo_quota_over`, `promo_customer_over`.
+- Mức cảnh báo: `outbox_stale`, `outbox_period_locked`, `promo_limit_gap`, `promo_quota_gap`, `promo_customer_unchecked`, `offline_flag_rejected`,
+  `offline_review`, `bh10_oversold`, `qr_waiting`, `qr_manual`.
+- Mã lạ (chưa có trong sổ tay này) cũng chặn "ok"; màn hiện là cảnh báo "mã mới chưa có trong sổ tay — báo kỹ thuật".
+
+Mã không chặn "ok" (chỉ báo cáo): `unused_codes`, `code_no_order` (số bỏ trống), `offline_flag_ignored` (đơn mất mạng ngắn website vẫn nhận, từ 31/12).
+
+Ví dụ trong diễn tập: đối soát báo `offline_flag_rejected` (do mất mạng thử < 2 phút) và `qr_waiting` → **`ok = false`**. Đó là đúng thiết kế,
+không phải lỗi hệ thống: quản lý xem từng dòng. `qr_waiting` hết khi đơn QR được chốt hoặc huỷ; `offline_flag_rejected` là việc đã xảy ra
+trong ngày (không có nút "đã xem"), nên chạy lại đối soát cho ngày đó vẫn `ok = false`.
 
 ## 5. Xử lý sự cố
 
@@ -141,7 +158,7 @@ Chốt anh Hoàng 31/12: **chấp nhận, quản lý duyệt tay**. Cách duyệ
 
 1. Chốt mọi ca của shop.
 2. Kiểm hộp thư: không còn Chờ gửi / Chờ kế toán / Hỏng (gửi hết hoặc xử lý xong dòng Hỏng). Các máy không còn đơn mất mạng chưa gửi.
-3. Chạy đối soát, không còn mã mức lỗi.
+3. Chạy đối soát, không còn mã mức lỗi (còn mã cảnh báo thì báo cáo vẫn `ok = false` — xem §4.2; quản lý xem hết từng dòng).
 4. Trang mạng **POS React** → chọn nguồn **ketoan** → **Lưu**. Nhật ký ghi `local → ketoan`.
 5. Thu ngân F5 `/pos/`: máy gọi kế toán như trước (trình duyệt tự gỡ trang lưu sẵn của chế độ local).
 6. Đơn đã ghi ở website vẫn còn nguyên; đối soát đêm vẫn chạy cho tới khi hết việc của bảng đơn website.
