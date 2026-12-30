@@ -36,8 +36,12 @@ export function browserOffline(nav: { onLine?: boolean } | undefined = globalThi
 }
 
 // [2026-12-26 Võ Hoàng] G9a — shop nguồn `local`: đơn mất mạng gửi bù về website (không phải kế toán); câu báo theo nguồn (đóng góp)
+// [2026-12-31 Võ Hoàng] diễn tập kế toán thật: câu chốt đơn mất mạng ở shop local ghi "đã lưu ở WP" là sai (website không với tới được) —
+// `done` = câu hộp "Đã chốt đơn" theo nguồn (đóng góp)
 export function bannerTexts(local: boolean) {
   return local
-    ? { on: 'Đang bán mất mạng', left: 'Còn đơn mất mạng chưa gửi', why: 'Mất kết nối website — đơn lưu trên máy, chỉ thu tiền mặt.', dest: 'website', sent: 'website', still: 'Website vẫn chưa phản hồi.' }
-    : { on: 'Đang bán chế độ dự phòng', left: 'Còn đơn dự phòng chưa gửi', why: 'API kế toán không phản hồi — đơn lưu trên máy và ở WP.', dest: 'kế toán', sent: 'kế toán', still: 'API kế toán vẫn chưa phản hồi.' }
+    ? { on: 'Đang bán mất mạng', left: 'Còn đơn mất mạng chưa gửi', why: 'Mất kết nối website — đơn lưu trên máy, chỉ thu tiền mặt.', dest: 'website', sent: 'website', still: 'Website vẫn chưa phản hồi.',
+        done: 'Bán mất mạng: đơn đã lưu trên máy (chưa lên website), sẽ tự gửi lên website khi có mạng lại.' }
+    : { on: 'Đang bán chế độ dự phòng', left: 'Còn đơn dự phòng chưa gửi', why: 'API kế toán không phản hồi — đơn lưu trên máy và ở WP.', dest: 'kế toán', sent: 'kế toán', still: 'API kế toán vẫn chưa phản hồi.',
+        done: 'Chế độ dự phòng: đơn đã lưu trên máy và ở WP, sẽ tự gửi lên kế toán khi kết nối lại.' }
 }

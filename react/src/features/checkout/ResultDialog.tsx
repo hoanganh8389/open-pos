@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ReceiptPreview } from '@/features/receipt/ReceiptPreview'
 import { giftTaxMessage } from '@/core/giftTax'
+import { LOCAL_SOURCE } from '@/api/client'
+import { bannerTexts } from '@/features/fallback/offlineLocal'
 
 // Báo chốt đơn xong: số phiếu, khách, tiền hàng / thuế / tổng, tiền thối, kèm xem trước bill.
 // Phím: P = in bill, Enter = bán đơn mới.
@@ -42,7 +44,7 @@ export function ResultDialog({ result, receipt, zReceipt, onPrint, onClose, onEi
           </DialogTitle>
           <DialogDescription>
             {result?.fallback
-              ? 'Chế độ dự phòng: đơn đã lưu trên máy và ở WP, sẽ tự gửi lên kế toán khi kết nối lại.'
+              ? bannerTexts(LOCAL_SOURCE).done
               : result?.replayed
                 ? 'Đơn đã được tạo ở lần gửi trước, máy chủ trả lại đúng đơn đó.'
                 : 'Đơn đã lưu, tồn đã trừ.'}

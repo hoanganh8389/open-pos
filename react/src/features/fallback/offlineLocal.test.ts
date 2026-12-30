@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { posDb } from '@/infrastructure/posDb'
 import type { Bootstrap, Customer, PaymentDraft } from '@/api/types'
 import { mergePool, useCodePool } from './codePool'
-import { LOCAL_OFFLINE_CASH_ONLY, LOCAL_OFFLINE_NO_EXCHANGE, LOCAL_OFFLINE_NO_VOUCHER, LOCAL_OFFLINE_SHIP, browserOffline, localOfflineCode, localOfflinePayBlock } from './offlineLocal'
+import { LOCAL_OFFLINE_CASH_ONLY, LOCAL_OFFLINE_NO_EXCHANGE, LOCAL_OFFLINE_NO_VOUCHER, LOCAL_OFFLINE_SHIP, bannerTexts, browserOffline, localOfflineCode, localOfflinePayBlock } from './offlineLocal'
 import { daysBetween, loadBootSnapshot, readBootSnapshot, saveBootSnapshot } from '@/infrastructure/bootSnapshot'
 import { FREQUENT_KEEP, findFrequent, mergeFrequent, rememberCustomers, searchFrequent } from '@/infrastructure/frequentCustomers'
 import { OFFLINE_CACHE_PREFIX, syncOfflineShell, wantsOfflineShell } from '@/infrastructure/offlineShell'
@@ -178,5 +178,17 @@ describe('G9a — service worker giữ vỏ', () => {
     const f = fakes()
     f.sw.register.mockRejectedValueOnce(new Error('SecurityError'))
     expect(await syncOfflineShell(local, false, f.sw as never, f.cacheApi as never)).toBe('skipped')
+  })
+})
+
+// [2026-12-31 Võ Hoàng] diễn tập kế toán thật: hộp "Đã chốt đơn" lúc bán mất mạng ở shop local không được nói "đã lưu ở WP" (đóng góp)
+describe('câu chốt đơn mất mạng theo nguồn', () => {
+  it('shop local: lưu trên máy, gửi website khi có mạng — không nói đã lưu ở WP / gửi kế toán', () => {
+    const t = bannerTexts(true).done
+    expect(t).toBe('Bán mất mạng: đơn đã lưu trên máy (chưa lên website), sẽ tự gửi lên website khi có mạng lại.')
+    expect(t).not.toMatch(/ở WP|kế toán/)
+  })
+  it('shop ketoan (dự phòng): giữ câu cũ — đơn lưu trên máy và ở WP, gửi kế toán', () => {
+    expect(bannerTexts(false).done).toBe('Chế độ dự phòng: đơn đã lưu trên máy và ở WP, sẽ tự gửi lên kế toán khi kết nối lại.')
   })
 })
