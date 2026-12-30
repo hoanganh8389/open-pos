@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) exit;
  *  - T không ở tương lai quá 10 phút (TGS_POS_Local_Orders::offline_at đã chặn, trả 400) và không cũ hơn MAX_AGE (7 ngày = hạn dải số);
  *  - máy đã từng được WP cấp dải số trước T (trừ dung sai SKEW): chưa có dải thì không thể có bill số thật;
  *  - máy KHÔNG có lần gọi WP thành công nào trong [T − SKEW, T + SKEW] (SKEW = 2 phút, dung sai lệch đồng hồ máy).
- * Không đủ → đơn kiểm chặt như đơn có mạng (lệch giá / KM → 422 như cũ), ghi một dòng offline_flags; đối soát đêm báo offline_flag_rejected.
+ * Không đủ → đơn kiểm chặt như đơn có mạng (lệch giá / KM → 422 như cũ), ghi một dòng offline_flags; đối soát đêm báo offline_flag_rejected (đơn bị từ chối) / offline_flag_ignored (đơn vẫn nhận — chỉ báo tin).
  *
  * Giới hạn đã biết: mất mạng ngắn dưới ~2 phút (bán xong là có mạng ngay, máy kịp gọi WP trong 2 phút sau giờ bán) thì đơn kiểm chặt —
  * không lệch thì vẫn nhận bình thường, lệch thì đơn ở lại hàng đợi máy chờ xử lý tay (như đơn bị từ chối hẳn).
@@ -121,7 +121,8 @@ final class TGS_POS_Local_Heartbeat
              ON DUPLICATE KEY UPDATE outcome = VALUES(outcome), created_at = VALUES(created_at)',
             (string) $order_id, (string) $device, get_current_user_id(), gmdate('Y-m-d H:i:s', $ts ?: time()), (string) $reason, (string) $outcome, gmdate('Y-m-d H:i:s')
         ));
-        if (function_exists('error_log')) error_log('[tgs_pos G9a] offline_flag_rejected order=' . $order_id . ' device=' . $device . ' reason=' . $reason . ' outcome=' . $outcome); // nhật ký máy chủ
+        // [2026-12-31 Võ Hoàng] nhật ký ghi đúng mã đối soát: đơn vẫn nhận → offline_flag_ignored, bị từ chối → offline_flag_rejected (đóng góp)
+        if (function_exists('error_log')) error_log('[tgs_pos G9a] ' . ($outcome === 'accepted' ? 'offline_flag_ignored' : 'offline_flag_rejected') . ' order=' . $order_id . ' device=' . $device . ' reason=' . $reason . ' outcome=' . $outcome); // nhật ký máy chủ
     }
 
     /** Đối soát: các lần bị kiểm chặt ghi trong ngày (giờ site) — [{ orderId, deviceId, offlineAt, reason, outcome }]. */

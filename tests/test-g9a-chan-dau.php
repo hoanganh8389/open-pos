@@ -10,7 +10,7 @@ if (PHP_SAPI !== 'cli') exit;
  * - Nhịp: máy gọi WP thành công → một dòng (máy, ô 30 giây); gửi bù đơn mang offlineCreatedAt không tính; shop ketoan không ghi.
  * - Điều kiện bán mất mạng: có dải trước giờ bán, không quá 7 ngày, không gọi WP trong ±2 phút quanh giờ bán; lệch đồng hồ ±90 giây vẫn đúng.
  * - Dấu giả (máy đang gọi WP bình thường): lệch giá → 422 PRICE_CHANGED như đơn có mạng; khớp → nhận như đơn có mạng (không chờ duyệt);
- *   cả hai ghi offline_flags, đối soát báo offline_flag_rejected. Đơn mất mạng thật: nhận + chờ duyệt PRICE_MISMATCH như G9a.
+ *   cả hai ghi offline_flags; đối soát báo offline_flag_rejected (đơn bị từ chối) / offline_flag_ignored (đơn vẫn nhận, chỉ báo tin). Đơn mất mạng thật: nhận + chờ duyệt PRICE_MISMATCH như G9a.
  */
 require __DIR__ . '/g5-test-lib.php';
 
@@ -138,11 +138,23 @@ check('gửi lại cùng id → 200, không thêm dấu', $st2 === 200 && $flag(
 
 /* ---------------- đối soát ---------------- */
 $rep = TGS_POS_Local_Reconcile::check(TGS_POS_Local_Api::today());
-$items = (array) ($rep['issues']['offline_flag_rejected'] ?? []);
-$ours = array_values(array_filter($items, static function ($r) { return strpos((string) $r['orderId'], 'a5ec') === 0; }));
-check('đối soát đêm: offline_flag_rejected liệt kê 4 đơn dấu giả / không đạt (máy, lý do, kết quả)', count($ours) === 4
-    && count(array_filter($ours, static function ($r) { return $r['reason'] === 'ONLINE_AT_SALE' && $r['deviceId'] === 'MAY-C3'; })) === 2
-    && in_array('accepted', array_column($ours, 'outcome'), true) && in_array('rejected', array_column($ours, 'outcome'), true), $ours);
+$ours_of = static function ($kind) use ($rep) {
+    return array_values(array_filter((array) ($rep['issues'][$kind] ?? []), static function ($r) { return strpos((string) $r['orderId'], 'a5ec') === 0; }));
+};
+// [2026-12-31 Võ Hoàng] UAT: đơn dấu giả mà website vẫn NHẬN (khớp) → mã báo tin offline_flag_ignored, không làm hỏng đối soát;
+// offline_flag_rejected chỉ còn đơn bị từ chối 422 (đóng góp)
+$ours = $ours_of('offline_flag_rejected');
+check('đối soát đêm: offline_flag_rejected chỉ liệt kê 3 đơn bị từ chối (máy, lý do, kết quả rejected)', count($ours) === 3
+    && array_unique(array_column($ours, 'outcome')) === ['rejected']
+    && count(array_filter($ours, static function ($r) { return $r['reason'] === 'ONLINE_AT_SALE' && $r['deviceId'] === 'MAY-C3'; })) === 1, $ours);
+$ign = $ours_of('offline_flag_ignored');
+check('đối soát đêm: đơn dấu giả được nhận → offline_flag_ignored (1 đơn, MAY-C3, accepted)', count($ign) === 1
+    && $ign[0]['outcome'] === 'accepted' && $ign[0]['deviceId'] === 'MAY-C3' && $ign[0]['reason'] === 'ONLINE_AT_SALE', $ign);
+// Chỉ còn mã báo tin (bỏ mọi mã khác của ngày thử) → ok vẫn true: offline_flag_ignored không tính là lỗi.
+$only_info = array_intersect_key($rep['issues'], ['offline_flag_ignored' => 1, 'unused_codes' => 1, 'code_no_order' => 1]);
+check('offline_flag_ignored không tính lỗi đối soát (ok không thành false vì mã này)', method_exists('TGS_POS_Local_Reconcile', 'is_problem')
+    && !TGS_POS_Local_Reconcile::is_problem('offline_flag_ignored') && TGS_POS_Local_Reconcile::is_problem('offline_flag_rejected')
+    && isset($only_info['offline_flag_ignored']), array_keys($rep['issues']));
 
 /* ---------------- dọn ---------------- */
 $clean();

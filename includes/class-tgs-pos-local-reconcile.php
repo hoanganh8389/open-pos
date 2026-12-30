@@ -28,7 +28,9 @@
  *    gửi kế toán) — người quản trị thấy ở màn hộp thư / báo cáo, đối chiếu tay; máy bán gửi lại đơn dự phòng đó (/fallback-orders) thì dòng
  *    được thay thân đơn và tự về chờ gửi. Khoá (topic, ref_id) nên chạy lại nhiều lần vẫn một dòng.
  *  - offline_flag_rejected : (G9a, 27/12) đơn mang offlineCreatedAt mà máy không mất kết nối lúc đó (hoặc quá 7 ngày / trước khi có dải số) — đã kiểm chặt
- *    như đơn có mạng (outcome accepted / rejected); xem TGS_POS_Local_Heartbeat.
+ *    như đơn có mạng và BỊ TỪ CHỐI (422, outcome rejected); xem TGS_POS_Local_Heartbeat.
+ *  - offline_flag_ignored : (31/12, UAT) cùng trường hợp trên mà đơn vẫn khớp nên website NHẬN như đơn có mạng (outcome accepted) — thường là
+ *    mất mạng thật dưới 2 phút. Chỉ báo tin, không phải lỗi (không làm ok = false).
  *  - offline_review : (G9a, 26/12) đơn bán lúc máy mất mạng gửi bù mà lệch (giá / quyền / khuyến mại / hạn mức / tồn / số) — website đã nhận
  *    theo tiền đã thu, chờ quản lý xem (biên nhận pending_approval, lý do ở order.offlineReview). Chỉ báo, không sửa.
  *  - bh10_oversold : (G6b, 31/12) phiếu BH10 kế toán lập (bán lúc website sập) chép về shop mà bán quá tồn website — cầu nối vẫn ghi (tồn âm),
@@ -54,6 +56,14 @@ final class TGS_POS_Local_Reconcile
     const KEEP = 30;
     const STALE_AFTER = 86400;
     const LIST_MAX = 200;
+    /** Mã chỉ báo tin — có dòng vẫn ok (đối soát không hỏng). [2026-12-31 Võ Hoàng] thêm offline_flag_ignored (UAT 3.5) (đóng góp) */
+    const INFO_KINDS = ['unused_codes', 'code_no_order', 'offline_flag_ignored'];
+
+    /** Mã này có làm đối soát hỏng (ok = false) không. */
+    public static function is_problem($kind)
+    {
+        return !in_array((string) $kind, self::INFO_KINDS, true);
+    }
 
     public static function init()
     {
@@ -162,7 +172,10 @@ final class TGS_POS_Local_Reconcile
             foreach (self::offline_reviews($date) as $r) $add('offline_review', $r);
         }
         // [2026-12-27 Võ Hoàng] G9a — đơn gắn dấu bán mất mạng lúc máy vẫn gọi WP được: đã kiểm chặt (nhận nếu khớp, từ chối nếu lệch) (đóng góp)
-        if (class_exists('TGS_POS_Local_Heartbeat')) foreach (TGS_POS_Local_Heartbeat::flags($date) as $r) $add('offline_flag_rejected', $r);
+        // [2026-12-31 Võ Hoàng] UAT 3.5: đơn vẫn được nhận (accepted) → offline_flag_ignored (báo tin); chỉ đơn bị từ chối mới là offline_flag_rejected (đóng góp)
+        if (class_exists('TGS_POS_Local_Heartbeat')) {
+            foreach (TGS_POS_Local_Heartbeat::flags($date) as $r) $add(($r['outcome'] ?? '') === 'accepted' ? 'offline_flag_ignored' : 'offline_flag_rejected', $r);
+        }
         // [2026-12-31 Võ Hoàng] G6b — phiếu BH10 về shop bán quá tồn website: dòng chờ xem cầu nối ghi, còn chờ (không theo ngày) (đóng góp)
         foreach (self::stock_reviews() as $r) $add('bh10_oversold', $r);
         // [2026-12-24 Võ Hoàng] G6 — số kế toán ghi khác số WP (chốt 24/12 mục D) (đóng góp)
@@ -199,7 +212,7 @@ final class TGS_POS_Local_Reconcile
         foreach ($unused as $u) $by[$u['reason']] = ($by[$u['reason']] ?? 0) + 1;
         $counts['unusedCodes'] = $by;
         foreach ($issues as $k => $list) $counts[$k] = count($list);
-        $problems = array_diff_key($issues, ['unused_codes' => 1, 'code_no_order' => 1]);
+        $problems = array_diff_key($issues, array_fill_keys(self::INFO_KINDS, 1));
         return [
             'date' => $date,
             'checkedAt' => gmdate('Y-m-d\TH:i:s\Z'),

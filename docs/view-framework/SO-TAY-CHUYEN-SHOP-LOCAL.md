@@ -79,19 +79,20 @@ ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-p
 | `outbox_dead` | kế toán từ chối hẳn | lỗi | xem lý do, sửa, gửi lại |
 | `outbox_period_locked` | kỳ kế toán đã khoá, đơn không vào được | cảnh báo | kế toán mở kỳ hoặc quyết hướng xử lý |
 | `unused_codes` | số bill đã giữ cho máy nhưng chưa dùng | **chỉ báo cáo** | không phải lỗi; nhiều quá là do nhiều trình duyệt mới |
-| `code_no_order` | số bill đã ghi dùng nhưng không có đơn | lỗi | báo kỹ thuật |
+| `code_no_order` | số bill đã ghi dùng nhưng không có đơn (đơn bị từ chối ở bước cuối, máy không gửi lại) | **chỉ báo cáo** | không phải lỗi; cùng loại "Số bill bị thiếu" |
 | `code_mismatch` | số bill trên đơn khác số đã giữ | lỗi | báo kỹ thuật |
 | `promo_limit_gap` / `promo_limit_over` | số lượt khuyến mãi lệch / vượt hạn mức | cảnh báo / lỗi | báo người lập CTKM |
 | `promo_use_missing` | đơn có khuyến mãi mà thiếu phiếu đếm lượt | lỗi | báo kỹ thuật |
 | `promo_quota_gap` / `promo_quota_over` | hạn mức số lượng quà / hàng giảm lệch / vượt | cảnh báo / lỗi | báo người lập CTKM |
 | `promo_customer_over` / `promo_customer_unchecked` | vượt lượt theo khách / chưa kiểm được lượt theo khách | lỗi / cảnh báo | báo người lập CTKM |
 | `fallback_missing_outbox` | đơn mất mạng gửi bù mà thiếu dòng hộp thư | lỗi | báo kỹ thuật |
-| `offline_flag_rejected` | đơn gắn "bán mất mạng" nhưng máy lại có gọi website trong ±2 phút quanh giờ bán → website đã kiểm chặt như đơn có mạng | cảnh báo | xem có phải thu ngân giả mất mạng không; mất mạng thật dưới 2 phút cũng ra mã này |
+| `offline_flag_rejected` | đơn gắn "bán mất mạng" nhưng máy lại có gọi website trong ±2 phút quanh giờ bán → website kiểm chặt như đơn có mạng và **từ chối** đơn (lệch giá / KM) | cảnh báo | xem có phải thu ngân giả mất mạng không |
+| `offline_flag_ignored` | như trên nhưng đơn khớp nên website **vẫn nhận** như đơn có mạng (thường là mất mạng thật dưới 2 phút) | **chỉ báo cáo** | không phải lỗi, đối soát vẫn "ok" |
 | `offline_review` | đơn mất mạng cần người xem lại | cảnh báo | quản lý xem |
 | `qr_waiting` | đơn QR còn chờ tiền về | cảnh báo | kiểm tiền về, chốt hoặc huỷ đơn |
 | `bh10_oversold` | phiếu BH10 kế toán lập (lúc website sập) kéo về mà **bán quá tồn website** — website vẫn ghi, tồn ra âm. Mỗi dòng: số phiếu, mã hàng, kho, số bán, số còn lúc kéo về | cảnh báo (chờ xem) | quản lý soát lại tồn thực tế của mã đó (kiểm kê / phiếu nhập còn thiếu), xong bấm **Đã xem** (`POST /local-reconcile/reviews/{id}/seen`). Dòng còn chờ thì đêm nào cũng báo |
 
-**Đối soát "ok" = không có mã mức lỗi.** Trong diễn tập, đối soát chỉ báo `offline_flag_rejected` (do mất mạng thử < 2 phút) và `qr_waiting` — đó là đúng thiết kế.
+**Đối soát "ok" = không có mã mức lỗi.** Trong diễn tập, đối soát chỉ báo `offline_flag_rejected` (do mất mạng thử < 2 phút) và `qr_waiting` — đó là đúng thiết kế. Từ 31/12 đơn mất mạng ngắn mà website vẫn nhận ra `offline_flag_ignored` (chỉ báo cáo), không còn lẫn với đơn bị từ chối. `code_no_order` cũng chỉ báo cáo (số bỏ trống), không làm đối soát hỏng.
 
 ## 5. Xử lý sự cố
 
