@@ -52,6 +52,7 @@ type GroupProps = { open: boolean; onToggle: () => void; onDone: () => void }
 function MenuGroup({ group, open, onToggle, onDone }: GroupProps & { group: HeaderMenuGroup }) {
   const panelId = `pos-menu-${group.key}`
   const panelRef = useKeepInViewport(open)
+  const megaSections = group.sections.filter((s) => s.items.length > 0)
   const sections = group.sections.map((s, i) => (
     <MenuSection key={`${s.title}-${i}`} title={s.title} items={s.items} onDone={onDone} />
   ))
@@ -65,9 +66,10 @@ function MenuGroup({ group, open, onToggle, onDone }: GroupProps & { group: Head
         <div id={panelId} className="pos-compact-menu__group-items pos-compact-menu__group-items--mega"
           ref={(el) => {
             panelRef.current = el
-            cssVar('--mega-cols', group.cols)(el)
+            // [2026-12-30 Võ Hoàng] Số cột theo tiểu mục thật đang hiện (cột bị ẩn hết mục thì bỏ) — không thì panel thừa khoảng trắng bên phải (đóng góp)
+            cssVar('--mega-cols', megaSections.length || group.cols)(el)
           }}>
-          {group.sections.map((s, i) => (
+          {megaSections.map((s, i) => (
             <div key={`${s.title}-${i}`} className="pos-compact-menu__col">
               <MenuSection title={s.title} items={s.items} onDone={onDone} />
             </div>
