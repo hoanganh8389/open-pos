@@ -103,7 +103,9 @@ test('shift close and orders open as React routes without loading legacy batch s
 
   await page.goto(ORIGIN + '/pos/shift')
   await expect(page.getByText('Két phải có').locator('..')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('textbox', { name: 'Tiền mặt đếm được' })).toBeEditable()
+  // [2026-12-31 Võ Hoàng] Gộp main→dev: chốt 23/12 mục 6 — két đếm theo mệnh giá (tổng tự tính, không còn ô gõ tổng)
+  await expect(page.getByRole('textbox', { name: 'Số tờ 500.000' })).toBeEditable()
+  await expect(page.getByRole('textbox', { name: 'Tiền lẻ khác' })).toBeEditable()
 
   await page.goto(ORIGIN + '/pos/orders')
   await expect(page.getByLabel('Lọc mã đơn')).toBeVisible({ timeout: 30_000 })
