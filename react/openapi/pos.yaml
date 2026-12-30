@@ -1285,7 +1285,8 @@ paths:
       summary: Chạy đối soát cho một ngày (mặc định hôm nay theo giờ site) — chỉ đọc + ghi kết quả vào option, không sửa sổ
       description: >-
         Kiểm missing_ledger, orphan_ledger, duplicate_code, ketoan_code, missing_outbox, outbox_stale (> 24 giờ), outbox_dead, số còn giữ
-        trên máy. Xong bắn tgs_pos_local_reconcile_done và tgs_pos_local_reconcile_bh10_sweep (cầu nối gắn quét BH10).
+        trên máy, bh10_oversold (phiếu BH10 bán quá tồn còn chờ xem). Bắn tgs_pos_local_reconcile_bh10_sweep (cầu nối gắn quét BH10) TRƯỚC khi
+        kiểm, xong bắn tgs_pos_local_reconcile_done.
       security: [{ wpCookie: [] }]
       requestBody:
         required: false
@@ -1308,6 +1309,65 @@ paths:
                   data: { type: object, additionalProperties: true }
         '401': { $ref: '#/components/responses/WpError' }
         '403': { $ref: '#/components/responses/WpError' }
+  # [2026-12-31 Võ Hoàng] G6b — hàng chờ xem phiếu BH10 bán quá tồn (cầu nối ghi {prefix}tgs_pos_stock_review, tgs_pos đọc) (đóng góp)
+  /tgs-pos/v1/local-reconcile/reviews:
+    servers: [{ url: /wp-json }]
+    get:
+      tags: [WP — bán độc lập (G6b, đối soát đêm)]
+      summary: Hàng chờ xem — phiếu BH10 kế toán lập chép về shop mà bán quá tồn website (bh10_oversold); quản trị shop hoặc quản trị mạng
+      description: >-
+        Đọc bảng do cầu nối ghi (open-ketoan-bridge TGS_Acc_Bh10_Oversold); bảng chưa có (cầu nối tắt / chưa phiếu nào) → items rỗng,
+        available=false. Bỏ dòng của phiếu đã huỷ. Mặc định status=pending.
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, seen, all] } }
+      responses:
+        '200':
+          description: Danh sách
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [items, available]
+                    properties:
+                      available: { type: boolean, description: Đã có bảng chờ xem chưa }
+                      items:
+                        type: array
+                        items: { $ref: '#/components/schemas/WpStockReview' }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+  /tgs-pos/v1/local-reconcile/reviews/{id}/seen:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — bán độc lập (G6b, đối soát đêm)]
+      summary: Đánh dấu đã xem một dòng chờ xem (ghi người + giờ); không có / đã xem → 404 POS_REVIEW_NOT_FOUND
+      security: [{ wpCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Đã xem
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, data]
+                properties:
+                  ok: { const: true }
+                  data:
+                    type: object
+                    required: [id, status]
+                    properties:
+                      id: { type: integer }
+                      status: { const: seen }
+        '401': { $ref: '#/components/responses/WpError' }
+        '403': { $ref: '#/components/responses/WpError' }
+        '404': { $ref: '#/components/responses/WpError' }
   # Các đường dưới đây là REST của website (tgs_pos TGS_POS_Backoffice_Rest): cookie đăng nhập + nonce wp_rest, quyền dùng POS ở
   # site đang mở. Phản hồi theo khuôn REST của WP (không bọc ok / data); lỗi là WpError.
   /tgs-pos/v1/cskh:
@@ -4635,6 +4695,25 @@ components:
         note: { type: string }
         source: { const: ke-toan }
         sourceName: { type: string }
+
+    # [2026-12-31 Võ Hoàng] G6b — một dòng chờ xem phiếu BH10 bán quá tồn (đóng góp)
+    WpStockReview:
+      type: object
+      required: [reviewId, code, sku, warehouse, sold, available, stockAfter, status, detectedAt]
+      properties:
+        reviewId: { type: integer }
+        code: { type: string, description: Số phiếu kế toán (BH…) }
+        ledgerId: { type: integer, description: Phiếu bán bản sao ở local_ledger (0 = không gắn) }
+        sku: { type: string }
+        productName: { type: string, description: Tên hàng (tsm) — trống khi không tra được }
+        warehouse: { type: string, description: Mã kho tính tồn (trống = cả shop) }
+        sold: { type: number, description: Số bán trên phiếu (cùng mã, cùng kho) }
+        available: { type: number, description: Tồn website trước khi ghi phiếu }
+        stockAfter: { type: number, description: Tồn website ngay sau khi ghi (âm) }
+        status: { type: string, enum: [pending, seen] }
+        detectedAt: { type: string, description: Giờ site lúc cầu nối gắn cờ }
+        seenAt: { type: [string, 'null'] }
+        seenBy: { type: integer }
 
     WpPaymentTransaction:
       type: object
