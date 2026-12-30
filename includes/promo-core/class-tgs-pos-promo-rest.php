@@ -5,7 +5,8 @@
  *
  * REST (chỉ shop nguồn `local`, cùng cổng quyền bán của G5 TGS_POS_Local_Api::can_sell — đăng nhập + nonce + quyền POS của site):
  *   GET /tgs-pos/v1/pos/promotions   { items: bản chương trình còn chạy (khuôn LocalPolicyDef của pos-core), availability: hạn mức chương
- *                                      trình bán BH12 của shop, limits: hạn mức số lượng còn lại, version, today, syncedAt }
+ *                                      trình bán BH12 của shop, limits: hạn mức số lượng còn lại, version, today, syncedAt,
+ *                                      classes: mã → { g: nhóm kèm cha, b: nhãn } | null, lots: lô còn tồn của shop | null [2026-12-30] }
  *   GET /tgs-pos/v1/pos/promo/limits { items } — cùng khuôn GET /pos/promo/limits của kế toán (Core posLimits).
  *   GET /tgs-pos/v1/pos/promo/quota?keys=A,B { branch, items: [{ key, quota, used, left }], limits: [] } — lượt còn (NT-BH-025), cùng khuôn
  *                                      GET /pos/promo/quota của kế toán (máy bán hỏi trước khi thanh toán). [2026-12-30]
@@ -20,6 +21,12 @@
  *   tgs_pos_promo_local_branches()               mã chi nhánh của các shop đang nguồn `local` (cầu nối hỏi lượt từng shop) [2026-12-30]
  *   tgs_pos_promo_store_quotas($branch, $items, $opts)  ghi hạn mức lượt của một shop từ GET /api/v1/m/pos/promo/quota?branch=&keys= [2026-12-30]
  *   tgs_pos_promo_consume_doc($branch, $lines, $ref)  trừ hạn mức cho phiếu BH10 kế toán lập (G6b quét về) — không chặn (đã bán thật)
+ *   [2026-12-30] tgs_pos_promo_store_customer_quota($customer, $opts)  ghi lượt theo khách (GET …/promo/quota?phone=) — mức chung + số kế toán đếm theo SĐT
+ *   tgs_pos_promo_customer_keys($keys)           mã có hạn mức lượt theo khách (cầu nối chỉ hỏi kế toán khi đơn có mã như vậy)
+ *   tgs_pos_promo_store_classes($groups, $items) ghi trọn bộ nhóm hàng (cây) + mã → nhóm / nhãn
+ *   tgs_pos_promo_store_lots($branch, $lots)     ghi lô còn tồn của shop (GET …/promo/quota?branch=&lots=1)
+ *   tgs_pos_promo_context_needs()                chương trình đang chạy có cần nhóm / nhãn, lô không
+ * Bộ lọc tgs_pos_promo_customer_refresh($null, $branch, $phone, $keys): nhận đơn có mã hạn mức theo khách → cầu nối hỏi kế toán (ngắn) rồi ghi.
  */
 
 if (!defined('ABSPATH')) {
@@ -74,15 +81,19 @@ final class TGS_POS_Promo_Rest
         $version = TGS_POS_Promo_Store::version($today);
         $sync = get_site_option(TGS_POS_Promo_Store::SYNC_OPTION, []);
         $availability = TGS_POS_Promo_Store::availability_for($branch, $defs);
+        // [2026-12-30] Nhóm / nhãn / lô cho chương trình phạm vi nhóm, nhãn, lọc lô / HSD (null = không cần hoặc chưa kéo → máy bỏ qua chương trình đó).
+        $ctx = TGS_POS_Promo_Store::context_for($branch, $defs);
         return TGS_POS_Local_Api::ok([
             'items' => $defs,
+            'classes' => $ctx['classes'] === null ? null : ($ctx['classes'] ? $ctx['classes'] : new stdClass()),
+            'lots' => $ctx['lots'],
             'availability' => $availability ? $availability : new stdClass(),
             'limits' => TGS_POS_Promo_Store::limits_for($branch),
             'version' => $version,
             'branch' => $branch,
             'today' => $today,
             'syncedAt' => is_array($sync) ? ($sync['defsAt'] ?? null) : null,
-        ], 200, ['ETag' => '"' . ($version !== '' ? $version : 'g7-empty') . '"']);
+        ], 200, ['ETag' => '"' . ($version !== '' ? $version : 'g7-empty') . ($ctx['classes'] === null && $ctx['lots'] === null ? '' : '-' . substr(md5((string) wp_json_encode($ctx)), 0, 12)) . '"']);
     }
 
     /** @param WP_REST_Request $req */
@@ -100,7 +111,18 @@ final class TGS_POS_Promo_Rest
             return $k !== '' && preg_match(TGS_POS_Promo_Store::KEY_RE, $k);
         })), 0, 100);
         $exclude = substr(trim((string) $req->get_param('exclude')), 0, 64);
-        return TGS_POS_Local_Api::ok(['branch' => $branch, 'items' => TGS_POS_Promo_Store::quota_state($branch, $keys, $exclude !== '' ? 'pos:' . $exclude : ''), 'limits' => []]);
+        $out = ['branch' => $branch, 'items' => TGS_POS_Promo_Store::quota_state($branch, $keys, $exclude !== '' ? 'pos:' . $exclude : ''), 'limits' => []];
+        // [2026-12-30] Lượt theo khách (như ?phone= của kế toán, đếm ở WP): máy bán hỏi trước khi thanh toán.
+        $phone = (string) $req->get_param('phone');
+        if ($phone !== '') {
+            $p = TGS_POS_Promo_Store::phone_of($phone);
+            if ($p === '') return TGS_POS_Local_Api::fail('VALIDATION_ERROR', 'SĐT khách phải đủ ít nhất 9 chữ số', 400, ['field' => 'phone']);
+            $ck = TGS_POS_Promo_Store::customer_keys($keys);
+            $items = array_map(static function ($s) { return ['key' => $s['key'], 'quota' => $s['quota'], 'used' => $s['used'], 'left' => $s['left']]; },
+                TGS_POS_Promo_Store::customer_state($p, $ck, $exclude !== '' ? 'pos:' . $exclude : ''));
+            $out['customer'] = ['phone' => $p, 'items' => $items];
+        }
+        return TGS_POS_Local_Api::ok($out);
     }
 
     /** @param WP_REST_Request $req */
@@ -198,6 +220,43 @@ if (!function_exists('tgs_pos_promo_store_quotas')) {
     function tgs_pos_promo_store_quotas($branch, array $items, array $opts = [])
     {
         return TGS_POS_Promo_Store::store_quotas($branch, $items, $opts);
+    }
+}
+// [2026-12-30 Võ Hoàng] G7 — hàm ghi cho cầu nối: lượt theo khách, nhóm / nhãn, lô còn tồn theo shop (đóng góp)
+if (!function_exists('tgs_pos_promo_store_customer_quota')) {
+    /** @param array $customer khoá `customer` của GET /api/v1/m/pos/promo/quota?phone=; $opts: keys (các mã đã hỏi), complete (hỏi trọn bộ mã) */
+    function tgs_pos_promo_store_customer_quota(array $customer, array $opts = [])
+    {
+        return TGS_POS_Promo_Store::store_customer_quota($customer, $opts);
+    }
+}
+if (!function_exists('tgs_pos_promo_customer_keys')) {
+    /** Mã trong $keys có hạn mức lượt theo khách (đã kéo mức chung). */
+    function tgs_pos_promo_customer_keys(array $keys)
+    {
+        return TGS_POS_Promo_Store::customer_keys($keys);
+    }
+}
+if (!function_exists('tgs_pos_promo_store_classes')) {
+    /** @param array $groups GET /api/v1/item-classes/group; @param array $items GET /api/v1/products (sku, groupCode, brandCode) — trọn bộ */
+    function tgs_pos_promo_store_classes(array $groups, array $items, array $opts = [])
+    {
+        return TGS_POS_Promo_Store::store_classes($groups, $items, $opts);
+    }
+}
+if (!function_exists('tgs_pos_promo_store_lots')) {
+    /** @param array $lots khoá `lots` của GET /api/v1/m/pos/promo/quota?branch=&lots=1 ({ warehouseCode, items }) */
+    function tgs_pos_promo_store_lots($branch, array $lots, array $opts = [])
+    {
+        return TGS_POS_Promo_Store::store_lots($branch, $lots, $opts);
+    }
+}
+if (!function_exists('tgs_pos_promo_context_needs')) {
+    /** Bộ chương trình đang chạy có cần nhóm / nhãn, lô không: ['classes' => bool, 'lots' => bool] — cầu nối chỉ kéo khi cần. */
+    function tgs_pos_promo_context_needs()
+    {
+        $n = TGS_POS_Promo_Core::context_needs(TGS_POS_Promo_Store::live_defs());
+        return ['classes' => (bool) $n['classes'], 'lots' => (bool) $n['lots']];
     }
 }
 if (!function_exists('tgs_pos_promo_consume_doc')) {

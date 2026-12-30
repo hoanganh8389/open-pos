@@ -35,7 +35,7 @@ require_once __DIR__ . '/class-tgs-pos-promo-core.php';
 
 final class TGS_POS_Promo_Store
 {
-    const SCHEMA_VERSION = '2026-12-30.1';
+    const SCHEMA_VERSION = '2026-12-30.2';
     const SCHEMA_OPTION = 'tgs_pos_promo_schema';
     /** Lần kéo gần nhất (tuỳ chọn mạng): thời điểm, số bản, kết quả. */
     const SYNC_OPTION = 'tgs_pos_promo_sync';
@@ -109,8 +109,10 @@ final class TGS_POS_Promo_Store
                 discount_qty decimal(20,4) NOT NULL DEFAULT 0,
                 program_qty decimal(20,4) NOT NULL DEFAULT 0,
                 created_at datetime NOT NULL,
+                customer_ref varchar(32) NOT NULL DEFAULT '',
                 PRIMARY KEY  (ref_id, policy_key),
-                KEY key_branch (policy_key, branch_code)
+                KEY key_branch (policy_key, branch_code),
+                KEY key_customer (customer_ref, policy_key)
             ) {$c};",
             "CREATE TABLE {$t('log')} (
                 log_id bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -133,6 +135,48 @@ final class TGS_POS_Promo_Store
                 updated_at datetime NOT NULL,
                 PRIMARY KEY  (policy_key, branch_code)
             ) {$c};",
+            "CREATE TABLE {$t('cust_def')} (
+                policy_key varchar(64) NOT NULL,
+                quota int unsigned NOT NULL,
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (policy_key)
+            ) {$c};",
+            "CREATE TABLE {$t('cust_quota')} (
+                phone varchar(32) NOT NULL,
+                policy_key varchar(64) NOT NULL,
+                quota int unsigned NOT NULL,
+                ketoan_used int unsigned NOT NULL DEFAULT 0,
+                ketoan_at datetime NOT NULL,
+                customer_code varchar(64) NOT NULL DEFAULT '',
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (phone, policy_key)
+            ) {$c};",
+            "CREATE TABLE {$t('cls_group')} (
+                code varchar(64) NOT NULL,
+                parent_code varchar(64) NULL,
+                name varchar(255) NOT NULL DEFAULT '',
+                is_active tinyint unsigned NOT NULL DEFAULT 1,
+                PRIMARY KEY  (code)
+            ) {$c};",
+            "CREATE TABLE {$t('cls_item')} (
+                sku varchar(64) NOT NULL,
+                group_code varchar(64) NULL,
+                brand_code varchar(64) NULL,
+                PRIMARY KEY  (sku),
+                KEY group_code (group_code),
+                KEY brand_code (brand_code)
+            ) {$c};",
+            "CREATE TABLE {$t('lots')} (
+                branch_code varchar(32) NOT NULL,
+                seq int unsigned NOT NULL,
+                sku varchar(64) NOT NULL,
+                lot_no varchar(64) NOT NULL DEFAULT '',
+                exp_date date NULL,
+                qty decimal(20,4) NOT NULL DEFAULT 0,
+                warehouse_code varchar(32) NOT NULL DEFAULT '',
+                PRIMARY KEY  (branch_code, seq),
+                KEY branch_sku (branch_code, sku)
+            ) {$c};",
         ];
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         foreach ($sql as $q) dbDelta($q);
@@ -149,6 +193,12 @@ final class TGS_POS_Promo_Store
     public static function quota_ready()
     {
         return strcmp((string) get_site_option(self::SCHEMA_OPTION, ''), '2026-12-30.1') >= 0;
+    }
+
+    /** [2026-12-30] Bảng lượt theo khách + nhóm / nhãn / lô đã có (bản 2026-12-30.2 trở lên). */
+    public static function context_ready()
+    {
+        return strcmp((string) get_site_option(self::SCHEMA_OPTION, ''), '2026-12-30.2') >= 0;
     }
 
     private static function now()
@@ -615,8 +665,9 @@ final class TGS_POS_Promo_Store
      * Trừ hạn mức của một chứng từ. PHẢI gọi trong giao dịch MySQL của người gọi (khoá dòng mức FOR UPDATE tới hết giao dịch) trừ khi
      * $opts['own_tx'] = true. Đã trừ chứng từ này rồi → không trừ lại (already).
      * $opts: source ('pos' | 'bh10'), force (bool — phiếu đã bán thật ở kế toán: không chặn, chỉ ghi + nhật ký phần vượt), own_tx,
-     * quotaKeys (mã của mọi dòng mang chương trình — hạn mức lượt NT-BH-025; mã không có trong $lines vẫn ghi một dòng lượt).
-     * @return array{ok: bool, already?: bool, shorts: array, uses: array, quota?: array} — quota = chương trình hết lượt (không force → ok false)
+     * quotaKeys (mã của mọi dòng mang chương trình — hạn mức lượt NT-BH-025; mã không có trong $lines vẫn ghi một dòng lượt),
+     * customer [2026-12-30] (SĐT khách của đơn — hạn mức lượt mỗi khách `@khach`; ghi vào dòng lượt để đếm).
+     * @return array{ok: bool, already?: bool, shorts: array, uses: array, quota?: array, customer?: array} — quota / customer = hết lượt (không force → ok false)
      */
     public static function consume($branch, array $lines, $ref, array $opts = [])
     {
@@ -646,6 +697,13 @@ final class TGS_POS_Promo_Store
             if ($own) $wpdb->query('ROLLBACK');
             return ['ok' => false, 'shorts' => [], 'quota' => $quota, 'uses' => $need];
         }
+        // [2026-12-30] Lượt theo khách (hạn mức `@khach`, như checkCustomerQuota): khoá mức theo mã rồi đếm bằng đọc khoá.
+        $customer = self::phone_of($opts['customer'] ?? '');
+        $cust = $customer !== '' ? self::customer_shorts($customer, $keys, $ref, true) : [];
+        if ($cust && empty($opts['force'])) {
+            if ($own) $wpdb->query('ROLLBACK');
+            return ['ok' => false, 'shorts' => [], 'customer' => $cust, 'uses' => $need];
+        }
         // Khoá mức của các mã (thứ tự mã cố định) → hai đơn cùng mã ở hai shop chạy nối tiếp, số tổng không vượt.
         $shorts = self::shorts_of(self::states($branch, $keys, true), $need);
         if ($shorts && empty($opts['force'])) {
@@ -658,7 +716,8 @@ final class TGS_POS_Promo_Store
         $programs = self::program_keys($keys);
         foreach ($need as $k => $u) {
             $prog = isset($programs[$k]) ? $u['program'] : 0.0;
-            $wpdb->insert($ust, ['ref_id' => $ref, 'policy_key' => $k, 'branch_code' => $branch, 'source' => $src, 'gift' => $u['gift'], 'discount_qty' => $u['discountQty'], 'program_qty' => $prog, 'created_at' => $now]);
+            $wpdb->insert($ust, ['ref_id' => $ref, 'policy_key' => $k, 'branch_code' => $branch, 'source' => $src, 'gift' => $u['gift'], 'discount_qty' => $u['discountQty'], 'program_qty' => $prog, 'created_at' => $now]
+                + ($customer !== '' && self::context_ready() ? ['customer_ref' => $customer] : []));
             foreach (['gift' => $u['gift'], 'discountQty' => $u['discountQty'], 'program' => $prog] as $kind => $n) {
                 if ($n <= 0) continue;
                 $wpdb->query($wpdb->prepare(
@@ -669,8 +728,9 @@ final class TGS_POS_Promo_Store
         }
         if ($shorts) self::log('over', '', 0, ['ref' => $ref, 'source' => $src, 'shorts' => $shorts], $branch);
         if ($quota) self::log('quota-over', '', 0, ['ref' => $ref, 'source' => $src, 'quota' => $quota], $branch);
+        if ($cust) self::log('customer-over', '', 0, ['ref' => $ref, 'source' => $src, 'customer' => $cust], $branch);
         if ($own) $wpdb->query('COMMIT');
-        return ['ok' => true, 'shorts' => $shorts, 'uses' => $need] + ($quota ? ['quota' => $quota] : []);
+        return ['ok' => true, 'shorts' => $shorts, 'uses' => $need] + ($quota ? ['quota' => $quota] : []) + ($cust ? ['customer' => $cust] : []);
     }
 
     // [2026-12-25 Võ Hoàng] G8 — huỷ đơn chờ QR của shop local trả lượt hạn mức như releaseUses của Core khi huỷ đơn (đóng góp)
@@ -846,16 +906,343 @@ final class TGS_POS_Promo_Store
         }, $shorts)) . ' — bỏ khuyến mại đó khỏi đơn rồi thanh toán lại';
     }
 
+    // ── Lượt theo khách (hạn mức `@khach`, NT-BH-049 K6) ───────────────────────────────────────────────────────────────────
+
+    // [2026-12-30 Võ Hoàng] G7 — lượt khuyến mại theo khách cho shop local như kế toán checkCustomerQuota: mức + số kế toán đếm (mọi shop,
+    // máy bán + BH10) kéo theo SĐT, WP cộng đơn của mình ghi sau lần kéo; kế toán không trả lời → chỉ đếm đơn WP (đóng góp)
+    /** SĐT chuẩn (chỉ chữ số); dưới 9 số → '' (như kế toán: khách lẻ / SĐT sai không xét lượt theo khách). */
+    public static function phone_of($v)
+    {
+        $d = preg_replace('/\D+/', '', is_scalar($v) ? (string) $v : '');
+        return strlen($d) >= 9 && strlen($d) <= 32 ? $d : '';
+    }
+
+    /**
+     * Ghi lượt theo khách kéo từ GET /api/v1/m/pos/promo/quota?phone=&keys= (khoá `customer`: { phone, code, partners, items }).
+     * $opts['keys'] = các mã đã hỏi (rỗng = mọi chương trình có hạn mức theo khách): mã đã hỏi mà kế toán không trả → không còn hạn mức theo
+     * khách (xoá dòng của SĐT, và mức chung khi hỏi trọn bộ $opts['complete']). Mức (quota) ghi luôn vào bảng mức chung cust_def.
+     * @return array{keys: int, rejected: int, cleared: int}
+     */
+    public static function store_customer_quota(array $customer, array $opts = [])
+    {
+        self::ensure_schema();
+        global $wpdb;
+        $out = ['keys' => 0, 'rejected' => 0, 'cleared' => 0];
+        $phone = self::phone_of($customer['phone'] ?? '');
+        $code = is_string($customer['code'] ?? null) ? substr(trim($customer['code']), 0, 64) : '';
+        $items = is_array($customer['items'] ?? null) ? $customer['items'] : [];
+        $ct = self::table('cust_quota');
+        $dt = self::table('cust_def');
+        $now = self::now();
+        $seen = [];
+        foreach ($items as $it) {
+            $it = TGS_POS_Promo_Core::to_array($it);
+            $key = is_array($it) ? ($it['key'] ?? null) : null;
+            $quota = is_array($it) ? ($it['quota'] ?? null) : null;
+            $used = is_array($it) ? ($it['used'] ?? 0) : null;
+            if (!is_string($key) || !preg_match(self::KEY_RE, $key) || !is_numeric($quota) || (float) $quota < 0 || (float) $quota > 1e9 || floor((float) $quota) != (float) $quota
+                || !is_numeric($used) || (float) $used < 0 || (float) $used > 1e9) {
+                $out['rejected']++;
+                self::log('cust-reject', is_string($key) ? substr($key, 0, 64) : '', 0, ['reason' => 'lượt theo khách sai khuôn']);
+                continue;
+            }
+            $seen[$key] = true;
+            $out['keys']++;
+            $wpdb->query($wpdb->prepare("INSERT INTO {$dt} (policy_key, quota, updated_at) VALUES (%s, %d, %s) ON DUPLICATE KEY UPDATE quota = VALUES(quota), updated_at = VALUES(updated_at)", $key, (int) $quota, $now));
+            if ($phone === '') continue;
+            $wpdb->query($wpdb->prepare(
+                "INSERT INTO {$ct} (phone, policy_key, quota, ketoan_used, ketoan_at, customer_code, updated_at) VALUES (%s, %s, %d, %d, %s, %s, %s)
+                 ON DUPLICATE KEY UPDATE quota = VALUES(quota), ketoan_used = VALUES(ketoan_used), ketoan_at = VALUES(ketoan_at), customer_code = VALUES(customer_code), updated_at = VALUES(updated_at)",
+                $phone, $key, (int) $quota, (int) $used, $now, $code, $now
+            ));
+        }
+        $asked = array_values(array_filter((array) ($opts['keys'] ?? []), static function ($k) { return is_string($k) && preg_match(self::KEY_RE, $k); }));
+        if (!$asked) {
+            // Hỏi mọi chương trình: mã không còn trong danh sách = không còn hạn mức theo khách.
+            $asked = array_map('strval', (array) $wpdb->get_col("SELECT policy_key FROM {$dt}"));
+            if ($phone !== '') $asked = array_merge($asked, array_map('strval', (array) $wpdb->get_col($wpdb->prepare("SELECT policy_key FROM {$ct} WHERE phone = %s", $phone))));
+        }
+        foreach (array_unique($asked) as $k) {
+            if (isset($seen[$k])) continue;
+            $n = $phone !== '' ? (int) $wpdb->query($wpdb->prepare("DELETE FROM {$ct} WHERE phone = %s AND policy_key = %s", $phone, $k)) : 0;
+            if (!empty($opts['complete'])) {
+                $n += (int) $wpdb->query($wpdb->prepare("DELETE FROM {$dt} WHERE policy_key = %s", $k));
+                $wpdb->query($wpdb->prepare("DELETE FROM {$ct} WHERE policy_key = %s", $k));
+            }
+            if ($n) { $out['cleared']++; self::log('cust-clear', $k, 0, ['reason' => 'kế toán không còn hạn mức lượt theo khách của mã này']); }
+        }
+        if (!empty($opts['complete'])) {
+            $prev = get_site_option(self::SYNC_OPTION, []);
+            update_site_option(self::SYNC_OPTION, array_merge(is_array($prev) ? $prev : [], ['custDefAt' => gmdate('Y-m-d\TH:i:s\Z'), 'custDef' => $out]));
+        }
+        return $out;
+    }
+
+    /** Mã có hạn mức lượt theo khách (bảng mức chung) trong $keys. */
+    public static function customer_keys(array $keys)
+    {
+        global $wpdb;
+        $list = array_values(array_unique(array_filter(array_map('strval', $keys), static function ($k) { return $k !== ''; })));
+        if (!$list || !self::context_ready()) return [];
+        $dt = self::table('cust_def');
+        $got = (array) $wpdb->get_col($wpdb->prepare("SELECT policy_key FROM {$dt} WHERE policy_key IN (" . implode(',', array_fill(0, count($list), '%s')) . ')', $list));
+        sort($got, SORT_STRING);
+        return $got;
+    }
+
+    /**
+     * customerQuotaState của kế toán cho SĐT: [{ key, quota, used, left, customer }] — chỉ mã có hạn mức theo khách. Mức = số kéo theo SĐT, không có
+     * thì mức chung. Dùng = max(số dòng lượt WP của SĐT × mã, số kế toán đếm lúc kéo + dòng lượt đơn WP ghi sau lần kéo); chưa kéo theo SĐT này
+     * (kế toán không trả lời) → chỉ đếm dòng lượt WP. customer = mã khách kế toán (khách chính) nếu biết, không thì SĐT.
+     * $for_update: khoá dòng mức chung (thứ tự mã cố định) rồi đếm bằng đọc khoá — hai đơn của cùng khách chạy nối tiếp.
+     */
+    public static function customer_state($phone, array $keys, $exclude = '', $for_update = false)
+    {
+        global $wpdb;
+        $phone = self::phone_of($phone);
+        $list = array_values(array_unique(array_filter(array_map('strval', $keys), static function ($k) { return $k !== ''; })));
+        sort($list, SORT_STRING);
+        if ($phone === '' || !$list || !self::context_ready()) return [];
+        $dt = self::table('cust_def');
+        $ct = self::table('cust_quota');
+        $ust = self::table('uses');
+        $in = implode(',', array_fill(0, count($list), '%s'));
+        $lock = $for_update ? ' FOR UPDATE' : '';
+        $defs = (array) $wpdb->get_results($wpdb->prepare("SELECT policy_key, quota FROM {$dt} WHERE policy_key IN ({$in}) ORDER BY policy_key{$lock}", $list), ARRAY_A);
+        $mine_rows = (array) $wpdb->get_results($wpdb->prepare("SELECT policy_key, quota, ketoan_used, ketoan_at, customer_code FROM {$ct} WHERE phone = %s AND policy_key IN ({$in}) ORDER BY policy_key{$lock}", array_merge([$phone], $list)), ARRAY_A);
+        $pulled = [];
+        foreach ($mine_rows as $r) $pulled[(string) $r['policy_key']] = $r;
+        $quotas = [];
+        foreach ($defs as $r) $quotas[(string) $r['policy_key']] = (int) $r['quota'];
+        foreach ($pulled as $k => $r) $quotas[$k] = (int) $r['quota'];
+        ksort($quotas, SORT_STRING);
+        $out = [];
+        foreach ($quotas as $k => $quota) {
+            $mine = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$ust} WHERE policy_key = %s AND customer_ref = %s AND ref_id <> %s{$lock}", $k, $phone, (string) $exclude));
+            $used = $mine;
+            $who = $phone;
+            if (isset($pulled[$k])) {
+                $after = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$ust} WHERE policy_key = %s AND customer_ref = %s AND ref_id <> %s AND source = 'pos' AND created_at >= %s{$lock}",
+                    $k, $phone, (string) $exclude, (string) $pulled[$k]['ketoan_at']));
+                // >= (không phải >): lần hỏi kế toán chạy ngay trước khi ghi đơn — đơn ghi cùng giây với lần hỏi chưa có trong số kế toán.
+                $used = max($mine, (int) $pulled[$k]['ketoan_used'] + $after);
+                if ((string) $pulled[$k]['customer_code'] !== '') $who = (string) $pulled[$k]['customer_code'];
+            }
+            $out[] = ['key' => (string) $k, 'quota' => $quota, 'used' => $used, 'left' => max(0, $quota - $used), 'customer' => $who, 'pulled' => isset($pulled[$k])];
+        }
+        return $out;
+    }
+
+    /** Chương trình khách đã hết lượt (checkCustomerQuota): [{ key, quota, used, customer }]. */
+    public static function customer_shorts($phone, array $keys, $exclude = '', $for_update = false)
+    {
+        $out = [];
+        foreach (self::customer_state($phone, $keys, $exclude, $for_update) as $s) {
+            if ($s['used'] >= $s['quota']) $out[] = ['key' => $s['key'], 'quota' => $s['quota'], 'used' => $s['used'], 'customer' => $s['customer']];
+        }
+        return $out;
+    }
+
+    /** Câu báo như máy chủ kế toán khi khách hết lượt (order-service NT-BH-049). */
+    public static function customer_message(array $shorts)
+    {
+        return 'Khách ' . (string) ($shorts[0]['customer'] ?? '') . ' đã dùng hết lượt khuyến mại: ' . implode('; ', array_map(static function ($s) {
+            return $s['key'] . ' (đã dùng ' . (int) $s['used'] . '/' . (int) $s['quota'] . ')';
+        }, $shorts)) . ' — bỏ khuyến mại đó khỏi đơn rồi thanh toán lại';
+    }
+
+    // ── Nhóm / nhãn / lô cho chương trình phạm vi nhóm, nhãn, lọc lô / HSD ─────────────────────────────────────────────────
+
+    // [2026-12-30 Võ Hoàng] G7 — nhóm hàng (cây), mã → nhóm / nhãn, lô còn tồn theo shop: cầu nối kéo về để luật Core điền dòng như withClasses / withLots (đóng góp)
+    const CLASSES_FRESH = 7 * 86400;
+    const LOTS_FRESH = 86400;
+
+    /**
+     * Ghi trọn bộ nhóm hàng + mã → nhóm / nhãn (thay toàn bộ). $groups: [{ code, parentCode, name, isActive }] (GET /api/v1/item-classes/group);
+     * $items: [{ sku, groupCode, brandCode }] (GET /api/v1/products). Bộ thiếu (kéo lỗi giữa chừng) thì người gọi không gọi hàm này.
+     * @return array{groups: int, items: int, rejected: int}
+     */
+    public static function store_classes(array $groups, array $items, array $opts = [])
+    {
+        self::ensure_schema();
+        global $wpdb;
+        $out = ['groups' => 0, 'items' => 0, 'rejected' => 0];
+        $g = [];
+        foreach ($groups as $r) {
+            $r = TGS_POS_Promo_Core::to_array($r);
+            $code = is_array($r) && is_string($r['code'] ?? null) ? trim($r['code']) : '';
+            if ($code === '' || strlen($code) > 64) { $out['rejected']++; continue; }
+            $par = is_string($r['parentCode'] ?? null) && trim($r['parentCode']) !== '' && strlen(trim($r['parentCode'])) <= 64 ? trim($r['parentCode']) : null;
+            $g[$code] = [$code, $par, substr((string) ($r['name'] ?? ''), 0, 255), (!isset($r['isActive']) || $r['isActive']) ? 1 : 0];
+        }
+        $it = [];
+        foreach ($items as $r) {
+            $r = TGS_POS_Promo_Core::to_array($r);
+            $sku = is_array($r) && is_string($r['sku'] ?? null) ? trim($r['sku']) : '';
+            if ($sku === '' || strlen($sku) > 64) { $out['rejected']++; continue; }
+            $gc = is_string($r['groupCode'] ?? null) && $r['groupCode'] !== '' && strlen($r['groupCode']) <= 64 ? $r['groupCode'] : null;
+            $bc = is_string($r['brandCode'] ?? null) && $r['brandCode'] !== '' && strlen($r['brandCode']) <= 64 ? $r['brandCode'] : null;
+            $it[$sku] = [$sku, $gc, $bc];
+        }
+        $gt = self::table('cls_group');
+        $itt = self::table('cls_item');
+        $wpdb->query('START TRANSACTION');
+        $wpdb->query("DELETE FROM {$gt}");
+        $wpdb->query("DELETE FROM {$itt}");
+        foreach (array_chunk(array_values($g), 300) as $chunk) {
+            $vals = [];
+            foreach ($chunk as $row) $vals[] = $row[1] === null ? $wpdb->prepare('(%s, NULL, %s, %d)', $row[0], $row[2], $row[3]) : $wpdb->prepare('(%s, %s, %s, %d)', $row[0], $row[1], $row[2], $row[3]);
+            $wpdb->query("INSERT INTO {$gt} (code, parent_code, name, is_active) VALUES " . implode(',', $vals));
+        }
+        foreach (array_chunk(array_values($it), 500) as $chunk) {
+            $vals = [];
+            foreach ($chunk as $row) {
+                $vals[] = '(' . $wpdb->prepare('%s', $row[0]) . ',' . ($row[1] === null ? 'NULL' : $wpdb->prepare('%s', $row[1])) . ',' . ($row[2] === null ? 'NULL' : $wpdb->prepare('%s', $row[2])) . ')';
+            }
+            $wpdb->query("INSERT INTO {$itt} (sku, group_code, brand_code) VALUES " . implode(',', $vals));
+        }
+        $wpdb->query('COMMIT');
+        $out['groups'] = count($g);
+        $out['items'] = count($it);
+        $prev = get_site_option(self::SYNC_OPTION, []);
+        update_site_option(self::SYNC_OPTION, array_merge(is_array($prev) ? $prev : [], ['classesAt' => gmdate('Y-m-d\TH:i:s\Z'), 'classes' => $out]));
+        return $out;
+    }
+
+    /**
+     * Ghi lô còn tồn của một shop (thay toàn bộ lô của shop) từ GET /api/v1/m/pos/promo/quota?branch=&lots=1 (khoá `lots`: { warehouseCode, items }).
+     * Giữ nguyên thứ tự kế toán trả (mã → hạn sớm trước → không hạn cuối → số lô).
+     * @return array{lots: int, rejected: int}
+     */
+    public static function store_lots($branch, array $lots, array $opts = [])
+    {
+        self::ensure_schema();
+        global $wpdb;
+        $branch = (string) $branch;
+        $out = ['lots' => 0, 'rejected' => 0];
+        $items = is_array($lots['items'] ?? null) ? array_values($lots['items']) : [];
+        if ($branch === '' || strlen($branch) > 32 || $branch === self::EACH) { $out['rejected'] = count($items); return $out; }
+        $wh = is_string($lots['warehouseCode'] ?? null) ? substr($lots['warehouseCode'], 0, 32) : '';
+        $lt = self::table('lots');
+        $rows = [];
+        $seq = 0;
+        foreach ($items as $r) {
+            $r = TGS_POS_Promo_Core::to_array($r);
+            $sku = is_array($r) && is_string($r['sku'] ?? null) ? $r['sku'] : '';
+            $exp = is_array($r) ? ($r['expDate'] ?? null) : null;
+            $qty = is_array($r) ? ($r['qty'] ?? null) : null;
+            if ($sku === '' || strlen($sku) > 64 || !is_numeric($qty) || (float) $qty <= 0 || ($exp !== null && (!is_string($exp) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $exp)))
+                || !is_string($r['lotNo'] ?? '') || strlen((string) ($r['lotNo'] ?? '')) > 64) { $out['rejected']++; continue; }
+            $seq++;
+            $rows[] = '(' . $wpdb->prepare('%s, %d, %s, %s, ', $branch, $seq, $sku, (string) ($r['lotNo'] ?? '')) . ($exp === null ? 'NULL' : $wpdb->prepare('%s', $exp)) . ', ' . $wpdb->prepare('%f, %s', self::r4((float) $qty), $wh) . ')';
+        }
+        $wpdb->query('START TRANSACTION');
+        $wpdb->query($wpdb->prepare("DELETE FROM {$lt} WHERE branch_code = %s", $branch));
+        foreach (array_chunk($rows, 500) as $chunk) $wpdb->query("INSERT INTO {$lt} (branch_code, seq, sku, lot_no, exp_date, qty, warehouse_code) VALUES " . implode(',', $chunk));
+        $wpdb->query('COMMIT');
+        $out['lots'] = count($rows);
+        $prev = get_site_option(self::SYNC_OPTION, []);
+        $prev = is_array($prev) ? $prev : [];
+        $at = is_array($prev['lotsAt'] ?? null) ? $prev['lotsAt'] : [];
+        $at[$branch] = gmdate('Y-m-d\TH:i:s\Z');
+        update_site_option(self::SYNC_OPTION, array_merge($prev, ['lotsAt' => $at]));
+        return $out;
+    }
+
+    private static function fresh($iso, $max)
+    {
+        $t = is_string($iso) ? strtotime($iso) : false;
+        return $t !== false && time() - $t <= $max;
+    }
+
+    /**
+     * Ngữ cảnh luật cho bộ chương trình ở shop: ['classes' => bảng tra mã → { g, b } | null, 'lots' => [ { sku, lotNo, expDate, qty } ] | null].
+     * null = không cần (không chương trình nào dùng) hoặc chưa kéo / quá cũ → luật để "không kết luận" (bỏ qua chương trình đó) như trước.
+     * Bảng tra chỉ gồm mã có nhóm (kèm cha) giao nhóm của phạm vi hoặc nhãn thuộc nhãn của phạm vi — mã khác điền [] / null cho kết quả như nhau.
+     * $skus: chỉ các mã này (WP kiểm đơn); null = mọi mã (máy bán tải về). Máy bán và WP dùng chung hàm này nên cùng dữ liệu.
+     */
+    public static function context_for($branch, array $defs, ?array $skus = null)
+    {
+        global $wpdb;
+        $out = ['classes' => null, 'lots' => null];
+        if (!self::context_ready() || !$defs) return $out;
+        $need = TGS_POS_Promo_Core::context_needs($defs);
+        $sync = get_site_option(self::SYNC_OPTION, []);
+        $sync = is_array($sync) ? $sync : [];
+        $sku_list = $skus === null ? null : array_values(array_unique(array_filter(array_map('strval', $skus), static function ($x) { return $x !== ''; })));
+        if ($need['classes'] && self::fresh($sync['classesAt'] ?? null, self::CLASSES_FRESH)) {
+            $parent = [];
+            foreach ((array) $wpdb->get_results('SELECT code, parent_code FROM ' . self::table('cls_group'), ARRAY_A) as $r) $parent[(string) $r['code']] = $r['parent_code'] === null ? null : (string) $r['parent_code'];
+            $want = array_fill_keys($need['groups'], true);
+            $hit = [];
+            foreach (array_keys($parent) as $code) {
+                foreach (TGS_POS_Promo_Core::class_chain($code, $parent) as $c) if (isset($want[$c])) { $hit[] = (string) $code; break; }
+            }
+            foreach ($need['groups'] as $gcode) if (!isset($parent[$gcode])) $hit[] = $gcode;
+            $hit = array_values(array_unique($hit));
+            $conds = [];
+            $args = [];
+            if ($hit) { $conds[] = 'group_code IN (' . implode(',', array_fill(0, count($hit), '%s')) . ')'; $args = array_merge($args, $hit); }
+            if ($need['brands']) { $conds[] = 'brand_code IN (' . implode(',', array_fill(0, count($need['brands']), '%s')) . ')'; $args = array_merge($args, $need['brands']); }
+            $group_of = [];
+            $brand_of = [];
+            if ($conds && ($sku_list === null || $sku_list)) {
+                $q = 'SELECT sku, group_code, brand_code FROM ' . self::table('cls_item') . ' WHERE (' . implode(' OR ', $conds) . ')';
+                if ($sku_list) { $q .= ' AND sku IN (' . implode(',', array_fill(0, count($sku_list), '%s')) . ')'; $args = array_merge($args, $sku_list); }
+                foreach ((array) $wpdb->get_results($wpdb->prepare($q, $args), ARRAY_A) as $r) {
+                    $group_of[(string) $r['sku']] = $r['group_code'] === null ? null : (string) $r['group_code'];
+                    $brand_of[(string) $r['sku']] = $r['brand_code'] === null ? null : (string) $r['brand_code'];
+                }
+            }
+            $out['classes'] = TGS_POS_Promo_Core::class_lookup($group_of, $brand_of, $parent);
+        }
+        $branch = (string) $branch;
+        $lots_at = is_array($sync['lotsAt'] ?? null) ? $sync['lotsAt'] : [];
+        if ($need['lots'] && $branch !== '' && self::fresh($lots_at[$branch] ?? null, self::LOTS_FRESH)) {
+            $q = 'SELECT sku, lot_no, exp_date, qty FROM ' . self::table('lots') . ' WHERE branch_code = %s';
+            $args = [$branch];
+            if ($sku_list !== null) {
+                if (!$sku_list) { $out['lots'] = []; return $out; }
+                $q .= ' AND sku IN (' . implode(',', array_fill(0, count($sku_list), '%s')) . ')';
+                $args = array_merge($args, $sku_list);
+            }
+            $pool = [];
+            foreach ((array) $wpdb->get_results($wpdb->prepare($q . ' ORDER BY seq', $args), ARRAY_A) as $r) {
+                $pool[] = ['sku' => (string) $r['sku'], 'lotNo' => (string) $r['lot_no'], 'expDate' => $r['exp_date'] === null ? null : (string) $r['exp_date'], 'qty' => (float) $r['qty']];
+            }
+            $out['lots'] = $pool;
+        }
+        return $out;
+    }
+
+    /** Tuỳ chọn with_classes / with_lots cho TGS_POS_Promo_Core::evaluate_policies từ context_for (thiếu dữ liệu → không có khoá). */
+    public static function context_opts($branch, array $ctx)
+    {
+        $o = [];
+        if (is_array($ctx['classes'] ?? null)) {
+            $lookup = $ctx['classes'];
+            $o['with_classes'] = static function (array $lines) use ($lookup) { return TGS_POS_Promo_Core::fill_classes($lines, $lookup); };
+        }
+        if (is_array($ctx['lots'] ?? null)) {
+            $pool = $ctx['lots'];
+            $b = (string) $branch;
+            $o['with_lots'] = static function (array $lines) use ($pool, $b) { return TGS_POS_Promo_Core::fill_lots($lines, $b, $pool); };
+        }
+        return $o;
+    }
+
     /**
      * Đối soát đêm (G7) cho một shop — chỉ đọc. $orders: id đơn gốc WP → ['code', 'lines'] (đơn có dòng khuyến mại theo chương trình).
      * [2026-12-30] + promo_quota_gap (lượt WP đếm ≠ kế toán đếm lúc kéo, chỉ khi không có đơn WP ghi sau lần kéo) và promo_quota_over (lượt
      * đã dùng vượt hạn mức — đơn mất mạng gửi bù / phiếu BH10).
-     * @return array{promo_limit_gap: array, promo_limit_over: array, promo_use_missing: array, promo_quota_gap: array, promo_quota_over: array}
+     * [2026-12-30] + promo_customer_over (khách đã dùng vượt lượt theo khách) và promo_customer_unchecked (lượt theo khách chỉ đếm đơn WP — chưa
+     * hỏi được kế toán theo SĐT đó).
+     * @return array{promo_limit_gap: array, promo_limit_over: array, promo_use_missing: array, promo_quota_gap: array, promo_quota_over: array, promo_customer_over: array, promo_customer_unchecked: array}
      */
     public static function reconcile($branch, array $orders = [])
     {
         global $wpdb;
-        $out = ['promo_limit_gap' => [], 'promo_limit_over' => [], 'promo_use_missing' => [], 'promo_quota_gap' => [], 'promo_quota_over' => []];
+        $out = ['promo_limit_gap' => [], 'promo_limit_over' => [], 'promo_use_missing' => [], 'promo_quota_gap' => [], 'promo_quota_over' => [], 'promo_customer_over' => [], 'promo_customer_unchecked' => []];
         if (!self::has_schema() || (string) $branch === '') return $out;
         $ut = self::table('used');
         foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT policy_key, kind, used, ketoan_used, ketoan_at FROM {$ut} WHERE branch_code = %s AND ketoan_used IS NOT NULL AND ABS(used - ketoan_used) > 0.00001 ORDER BY policy_key, kind", $branch), ARRAY_A) as $r) {
@@ -881,6 +1268,17 @@ final class TGS_POS_Promo_Store
             }
             foreach (self::quota_state((string) $branch, (array) $wpdb->get_col($wpdb->prepare("SELECT policy_key FROM {$qt} WHERE branch_code = %s", (string) $branch))) as $s) {
                 if ($s['used'] > $s['quota']) $out['promo_quota_over'][] = ['policyKey' => $s['key'], 'used' => $s['used'], 'quota' => $s['quota']];
+            }
+        }
+        // [2026-12-30] Lượt theo khách: khách đã dùng vượt mức (đơn mất mạng gửi bù), khách chỉ đếm được đơn WP (chưa hỏi được kế toán).
+        if (self::context_ready()) {
+            $pairs = (array) $wpdb->get_results($wpdb->prepare('SELECT DISTINCT u.customer_ref, u.policy_key FROM ' . self::table('uses') . ' u JOIN ' . self::table('cust_def')
+                . " d ON d.policy_key = u.policy_key WHERE u.branch_code = %s AND u.customer_ref <> '' ORDER BY u.customer_ref, u.policy_key LIMIT 500", (string) $branch), ARRAY_A);
+            foreach ($pairs as $p) {
+                foreach (self::customer_state((string) $p['customer_ref'], [(string) $p['policy_key']]) as $s) {
+                    if ($s['used'] > $s['quota']) $out['promo_customer_over'][] = ['policyKey' => $s['key'], 'phone' => (string) $p['customer_ref'], 'customer' => $s['customer'], 'used' => $s['used'], 'quota' => $s['quota']];
+                    if (!$s['pulled']) $out['promo_customer_unchecked'][] = ['policyKey' => $s['key'], 'phone' => (string) $p['customer_ref'], 'wpUsed' => $s['used'], 'quota' => $s['quota']];
+                }
             }
         }
         if ($orders) {

@@ -96,3 +96,26 @@ describe('Khuyến mãi tại chỗ (G7)', () => {
     expect(normalizeLocalPromo({ items: [], availability: [] })).toEqual({ items: [], availability: {}, version: '', syncedAt: null })
   })
 })
+
+// [2026-12-30 Võ Hoàng] G7 — chương trình phạm vi nhóm / lọc HSD: máy điền nhóm / lô từ dữ liệu website như Core (đóng góp)
+describe('Khuyến mãi tại chỗ — nhóm / nhãn / lô (G7, 30/12)', () => {
+  const NHOM = def('KM-NHOM', 'sale.promo.price_lines@2', { priority: 0, exclusive: false, legalCapPct: 50, basis: 'qty', scope: { groupCodes: ['SUA-BOT'] }, lines: [{ sku: 'SUA900', pct: 10 }] })
+  const body = () => coreEvaluateBody(tab([{ sku: 'SUA900', qty: 1, price: 100_000 }]), 'CN01', '2026-12-25', at)
+  it('chưa có nhóm (website chưa kéo) → bỏ qua chương trình nhóm như trước', () => {
+    const r = evaluateLocal({ items: [NHOM], availability: {}, version: 'v' }, body())
+    expect(r.discounts).toEqual([])
+  })
+  it('có nhóm: mã thuộc nhóm con của SUA-BOT → áp; mã ngoài bảng tra → không áp', () => {
+    const d = normalizeLocalPromo({ items: [NHOM], availability: {}, version: 'v', classes: { SUA900: { g: ['SUA-BOT-1', 'SUA-BOT'], b: 'VNM' } }, lots: null })!
+    expect(d.classes).toEqual({ SUA900: { g: ['SUA-BOT-1', 'SUA-BOT'], b: 'VNM' } })
+    expect(evaluateLocal(d, body()).discounts.map((x) => x.amount)).toEqual([10_000])
+    expect(evaluateLocal({ ...d, classes: {} }, body()).discounts).toEqual([])
+  })
+  it('khuôn lạ của classes / lots → coi như chưa kéo', () => {
+    const d = normalizeLocalPromo({ items: [], availability: {}, version: 'v', classes: [1], lots: 'x' })!
+    expect(d.classes).toBeNull()
+    expect(d.lots).toBeNull()
+    expect(normalizeLocalPromo({ items: [], availability: {}, version: 'v', lots: [{ sku: 'A', lotNo: 'L1', expDate: '2027-01-01', qty: '3' }, { sku: 1 }] })!.lots)
+      .toEqual([{ sku: 'A', lotNo: 'L1', expDate: '2027-01-01', qty: 3 }])
+  })
+})

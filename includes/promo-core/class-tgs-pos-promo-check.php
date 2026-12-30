@@ -52,7 +52,8 @@ final class TGS_POS_Promo_Check
      * @param array $draft OrderDraft
      * @param array $ratio lineId → tỉ lệ ĐVT (kết quả luật G5)
      * @param array $defs  bản đang chạy (TGS_POS_Promo_Store::live_defs)
-     * @param array $ctx   branch, docDate, at {time, weekday}, availability (mã → []|skip|info), channelKind (mã kênh → online|offline)
+     * @param array $ctx   branch, docDate, at {time, weekday}, availability (mã → []|skip|info), channelKind (mã kênh → online|offline),
+     *                     with_classes / with_lots [2026-12-30] (điền nhóm / nhãn / lô — TGS_POS_Promo_Store::context_opts)
      * @return array|null null = đạt; không thì ['code', 'message', 'status', 'details']
      */
     public static function check(array $draft, array $ratio, array $defs, array $ctx)
@@ -130,7 +131,7 @@ final class TGS_POS_Promo_Check
         $ev = TGS_POS_Promo_Core::evaluate_policies($defs, $req, ['availability' => static function ($def) use ($av) {
             $k = is_array($def) ? ($def['policyKey'] ?? '') : '';
             return $av[$k] ?? [];
-        }]);
+        }] + self::context_opts($ctx));
 
         // 3. Quà (giftOverOf của Core).
         $over = self::gift_over($gifts, $ratio, $ev);
@@ -228,7 +229,7 @@ final class TGS_POS_Promo_Check
             $ev = TGS_POS_Promo_Core::evaluate_policies($defs, $req, ['availability' => static function ($def) use ($av) {
                 $k = is_array($def) ? ($def['policyKey'] ?? '') : '';
                 return $av[$k] ?? [];
-            }]);
+            }] + self::context_opts($ctx));
         } catch (Throwable $e) {
             return null; // như kế toán: luật không tính được → không gắn thêm, không chặn bán
         }
@@ -281,6 +282,15 @@ final class TGS_POS_Promo_Check
             }
         }
         return $out;
+    }
+
+    // [2026-12-30 Võ Hoàng] G7 — điền nhóm / nhãn / lô của dòng như Core (withClasses / withLots) khi người gọi có dữ liệu cầu nối đã kéo (đóng góp)
+    /** $ctx['with_classes'] / $ctx['with_lots']: callable(array $lines): array — không có → chương trình nhóm / nhãn / lô "không kết luận" như cũ. */
+    private static function context_opts(array $ctx)
+    {
+        $o = [];
+        foreach (['with_classes', 'with_lots'] as $k) if (isset($ctx[$k]) && is_callable($ctx[$k])) $o[$k] = $ctx[$k];
+        return $o;
     }
 
     private static function fail($code, $message, $details)

@@ -18,6 +18,9 @@
  *  3b. Khuyến mại (G7): TGS_POS_Promo_Check tính lại bằng luật Core bản PHP trên chương trình đã kéo về bảng mạng — bản đổi → 422
  *     PROMO_CHANGED; quà / tiền giảm vượt → 422 PROMO_INVALID; thiếu trường khách bắt buộc → 422 PROMO_CUSTOMER_REQUIRED. Trừ hạn mức
  *     (TGS_POS_Promo_Store::consume) ở bước 6 CÙNG giao dịch; hết → 422 PROMO_QUOTA kèm phần còn lại, không ghi gì.
+ *     [2026-12-30] Chương trình phạm vi nhóm / nhãn / lọc lô: luật điền dòng bằng nhóm / nhãn / lô cầu nối đã kéo (như withClasses / withLots
+ *     của Core). Lượt theo khách (`@khach`): hỏi kế toán theo SĐT (bộ lọc tgs_pos_promo_customer_refresh) rồi đếm như checkCustomerQuota;
+ *     hết lượt → 422 PROMO_QUOTA "Khách … đã dùng hết lượt khuyến mại".
  *  4. Tồn: khoá từng mã (GET_LOCK theo thứ tự mã) rồi so tồn sổ (TGS_POS_Doc_Lap_Rest::stock_rows) — thiếu → 409 OUT_OF_STOCK
  *     (POS React chặn bán quá tồn, chốt 25/11). Shop nhiều kho (chốt 26/12): so theo (kho, mã) — dòng bán / kho bán, dòng quà / kho quà KKM.
  *  5. Số phiếu: số máy gửi (claim: đúng máy, còn hạn, chưa dùng) hoặc cấp ngay một số (issue_one) — không chặn bán vì số.
@@ -551,6 +554,20 @@ final class TGS_POS_Local_Orders
             } elseif ($qshort) {
                 return TGS_POS_Local_Api::fail('PROMO_QUOTA', TGS_POS_Promo_Store::quota_message($qshort, $branch), 422, $qshort);
             }
+            // [2026-12-30 Võ Hoàng] G7 — lượt theo khách (hạn mức `@khach`) như kế toán checkCustomerQuota: đơn có mã hạn mức theo khách → hỏi kế toán
+            // số khách đã dùng (cầu nối, chờ ngắn; lỗi → đếm đơn WP), hết lượt → 422 PROMO_QUOTA câu như kế toán; đơn mất mạng gửi bù → nhận, ghi lý do (đóng góp)
+            $phone = method_exists('TGS_POS_Promo_Store', 'customer_keys') ? self::customer_phone($draft) : '';
+            $ckeys = $phone !== '' ? TGS_POS_Promo_Store::customer_keys(self::quota_keys($draft)) : [];
+            if ($ckeys) {
+                if ($offline === '') apply_filters('tgs_pos_promo_customer_refresh', null, $branch, $phone, $ckeys);
+                $cshort = TGS_POS_Promo_Store::customer_shorts($phone, $ckeys, 'pos:' . $id);
+                if ($cshort && $offline !== '') {
+                    $review[] = self::why('PROMO_QUOTA', 'Khách hết lượt khuyến mại khi gửi bù: ' . TGS_POS_Promo_Store::customer_message($cshort), $cshort);
+                    $over_quota = true;
+                } elseif ($cshort) {
+                    return TGS_POS_Local_Api::fail('PROMO_QUOTA', TGS_POS_Promo_Store::customer_message($cshort), 422, $cshort);
+                }
+            }
             $shorts = TGS_POS_Promo_Store::shorts_for($branch, self::promo_lines($draft, $res));
             // G9a: hết hạn mức khi gửi bù → vẫn trừ đúng số đã tặng / giảm (vượt mức, sổ hạn mức ghi 'over'), ghi lý do.
             if ($shorts && $offline !== '') {
@@ -679,6 +696,7 @@ final class TGS_POS_Local_Orders
         $received = self::received($order, $cash['code']);
         $promo_lines = self::promo_lines($draft, $res);
         $quota_keys = self::quota_keys($draft);
+        $cust_phone = self::customer_phone($draft);
         // G8: đổi hàng — hộp thư một dòng pos.exchange (phiếu trả + đơn mới gửi kế toán cùng lúc qua POST /pos/exchanges).
         $topic = $exchange ? TGS_POS_Local_Returns::TOPIC_EXCHANGE : self::TOPIC;
         $box = ['draft' => $outbound, 'order' => $order];
@@ -689,7 +707,7 @@ final class TGS_POS_Local_Orders
         $offset_in = self::offset_of($order);
         $over_quota = !empty($off['overQuota']);
         $offline_row = $offline === '' ? [] : ['offline_at' => gmdate('Y-m-d H:i:s', (int) strtotime($offline)), 'review' => (string) $order['offlineReview']['outcome']];
-        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $box, $topic, $now, $received, $cash, $promo_lines, $quota_keys, $branch, $exchange, $offset_in, $over_quota, $offline_row) {
+        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $box, $topic, $now, $received, $cash, $promo_lines, $quota_keys, $branch, $exchange, $offset_in, $over_quota, $offline_row, $cust_phone) {
             $sale_id = (int) ($result['ledger_ids']['sale'] ?? 0);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('local_orders'), [
                 'order_id' => $id, 'idem_key' => $key, 'request_hash' => $hash, 'code' => $code, 'device_id' => $device,
@@ -706,8 +724,9 @@ final class TGS_POS_Local_Orders
             if (!$ok) return new WP_Error('POS_OUTBOX_DB', 'Không ghi được hộp thư đi: ' . $wpdb->last_error, ['status' => 500]);
             // [2026-12-25 Võ Hoàng] G7 — trừ hạn mức số lượng / chương trình bán ở sổ mạng CÙNG giao dịch (khoá dòng mức tới khi chốt); thiếu → huỷ cả đơn (đóng góp)
             if (($promo_lines || $quota_keys) && class_exists('TGS_POS_Promo_Store')) {
-                $use = TGS_POS_Promo_Store::consume($branch, $promo_lines, 'pos:' . $id, ['source' => 'pos', 'quotaKeys' => $quota_keys] + ($over_quota ? ['force' => true] : []));
+                $use = TGS_POS_Promo_Store::consume($branch, $promo_lines, 'pos:' . $id, ['source' => 'pos', 'quotaKeys' => $quota_keys, 'customer' => $cust_phone] + ($over_quota ? ['force' => true] : []));
                 if (!$use['ok'] && !empty($use['quota'])) return new WP_Error('PROMO_QUOTA', TGS_POS_Promo_Store::quota_message($use['quota'], $branch), ['status' => 422, 'details' => $use['quota']]);
+                if (!$use['ok'] && !empty($use['customer'])) return new WP_Error('PROMO_QUOTA', TGS_POS_Promo_Store::customer_message($use['customer']), ['status' => 422, 'details' => $use['customer']]);
                 if (!$use['ok']) return new WP_Error('PROMO_QUOTA', TGS_POS_Promo_Store::short_message($use['shorts'], $branch), ['status' => 422, 'details' => $use['shorts']]);
             }
             // G8: đổi hàng — phiếu trả ghi cùng giao dịch (sổ + dòng phiếu trả + yêu cầu đã dùng); lỗi → huỷ cả đơn mới.
@@ -757,10 +776,29 @@ final class TGS_POS_Local_Orders
                 'branch' => $branch, 'docDate' => $date, 'channel' => $channel, 'channelKind' => $kind,
                 'at' => self::promo_at($offline),
                 'availability' => class_exists('TGS_POS_Promo_Store') ? TGS_POS_Promo_Store::availability_for($branch, $defs) : [],
-            ]);
+            ] + self::promo_context($branch, $defs, $draft));
         } catch (InvalidArgumentException $e) {
             return ['code' => 'VALIDATION_ERROR', 'message' => $e->getMessage(), 'status' => 400, 'details' => ['field' => 'businessDate']];
         }
+    }
+
+    // [2026-12-30 Võ Hoàng] G7 — nhóm / nhãn / lô cho luật Core khi kiểm đơn (cùng dữ liệu máy bán tải ở GET /pos/promotions) (đóng góp)
+    /** with_classes / with_lots cho TGS_POS_Promo_Check từ dữ liệu cầu nối đã kéo (chưa có → [] — chương trình nhóm / nhãn / lô bỏ qua như cũ). */
+    public static function promo_context($branch, array $defs, array $draft)
+    {
+        if (!class_exists('TGS_POS_Promo_Store') || !method_exists('TGS_POS_Promo_Store', 'context_for') || !$defs) return [];
+        $skus = [];
+        foreach ((array) ($draft['lines'] ?? []) as $l) if (is_array($l) && isset($l['sku'])) $skus[] = (string) $l['sku'];
+        return TGS_POS_Promo_Store::context_opts($branch, TGS_POS_Promo_Store::context_for($branch, $defs, $skus));
+    }
+
+    /** [2026-12-30] SĐT khách của đơn cho lượt theo khách ('' = khách lẻ / không có SĐT — như kế toán, không xét). */
+    public static function customer_phone(array $draft)
+    {
+        if (!class_exists('TGS_POS_Promo_Store') || !method_exists('TGS_POS_Promo_Store', 'phone_of')) return '';
+        $c = self::customer((array) ($draft['customer'] ?? []));
+        $p = TGS_POS_Promo_Store::phone_of($c['phone'] ?? '');
+        return $p !== '' ? $p : TGS_POS_Promo_Store::phone_of(preg_match('/^\+?[0-9 .\-]+$/', (string) ($c['id'] ?? '')) ? $c['id'] : '');
     }
 
     /** [2026-12-30] Mã chương trình của mọi dòng mang policyRef (như promoKeys của kế toán) — đếm hạn mức lượt. */
@@ -810,7 +848,7 @@ final class TGS_POS_Local_Orders
                 $z_keys = TGS_POS_Promo_Check::z_gift_keys($draft, $defs, [
                     'branch' => $branch, 'docDate' => $date, 'channel' => $source !== '' ? $source : (class_exists('TGS_POS_Doc_Lap_Rest') ? (string) (TGS_POS_Doc_Lap_Rest::sale_sources()[0]['code'] ?? '') : ''),
                     'at' => self::promo_at($offline), 'availability' => class_exists('TGS_POS_Promo_Store') ? TGS_POS_Promo_Store::availability_for($branch, $defs) : [],
-                ]);
+                ] + self::promo_context($branch, $defs, $draft));
             } catch (Throwable $e) {
                 $z_keys = null;
             }
