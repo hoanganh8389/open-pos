@@ -43,6 +43,9 @@ final class TGS_POS_Local_Returns
     {
         add_action('rest_api_init', [__CLASS__, 'routes']);
         add_action('admin_menu', [__CLASS__, 'admin_menu']);
+        // [2026-12-31 Võ Hoàng] Trang đăng nhập /pos/ (main) chặn wp-admin với người không phải quản trị: người được giao duyệt trả / đổi
+        // vẫn mở được đúng trang này (Hoàng chốt 31/12) (đóng góp)
+        add_filter('tgs_pos_login_open_admin_pages', [__CLASS__, 'open_admin_page'], 10, 2);
         add_action('admin_post_' . self::DECIDE, [__CLASS__, 'handle_decide']); // không nopriv
     }
 
@@ -834,6 +837,16 @@ final class TGS_POS_Local_Returns
     /* ------------------------------------------------------------------ */
     /* Trang duyệt ở shop                                                  */
     /* ------------------------------------------------------------------ */
+
+    /** Mở trang "Duyệt trả / đổi" cho người được duyệt ở shop nguồn local (cùng điều kiện hiện menu). */
+    public static function open_admin_page($pages, $user_id)
+    {
+        $pages = (array) $pages;
+        if (TGS_POS_Local_Api::is_local() && class_exists('TGS_POS_Local_Return_Approvers') && TGS_POS_Local_Return_Approvers::allowed((int) $user_id)) {
+            $pages[] = self::PAGE;
+        }
+        return $pages;
+    }
 
     public static function admin_menu()
     {

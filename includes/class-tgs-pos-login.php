@@ -64,6 +64,18 @@ final class TGS_POS_Login
         return in_array(basename((string) $pagenow), self::EXEMPT_ADMIN_PAGES, true);
     }
 
+    /**
+     * [2026-12-31 Võ Hoàng] Gộp main→dev (Hoàng chốt 31/12): trang wp-admin riêng được mở cho người bị chặn — chỉ admin.php?page=<slug>
+     * với slug nằm trong danh sách lớp khác đưa vào qua filter `tgs_pos_login_open_admin_pages` (vd "Duyệt trả / đổi" G8 cho người duyệt).
+     * Mọi trang khác (bảng tin, hồ sơ, admin.php?page=khác) vẫn chặn.
+     * @param string[] $open_pages
+     */
+    public static function admin_page_open_rule($pagenow, $page, array $open_pages)
+    {
+        $page = (string) $page;
+        return basename((string) $pagenow) === 'admin.php' && $page !== '' && in_array($page, array_map('strval', $open_pages), true);
+    }
+
     /** Địa chỉ có trỏ vào wp-admin của site không (so theo đường dẫn, bỏ qua http/https). */
     public static function is_admin_target($url, $admin_url)
     {
@@ -181,10 +193,19 @@ final class TGS_POS_Login
             'rest' => defined('REST_REQUEST') && REST_REQUEST,
             'cli'  => defined('WP_CLI') && WP_CLI,
         ];
-        if (self::is_exempt_admin_request((string) $pagenow, $ctx)) return;
-        if (self::current_can_use_admin()) return;
+        $page = isset($_GET['page']) ? sanitize_key(wp_unslash((string) $_GET['page'])) : '';
+        if (!self::admin_blocked((string) $pagenow, $ctx, $page)) return;
         wp_safe_redirect(self::pos_url(), 302);
         exit;
+    }
+
+    /** Người đang đăng nhập có bị chặn ở trang wp-admin này không (block_admin; tách ra để test trên WP). */
+    public static function admin_blocked($pagenow, array $ctx, $page = '')
+    {
+        if (self::is_exempt_admin_request((string) $pagenow, $ctx)) return false;
+        if (self::current_can_use_admin()) return false;
+        $open = (array) apply_filters('tgs_pos_login_open_admin_pages', [], get_current_user_id());
+        return !self::admin_page_open_rule((string) $pagenow, (string) $page, $open);
     }
 
     public static function filter_admin_bar($show)

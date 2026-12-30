@@ -38,6 +38,15 @@ $check('bảng tin index.php → không miễn', $L::is_exempt_admin_request('in
 $check('profile.php → không miễn', $L::is_exempt_admin_request('profile.php', ['ajax' => false]), false);
 $check('admin.php?page=… → không miễn', $L::is_exempt_admin_request('admin.php', []), false);
 
+echo "Trang wp-admin được mở riêng (filter tgs_pos_login_open_admin_pages)\n";
+$open = ['tgs-pos-return-approvals'];
+$check('admin.php?page=tgs-pos-return-approvals có trong danh sách → mở', $L::admin_page_open_rule('admin.php', 'tgs-pos-return-approvals', $open), true);
+$check('đường đầy đủ /wp-admin/admin.php → mở', $L::admin_page_open_rule('/wp-admin/admin.php', 'tgs-pos-return-approvals', $open), true);
+$check('trang khác → chặn', $L::admin_page_open_rule('admin.php', 'tgs-pos-engine', $open), false);
+$check('không có page → chặn', $L::admin_page_open_rule('admin.php', '', $open), false);
+$check('danh sách rỗng → chặn', $L::admin_page_open_rule('admin.php', 'tgs-pos-return-approvals', []), false);
+$check('cùng slug nhưng không phải admin.php (options-general.php) → chặn', $L::admin_page_open_rule('options-general.php', 'tgs-pos-return-approvals', $open), false);
+
 echo "Địa chỉ wp-admin\n";
 $admin = 'http://shop2.tgs.local/wp-admin/';
 $check('admin_url()', $L::is_admin_target($admin, $admin), true);
