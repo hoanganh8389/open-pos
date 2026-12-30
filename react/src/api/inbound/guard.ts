@@ -21,6 +21,8 @@ export type InboundContext = {
   branch: string | null
   query?: Record<string, string | number | undefined>
   body?: unknown
+  /** [2026-12-30] Đường đi REST WP của shop nguồn `local` (localRoute), không phải module pos của kế toán. */
+  local?: boolean
 }
 
 export type InboundVerdict = { code: InboundCode; endpoint: string; issues: Issue[] }
@@ -152,7 +154,10 @@ const checkReserve: Check = (r: z.infer<typeof S.sequenceReservation>, ctx) => {
   const sent = requestBody(ctx)
   const out: Issue[] = []
   if (typeof sent.kind === 'string' && r.kind !== sent.kind) out.push({ path: 'kind', rule: 'kind-mismatch' })
-  if (typeof sent.count === 'number' && r.codes.length > sent.count) out.push({ path: 'codes', rule: 'more-codes-than-requested' })
+  // [2026-12-30] Shop nguồn `local` (G9a): WP trả MỌI số chưa dùng của máy (dải 200 số / máy, còn < 20 thì thêm một dải) — không cắt theo
+  // `count`, máy gộp + bỏ trùng (mergePool). Chặn "nhiều hơn số xin" ở đây làm dải không bao giờ vào máy → mất mạng không bán được
+  // (diễn tập UAT T3). Vẫn giữ trần LIMITS.codes, đúng chi nhánh, tăng dần, không trùng. Kế toán giữ luật cũ.
+  if (!ctx.local && typeof sent.count === 'number' && r.codes.length > sent.count) out.push({ path: 'codes', rule: 'more-codes-than-requested' })
   out.push(...checkCodeRange(r.codes, scopeBranch(ctx), r.kind, 'codes'))
   return out
 }
