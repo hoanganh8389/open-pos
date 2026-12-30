@@ -272,14 +272,23 @@ final class TGS_POS_Local_Orders
                 'promoDiscount' => $promo,
                 'promotions' => $promo > 0 && !empty($d['promotionId']) ? [['promotionId' => (int) $d['promotionId'], 'amount' => $promo]] : [],
                 'itemId' => $p['itemId'] ?? null,
-                'sendTax' => (bool) ($p['sendTax'] ?? true),
+                // [2026-12-30 Võ Hoàng] G7 — như kế toán dongLenHoaDon: mặt hàng gửi thuế + khai thuế, dòng không bill Z, không bỏ tích Xuất VAT (đóng góp)
+                'sendTax' => class_exists('TGS_POS_Bill_Z') ? TGS_POS_Bill_Z::line_send_tax(['sendTax' => (bool) ($p['sendTax'] ?? true)] + (array_key_exists('declareTax', $p) && $p['declareTax'] === false ? ['declareTax' => false] : []), $d)
+                    : (bool) ($p['sendTax'] ?? true),
             ];
-            foreach (['isGift', 'giftKey', 'promotionId', 'policyRef', 'manualDiscount', 'manualReason', 'note', 'warehouseCode'] as $k) {
+            foreach (['isGift', 'giftKey', 'promotionId', 'policyRef', 'manualDiscount', 'manualReason', 'note', 'warehouseCode', 'zBill', 'xuatVat'] as $k) {
                 if (isset($d[$k])) $line[$k] = $d[$k];
             }
             $note = self::line_note($d);
             if ($note !== null) $line['note'] = $note;
             $lines[] = $line;
+        }
+        // [2026-12-30 Võ Hoàng] G7 — tách bill Z như kế toán splitBillZ: dòng không lên hoá đơn cộng lại 0đ → bill Z mã đơn + "Z" (đóng góp)
+        $zlines = [];
+        if (class_exists('TGS_POS_Bill_Z')) {
+            $split = TGS_POS_Bill_Z::split($lines);
+            $lines = $split['main'];
+            $zlines = $split['z'];
         }
         // [2026-12-25 Võ Hoàng] G8: hình thức thu như máy gửi (tiền mặt / chia tiền / QR); có phần QR → đơn chờ trả tiền như kế toán (đóng góp)
         $qr_amount = (int) ($res['qrAmount'] ?? 0);
@@ -291,6 +300,7 @@ final class TGS_POS_Local_Orders
             'createdAt' => (string) $meta['createdAt'],
             'customer' => self::customer((array) ($draft['customer'] ?? [])),
             'lines' => $lines,
+        ] + ($zlines ? ['zBill' => ['code' => (string) $meta['code'] . 'Z', 'lines' => $zlines]] : []) + [
             'subtotal' => (int) $res['subtotal'],
             'taxTotal' => (int) $res['taxTotal'],
             'total' => (int) $res['total'],
@@ -420,6 +430,8 @@ final class TGS_POS_Local_Orders
         global $wpdb;
         $again = $exchange ? null : self::replay($id);
         if ($again) return $again;
+        // [2026-12-30] Nâng bảng khuyến mãi tại chỗ (thêm bảng hạn mức lượt) TRƯỚC giao dịch ghi đơn — dbDelta ngầm commit.
+        if (class_exists('TGS_POS_Promo_Store') && TGS_POS_Promo_Store::has_schema()) TGS_POS_Promo_Store::ensure_schema();
 
         $branch = TGS_POS_Local_Api::branch_code();
         if ($branch === '') return TGS_POS_Local_Api::fail('POS-WP-BRANCH_MISSING', 'Cửa hàng chưa có mã chi nhánh.', 503);
@@ -530,6 +542,15 @@ final class TGS_POS_Local_Orders
         if ($promo) return TGS_POS_Local_Api::fail($promo['code'], $promo['message'], $promo['status'], $promo['details']);
         $over_quota = false;
         if (class_exists('TGS_POS_Promo_Store')) {
+            // [2026-12-30 Võ Hoàng] G7 — hạn mức lượt theo shop như kế toán NT-BH-025 (checkQuota): chương trình hết lượt → 422 PROMO_QUOTA
+            // items [{ key, quota, used }] (máy bán ghép câu hết lượt); đơn mất mạng gửi bù → nhận, ghi lý do, lượt vẫn trừ (đóng góp)
+            $qshort = TGS_POS_Promo_Store::quota_shorts($branch, self::quota_keys($draft), 'pos:' . $id);
+            if ($qshort && $offline !== '') {
+                $review[] = self::why('PROMO_QUOTA', 'Hết lượt khuyến mại khi gửi bù: ' . TGS_POS_Promo_Store::quota_message($qshort, $branch), $qshort);
+                $over_quota = true;
+            } elseif ($qshort) {
+                return TGS_POS_Local_Api::fail('PROMO_QUOTA', TGS_POS_Promo_Store::quota_message($qshort, $branch), 422, $qshort);
+            }
             $shorts = TGS_POS_Promo_Store::shorts_for($branch, self::promo_lines($draft, $res));
             // G9a: hết hạn mức khi gửi bù → vẫn trừ đúng số đã tặng / giảm (vượt mức, sổ hạn mức ghi 'over'), ghi lý do.
             if ($shorts && $offline !== '') {
@@ -539,6 +560,15 @@ final class TGS_POS_Local_Orders
                 return TGS_POS_Local_Api::fail('PROMO_QUOTA', TGS_POS_Promo_Store::short_message($shorts, $branch), 422, $shorts);
             }
         }
+
+        // [2026-12-30 Võ Hoàng] G7 — bill Z như kế toán: gắn quà Z theo chương trình (ô Xuất VAT BH18), dòng hàng bỏ tích không lên hoá đơn,
+        // luật "bill Z chỉ quà 0đ" / "quà Z kèm hàng mua" (đơn mất mạng không chặn). Chỉ đổi phân bill — tiền, tồn không đổi (đóng góp)
+        $bz = self::bill_z($draft, $res, $products, $branch, $date, $source, $offline);
+        if (!$bz['ok']) {
+            $p = $bz['problem'];
+            return TGS_POS_Local_Api::fail((string) $p['code'], (string) $p['message'], 422, ['reason' => 'POS_' . $p['code'], 'items' => isset($p['lineId']) ? [['lineId' => (string) $p['lineId']]] : []]);
+        }
+        $draft['lines'] = $bz['lines'];
 
         // Tồn: khoá từng mã theo thứ tự (hai đơn cùng mã không cùng thấy "còn đủ").
         // [2026-12-26 Võ Hoàng] Nhiều kho: so tồn theo (kho, mã) — dòng bán với tồn kho bán, dòng quà với tồn kho quà KKM; kho lỗi KTL không
@@ -648,6 +678,7 @@ final class TGS_POS_Local_Orders
         $hash = hash('sha256', (string) wp_json_encode($draft));
         $received = self::received($order, $cash['code']);
         $promo_lines = self::promo_lines($draft, $res);
+        $quota_keys = self::quota_keys($draft);
         // G8: đổi hàng — hộp thư một dòng pos.exchange (phiếu trả + đơn mới gửi kế toán cùng lúc qua POST /pos/exchanges).
         $topic = $exchange ? TGS_POS_Local_Returns::TOPIC_EXCHANGE : self::TOPIC;
         $box = ['draft' => $outbound, 'order' => $order];
@@ -658,7 +689,7 @@ final class TGS_POS_Local_Orders
         $offset_in = self::offset_of($order);
         $over_quota = !empty($off['overQuota']);
         $offline_row = $offline === '' ? [] : ['offline_at' => gmdate('Y-m-d H:i:s', (int) strtotime($offline)), 'review' => (string) $order['offlineReview']['outcome']];
-        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $box, $topic, $now, $received, $cash, $promo_lines, $branch, $exchange, $offset_in, $over_quota, $offline_row) {
+        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $box, $topic, $now, $received, $cash, $promo_lines, $quota_keys, $branch, $exchange, $offset_in, $over_quota, $offline_row) {
             $sale_id = (int) ($result['ledger_ids']['sale'] ?? 0);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('local_orders'), [
                 'order_id' => $id, 'idem_key' => $key, 'request_hash' => $hash, 'code' => $code, 'device_id' => $device,
@@ -674,8 +705,9 @@ final class TGS_POS_Local_Orders
             ]);
             if (!$ok) return new WP_Error('POS_OUTBOX_DB', 'Không ghi được hộp thư đi: ' . $wpdb->last_error, ['status' => 500]);
             // [2026-12-25 Võ Hoàng] G7 — trừ hạn mức số lượng / chương trình bán ở sổ mạng CÙNG giao dịch (khoá dòng mức tới khi chốt); thiếu → huỷ cả đơn (đóng góp)
-            if ($promo_lines && class_exists('TGS_POS_Promo_Store')) {
-                $use = TGS_POS_Promo_Store::consume($branch, $promo_lines, 'pos:' . $id, ['source' => 'pos'] + ($over_quota ? ['force' => true] : []));
+            if (($promo_lines || $quota_keys) && class_exists('TGS_POS_Promo_Store')) {
+                $use = TGS_POS_Promo_Store::consume($branch, $promo_lines, 'pos:' . $id, ['source' => 'pos', 'quotaKeys' => $quota_keys] + ($over_quota ? ['force' => true] : []));
+                if (!$use['ok'] && !empty($use['quota'])) return new WP_Error('PROMO_QUOTA', TGS_POS_Promo_Store::quota_message($use['quota'], $branch), ['status' => 422, 'details' => $use['quota']]);
                 if (!$use['ok']) return new WP_Error('PROMO_QUOTA', TGS_POS_Promo_Store::short_message($use['shorts'], $branch), ['status' => 422, 'details' => $use['shorts']]);
             }
             // G8: đổi hàng — phiếu trả ghi cùng giao dịch (sổ + dòng phiếu trả + yêu cầu đã dùng); lỗi → huỷ cả đơn mới.
@@ -731,6 +763,19 @@ final class TGS_POS_Local_Orders
         }
     }
 
+    /** [2026-12-30] Mã chương trình của mọi dòng mang policyRef (như promoKeys của kế toán) — đếm hạn mức lượt. */
+    public static function quota_keys(array $draft)
+    {
+        $out = [];
+        foreach ((array) ($draft['lines'] ?? []) as $l) {
+            $k = is_array($l) ? ($l['policyRef']['key'] ?? null) : null;
+            if (is_string($k) && $k !== '') $out[$k] = true;
+        }
+        $out = array_keys($out);
+        sort($out, SORT_STRING);
+        return $out;
+    }
+
     /** Dòng đơn để trừ hạn mức (G7): dòng mang chương trình, kèm tỉ lệ ĐVT của luật. */
     public static function promo_lines(array $draft, array $res)
     {
@@ -745,6 +790,69 @@ final class TGS_POS_Local_Orders
                 'policyRef' => ['key' => (string) $l['policyRef']['key']]] + (isset($l['promoQty']) ? ['promoQty' => (float) $l['promoQty']] : []);
         }
         return $out;
+    }
+
+    /**
+     * [2026-12-30 Võ Hoàng] G7 — bước bill Z của đơn (TGS_POS_Bill_Z::apply, luật kế toán NT-BH-019 / 121 / 127). Quà Z = khoá Core tính lại
+     * (TGS_POS_Promo_Check::z_gift_keys như checkGifts); ô Xuất VAT = tham số chương trình (bản hiệu lực ở ngày bán, như core.policy.list của
+     * kế toán) cho các mã trên đơn (policyRefs + dòng); chế độ "bill Z nhận gì" = BH17 billZMode cầu nối kéo về (chưa kéo = gift_only).
+     * @return array ['ok' => true, 'lines' => dòng nháp đã gắn zBill / xuatVat] | ['ok' => false, 'problem' => [code, lineId?, message]] (đóng góp)
+     */
+    public static function bill_z(array $draft, array $res, array $products, $branch, $date, $source, $offline = '')
+    {
+        if (!class_exists('TGS_POS_Bill_Z')) return ['ok' => true, 'lines' => $draft['lines']];
+        $by = [];
+        foreach ($res['lines'] as $l) $by[(string) $l['lineId']] = $l;
+        $defs = class_exists('TGS_POS_Promo_Store') ? TGS_POS_Promo_Store::live_defs($date) : [];
+        $z_keys = [];
+        if (class_exists('TGS_POS_Promo_Check') && $defs) {
+            try {
+                $z_keys = TGS_POS_Promo_Check::z_gift_keys($draft, $defs, [
+                    'branch' => $branch, 'docDate' => $date, 'channel' => $source !== '' ? $source : (class_exists('TGS_POS_Doc_Lap_Rest') ? (string) (TGS_POS_Doc_Lap_Rest::sale_sources()[0]['code'] ?? '') : ''),
+                    'at' => self::promo_at($offline), 'availability' => class_exists('TGS_POS_Promo_Store') ? TGS_POS_Promo_Store::availability_for($branch, $defs) : [],
+                ]);
+            } catch (Throwable $e) {
+                $z_keys = null;
+            }
+        }
+        $order_keys = [];
+        foreach ((array) ($draft['policyRefs'] ?? []) as $p) if (is_array($p) && is_string($p['key'] ?? null) && $p['key'] !== '') $order_keys[] = $p['key'];
+        $keys = $order_keys;
+        foreach ($draft['lines'] as $l) if (is_array($l) && is_string($l['policyRef']['key'] ?? null) && $l['policyRef']['key'] !== '') $keys[] = $l['policyRef']['key'];
+        $keys = array_values(array_unique($keys));
+        $policies = [];
+        if ($keys && $defs) {
+            foreach (TGS_POS_Promo_Core::list_policies($defs, ['at' => $date, 'domain' => 'sale']) as $it) {
+                $it = TGS_POS_Promo_Core::to_array($it);
+                if (in_array((string) $it['policyKey'], $keys, true)) $policies[(string) $it['policyKey']] = TGS_POS_Bill_Z::no_vat_of_params($it['params'] ?? null);
+            }
+        }
+        $in = [];
+        foreach ($draft['lines'] as $l) {
+            $r = $by[(string) $l['lineId']];
+            $p = $products[(string) $l['sku']] ?? [];
+            $x = $l;
+            unset($x['itemSendTax'], $x['itemDeclareTax'], $x['gross'], $x['net'], $x['tax']);
+            $x['itemSendTax'] = (bool) ($p['sendTax'] ?? true);
+            if (array_key_exists('declareTax', $p) && $p['declareTax'] === false) $x['itemDeclareTax'] = false;
+            $x['gross'] = (int) $r['gross'];
+            $x['net'] = (int) $r['net'];
+            $x['tax'] = (int) $r['tax'];
+            $in[] = $x;
+        }
+        $out = TGS_POS_Bill_Z::apply(['lines' => $in, 'zKeys' => $z_keys, 'policies' => $policies, 'orderKeys' => $order_keys,
+            'billZMode' => TGS_POS_Bill_Z::mode(), 'offline' => $offline !== '']);
+        if (!$out['ok']) return $out;
+        // Chép cờ đã gắn về dòng nháp gốc (giữ nguyên mọi trường khác): zBill máy gửi giữ, xuatVat máy gửi bỏ (máy chủ quyết).
+        $lines = [];
+        foreach (array_values($draft['lines']) as $i => $l) {
+            $t = $out['tagged'][$i];
+            unset($l['xuatVat']);
+            if (TGS_POS_Bill_Z::truthy($t['zBill'] ?? null) && !TGS_POS_Bill_Z::truthy($l['zBill'] ?? null)) $l['zBill'] = true;
+            if (array_key_exists('xuatVat', $t) && $t['xuatVat'] === false) $l['xuatVat'] = false;
+            $lines[] = $l;
+        }
+        return ['ok' => true, 'lines' => $lines];
     }
 
     /* ------------------------------------------------------------------ */

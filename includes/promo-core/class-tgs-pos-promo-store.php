@@ -16,6 +16,10 @@
  *                            Tổng mọi shop = SUM các shop.
  *  - tgs_pos_promo_uses    : lượt dùng theo chứng từ (một chứng từ × mã một dòng) — chống trừ hai lần, đối soát đêm.
  *  - tgs_pos_promo_log     : nhật ký nhận / bỏ / gỡ / sửa định nghĩa, đồng bộ hạn mức, trừ hạn mức vượt.
+ *  - tgs_pos_promo_quota   : [2026-12-30] hạn mức LƯỢT NT-BH-025 theo mã × shop (số đã quy về shop: dòng riêng, không thì dòng '*' — như
+ *                            quotaFor của Core) + số lượt kế toán đếm lúc kéo (ketoan_used, ketoan_at). Cầu nối kéo GET /api/v1/m/pos/promo/quota
+ *                            cho từng shop `local` rồi ghi qua tgs_pos_promo_store_quotas(). Lượt đã dùng ở WP = số dòng tgs_pos_promo_uses
+ *                            của mã × shop (đơn WP + phiếu BH10 quét về, chưa trả); dùng = max(WP, kế toán + đơn WP ghi sau lần kéo).
  *
  * Luật tính (còn lại = min(tổng còn, shop còn), không âm; quà đếm theo ĐVT nhỏ nhất…) chép từ Core
  * modules/pos/api/domain/promo-limits.ts @ 87b8bc1b2 (maxOf / remainingOf / qtyUsesOf / limitShorts). Hạn mức chương trình bán BH12:
@@ -31,7 +35,7 @@ require_once __DIR__ . '/class-tgs-pos-promo-core.php';
 
 final class TGS_POS_Promo_Store
 {
-    const SCHEMA_VERSION = '2026-12-25.1';
+    const SCHEMA_VERSION = '2026-12-30.1';
     const SCHEMA_OPTION = 'tgs_pos_promo_schema';
     /** Lần kéo gần nhất (tuỳ chọn mạng): thời điểm, số bản, kết quả. */
     const SYNC_OPTION = 'tgs_pos_promo_sync';
@@ -120,15 +124,31 @@ final class TGS_POS_Promo_Store
                 KEY policy_key (policy_key),
                 KEY at (at)
             ) {$c};",
+            "CREATE TABLE {$t('quota')} (
+                policy_key varchar(64) NOT NULL,
+                branch_code varchar(32) NOT NULL,
+                quota int unsigned NOT NULL,
+                ketoan_used int unsigned NULL,
+                ketoan_at datetime NULL,
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (policy_key, branch_code)
+            ) {$c};",
         ];
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         foreach ($sql as $q) dbDelta($q);
         update_site_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION);
     }
 
+    /** Đã dựng bảng (bản nào cũng được — bản cũ vẫn đọc được chương trình / hạn mức số lượng tới khi ensure_schema nâng). */
     public static function has_schema()
     {
-        return get_site_option(self::SCHEMA_OPTION) === self::SCHEMA_VERSION;
+        return (string) get_site_option(self::SCHEMA_OPTION, '') !== '';
+    }
+
+    /** Bảng hạn mức lượt đã có (bản 2026-12-30.1 trở lên). */
+    public static function quota_ready()
+    {
+        return strcmp((string) get_site_option(self::SCHEMA_OPTION, ''), '2026-12-30.1') >= 0;
     }
 
     private static function now()
@@ -594,8 +614,9 @@ final class TGS_POS_Promo_Store
     /**
      * Trừ hạn mức của một chứng từ. PHẢI gọi trong giao dịch MySQL của người gọi (khoá dòng mức FOR UPDATE tới hết giao dịch) trừ khi
      * $opts['own_tx'] = true. Đã trừ chứng từ này rồi → không trừ lại (already).
-     * $opts: source ('pos' | 'bh10'), force (bool — phiếu đã bán thật ở kế toán: không chặn, chỉ ghi + nhật ký phần vượt), own_tx.
-     * @return array{ok: bool, already?: bool, shorts: array, uses: array}
+     * $opts: source ('pos' | 'bh10'), force (bool — phiếu đã bán thật ở kế toán: không chặn, chỉ ghi + nhật ký phần vượt), own_tx,
+     * quotaKeys (mã của mọi dòng mang chương trình — hạn mức lượt NT-BH-025; mã không có trong $lines vẫn ghi một dòng lượt).
+     * @return array{ok: bool, already?: bool, shorts: array, uses: array, quota?: array} — quota = chương trình hết lượt (không force → ok false)
      */
     public static function consume($branch, array $lines, $ref, array $opts = [])
     {
@@ -603,9 +624,14 @@ final class TGS_POS_Promo_Store
         $branch = (string) $branch;
         $ref = substr((string) $ref, 0, 100);
         $need = self::qty_uses($lines);
+        foreach ((array) ($opts['quotaKeys'] ?? []) as $qk) {
+            if (is_string($qk) && $qk !== '' && !isset($need[$qk])) $need[$qk] = ['gift' => 0.0, 'discountQty' => 0.0, 'program' => 0.0];
+        }
+        ksort($need, SORT_STRING);
         if (!$need || $ref === '' || $branch === '') return ['ok' => true, 'shorts' => [], 'uses' => $need];
-        self::ensure_schema();
         $own = !empty($opts['own_tx']);
+        // Trong giao dịch của người gọi: không nâng bảng (CREATE / ALTER ngầm commit) — create_locked đã nâng trước khi mở giao dịch.
+        if ($own || !self::has_schema()) self::ensure_schema();
         if ($own) $wpdb->query('START TRANSACTION');
         $ust = self::table('uses');
         $keys = array_keys($need);
@@ -613,6 +639,12 @@ final class TGS_POS_Promo_Store
         if ($done) {
             if ($own) $wpdb->query('COMMIT');
             return ['ok' => true, 'already' => true, 'shorts' => [], 'uses' => $need];
+        }
+        // Hạn mức lượt (như checkQuota): khoá dòng mức lượt của shop × mã rồi đếm bằng đọc khoá — đơn tranh lượt cuối chạy nối tiếp.
+        $quota = self::quota_shorts($branch, $keys, $ref, true);
+        if ($quota && empty($opts['force'])) {
+            if ($own) $wpdb->query('ROLLBACK');
+            return ['ok' => false, 'shorts' => [], 'quota' => $quota, 'uses' => $need];
         }
         // Khoá mức của các mã (thứ tự mã cố định) → hai đơn cùng mã ở hai shop chạy nối tiếp, số tổng không vượt.
         $shorts = self::shorts_of(self::states($branch, $keys, true), $need);
@@ -636,8 +668,9 @@ final class TGS_POS_Promo_Store
             }
         }
         if ($shorts) self::log('over', '', 0, ['ref' => $ref, 'source' => $src, 'shorts' => $shorts], $branch);
+        if ($quota) self::log('quota-over', '', 0, ['ref' => $ref, 'source' => $src, 'quota' => $quota], $branch);
         if ($own) $wpdb->query('COMMIT');
-        return ['ok' => true, 'shorts' => $shorts, 'uses' => $need];
+        return ['ok' => true, 'shorts' => $shorts, 'uses' => $need] + ($quota ? ['quota' => $quota] : []);
     }
 
     // [2026-12-25 Võ Hoàng] G8 — huỷ đơn chờ QR của shop local trả lượt hạn mức như releaseUses của Core khi huỷ đơn (đóng góp)
@@ -712,14 +745,117 @@ final class TGS_POS_Promo_Store
         return 'Chương trình khuyến mại hết hạn mức số lượng ở ' . $branch . ': ' . implode('; ', $parts) . ' — tặng / giảm tới phần còn lại (hoặc bỏ khuyến mại đó) rồi thanh toán lại';
     }
 
+    // ── Hạn mức lượt (NT-BH-025) ───────────────────────────────────────────────────────────────────────────────────────
+
+    // [2026-12-30 Võ Hoàng] G7 — hạn mức lượt theo shop như kế toán (quotaState / checkQuota): kéo mức + số kế toán đếm, WP đếm lượt của mình (đóng góp)
+    /**
+     * Ghi hạn mức lượt của MỘT shop từ GET /api/v1/m/pos/promo/quota?branch=&keys= (items: [{ key, quota, used, left }] — Core chỉ trả mã có hạn
+     * mức ở shop). $opts['keys'] = các mã đã hỏi: mã đã hỏi mà kế toán không trả → shop không còn hạn mức lượt mã đó (xoá dòng).
+     * @return array{keys: int, rejected: int, cleared: int}
+     */
+    public static function store_quotas($branch, array $items, array $opts = [])
+    {
+        self::ensure_schema();
+        global $wpdb;
+        $branch = (string) $branch;
+        $out = ['keys' => 0, 'rejected' => 0, 'cleared' => 0];
+        if ($branch === '' || strlen($branch) > 32 || $branch === self::EACH) { $out['rejected'] = count($items); return $out; }
+        $qt = self::table('quota');
+        $now = self::now();
+        $seen = [];
+        foreach ($items as $it) {
+            $it = TGS_POS_Promo_Core::to_array($it);
+            $key = is_array($it) ? ($it['key'] ?? null) : null;
+            $quota = is_array($it) ? ($it['quota'] ?? null) : null;
+            $used = is_array($it) ? ($it['used'] ?? 0) : null;
+            if (!is_string($key) || !preg_match(self::KEY_RE, $key) || !is_numeric($quota) || (float) $quota < 0 || (float) $quota > 1e9 || floor((float) $quota) != (float) $quota
+                || !is_numeric($used) || (float) $used < 0 || (float) $used > 1e9) {
+                $out['rejected']++;
+                self::log('quota-reject', is_string($key) ? substr($key, 0, 64) : '', 0, ['reason' => 'hạn mức lượt sai khuôn'], $branch);
+                continue;
+            }
+            $seen[$key] = true;
+            $out['keys']++;
+            $wpdb->query($wpdb->prepare(
+                "INSERT INTO {$qt} (policy_key, branch_code, quota, ketoan_used, ketoan_at, updated_at) VALUES (%s, %s, %d, %d, %s, %s)
+                 ON DUPLICATE KEY UPDATE quota = VALUES(quota), ketoan_used = VALUES(ketoan_used), ketoan_at = VALUES(ketoan_at), updated_at = VALUES(updated_at)",
+                $key, $branch, (int) $quota, (int) $used, $now, $now
+            ));
+        }
+        foreach ((array) ($opts['keys'] ?? []) as $k) {
+            if (!is_string($k) || isset($seen[$k]) || !preg_match(self::KEY_RE, $k)) continue;
+            if ($wpdb->query($wpdb->prepare("DELETE FROM {$qt} WHERE policy_key = %s AND branch_code = %s", $k, $branch))) {
+                $out['cleared']++;
+                self::log('quota-clear', $k, 0, ['reason' => 'kế toán không còn hạn mức lượt của mã này ở shop'], $branch);
+            }
+        }
+        $prev = get_site_option(self::SYNC_OPTION, []);
+        update_site_option(self::SYNC_OPTION, array_merge(is_array($prev) ? $prev : [], ['quotaAt' => gmdate('Y-m-d\TH:i:s\Z'), 'quota' => $out]));
+        return $out;
+    }
+
+    /**
+     * quotaState của Core cho shop: [{ key, quota, used, left }] — chỉ mã có hạn mức lượt. Dùng = max(số dòng lượt WP của mã × shop,
+     * số kế toán đếm lúc kéo + dòng lượt đơn WP ghi sau lần kéo). $exclude: bỏ lượt của chính chứng từ. $for_update: khoá dòng mức (thứ tự
+     * mã cố định) rồi đếm bằng đọc khoá — hai đơn tranh lượt cuối chạy nối tiếp, đơn sau thấy lượt của đơn trước (như checkQuota).
+     */
+    public static function quota_state($branch, array $keys, $exclude = '', $for_update = false)
+    {
+        global $wpdb;
+        $branch = (string) $branch;
+        $list = array_values(array_unique(array_filter(array_map('strval', $keys), static function ($k) { return $k !== ''; })));
+        sort($list, SORT_STRING);
+        if (!$list || $branch === '' || !self::quota_ready()) return [];
+        $qt = self::table('quota');
+        $ust = self::table('uses');
+        $rows = (array) $wpdb->get_results($wpdb->prepare(
+            "SELECT policy_key, quota, ketoan_used, ketoan_at FROM {$qt} WHERE branch_code = %s AND policy_key IN (" . implode(',', array_fill(0, count($list), '%s')) . ') ORDER BY policy_key' . ($for_update ? ' FOR UPDATE' : ''),
+            array_merge([$branch], $list)
+        ), ARRAY_A);
+        $lock = $for_update ? ' FOR UPDATE' : '';
+        $out = [];
+        foreach ($rows as $r) {
+            $mine = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$ust} WHERE policy_key = %s AND branch_code = %s AND ref_id <> %s{$lock}", $r['policy_key'], $branch, (string) $exclude));
+            $used = $mine;
+            if ($r['ketoan_used'] !== null) {
+                $after = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$ust} WHERE policy_key = %s AND branch_code = %s AND ref_id <> %s AND source = 'pos' AND created_at > %s{$lock}",
+                    $r['policy_key'], $branch, (string) $exclude, (string) $r['ketoan_at']));
+                $used = max($mine, (int) $r['ketoan_used'] + $after);
+            }
+            $quota = (int) $r['quota'];
+            $out[] = ['key' => (string) $r['policy_key'], 'quota' => $quota, 'used' => $used, 'left' => max(0, $quota - $used)];
+        }
+        return $out;
+    }
+
+    /** Chương trình đã hết lượt ở shop (checkQuota của Core): [{ key, quota, used }]. */
+    public static function quota_shorts($branch, array $keys, $exclude = '', $for_update = false)
+    {
+        $out = [];
+        foreach (self::quota_state($branch, $keys, $exclude, $for_update) as $s) {
+            if ($s['used'] >= $s['quota']) $out[] = ['key' => $s['key'], 'quota' => $s['quota'], 'used' => $s['used']];
+        }
+        return $out;
+    }
+
+    /** Câu báo hết lượt như quotaMessage của Core. */
+    public static function quota_message(array $shorts, $branch)
+    {
+        return 'Chương trình khuyến mại hết lượt ở ' . $branch . ': ' . implode('; ', array_map(static function ($s) {
+            return $s['key'] . ' (đã dùng ' . (int) $s['used'] . '/' . (int) $s['quota'] . ')';
+        }, $shorts)) . ' — bỏ khuyến mại đó khỏi đơn rồi thanh toán lại';
+    }
+
     /**
      * Đối soát đêm (G7) cho một shop — chỉ đọc. $orders: id đơn gốc WP → ['code', 'lines'] (đơn có dòng khuyến mại theo chương trình).
-     * @return array{promo_limit_gap: array, promo_limit_over: array, promo_use_missing: array}
+     * [2026-12-30] + promo_quota_gap (lượt WP đếm ≠ kế toán đếm lúc kéo, chỉ khi không có đơn WP ghi sau lần kéo) và promo_quota_over (lượt
+     * đã dùng vượt hạn mức — đơn mất mạng gửi bù / phiếu BH10).
+     * @return array{promo_limit_gap: array, promo_limit_over: array, promo_use_missing: array, promo_quota_gap: array, promo_quota_over: array}
      */
     public static function reconcile($branch, array $orders = [])
     {
         global $wpdb;
-        $out = ['promo_limit_gap' => [], 'promo_limit_over' => [], 'promo_use_missing' => []];
+        $out = ['promo_limit_gap' => [], 'promo_limit_over' => [], 'promo_use_missing' => [], 'promo_quota_gap' => [], 'promo_quota_over' => []];
         if (!self::has_schema() || (string) $branch === '') return $out;
         $ut = self::table('used');
         foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT policy_key, kind, used, ketoan_used, ketoan_at FROM {$ut} WHERE branch_code = %s AND ketoan_used IS NOT NULL AND ABS(used - ketoan_used) > 0.00001 ORDER BY policy_key, kind", $branch), ARRAY_A) as $r) {
@@ -731,6 +867,20 @@ final class TGS_POS_Promo_Store
                 $over_shop = $k['max']['shop'] !== null && $k['usedShop'] > $k['max']['shop'] + 1e-9;
                 $over_total = $k['max']['total'] !== null && $k['usedTotal'] > $k['max']['total'] + 1e-9;
                 if ($over_shop || $over_total) $out['promo_limit_over'][] = ['policyKey' => $s['key'], 'kind' => $kind, 'usedShop' => $k['usedShop'], 'shopMax' => $k['max']['shop'], 'usedTotal' => $k['usedTotal'], 'totalMax' => $k['max']['total']];
+            }
+        }
+        if (self::quota_ready()) {
+            $qt = self::table('quota');
+            $ust = self::table('uses');
+            foreach ((array) $wpdb->get_results($wpdb->prepare("SELECT policy_key, quota, ketoan_used, ketoan_at FROM {$qt} WHERE branch_code = %s ORDER BY policy_key", (string) $branch), ARRAY_A) as $r) {
+                $mine = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$ust} WHERE policy_key = %s AND branch_code = %s", $r['policy_key'], (string) $branch));
+                if ($r['ketoan_used'] !== null) {
+                    $after = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$ust} WHERE policy_key = %s AND branch_code = %s AND source = 'pos' AND created_at > %s", $r['policy_key'], (string) $branch, (string) $r['ketoan_at']));
+                    if ($after === 0 && $mine !== (int) $r['ketoan_used']) $out['promo_quota_gap'][] = ['policyKey' => $r['policy_key'], 'wpUsed' => $mine, 'ketoanUsed' => (int) $r['ketoan_used'], 'ketoanAt' => (string) $r['ketoan_at']];
+                }
+            }
+            foreach (self::quota_state((string) $branch, (array) $wpdb->get_col($wpdb->prepare("SELECT policy_key FROM {$qt} WHERE branch_code = %s", (string) $branch))) as $s) {
+                if ($s['used'] > $s['quota']) $out['promo_quota_over'][] = ['policyKey' => $s['key'], 'used' => $s['used'], 'quota' => $s['quota']];
             }
         }
         if ($orders) {

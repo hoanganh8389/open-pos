@@ -51,6 +51,8 @@ export const DUAL_RULES = [
   { rule: 'Promotion rule contracts (G7 local promo)', ts: 'react/packages/pos-core/src/promo-core/evaluate.ts', php: 'includes/promo-core/class-tgs-pos-promo-core.php', parity: 'react/packages/pos-core/src/promo-core/promoCore.test.ts', fixture: 'tests/golden-carts/km-mau.json' },
   // [2026-12-25 Võ Hoàng] G8 — luật hoàn / đổi của kế toán TS ↔ PHP, đối chiếu bằng 800 giỏ mẫu (đóng góp)
   { rule: 'Return / exchange rules (G8 local source)', ts: 'react/packages/pos-core/src/returnRules.ts', php: 'includes/class-tgs-pos-return-rules.php', parity: 'react/packages/pos-core/src/returnRules.golden.test.ts', fixture: 'tests/golden-carts/tra-mau.json' },
+  // [2026-12-30 Võ Hoàng] G7 — luật bill Z của kế toán (gắn quà Z, ô Xuất VAT, tách bill Z) TS ↔ PHP, đối chiếu bằng ~800 giỏ mẫu (đóng góp)
+  { rule: 'Bill Z split (G7 local source)', ts: 'react/packages/pos-core/src/billZ.ts', php: 'includes/class-tgs-pos-bill-z.php', parity: 'react/packages/pos-core/src/billZ.golden.test.ts', fixture: 'tests/golden-carts/z-mau.json' },
   { rule: 'Unit price by sale unit', ts: 'react/packages/pos-core/src/units.ts', php: 'functions/class-tgs-pos-price-list.php', parity: null, fixture: null },
 ]
 
