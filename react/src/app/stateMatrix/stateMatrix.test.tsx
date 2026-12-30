@@ -26,6 +26,7 @@ import ExpiringProductsPage from '@/features/khoTonXuat/ExpiringProductsPage'
 import StockCardPage from '@/features/khoTonXuat/StockCardPage'
 import StockLedgerPage from '@/features/khoTonXuat/StockLedgerPage'
 import StockReportPage from '@/features/khoTonXuat/StockReportPage'
+import LocalSyncPage from '@/features/localSync/LocalSyncPage'
 import OrdersPage from '@/features/orders/OrdersPage'
 import OverviewPage from '@/features/overview/OverviewPage'
 import PaymentTransactionsPage from '@/features/payments/PaymentTransactionsPage'
@@ -110,6 +111,7 @@ const SCREENS: Screen[] = [
   { route: 'stock-max-new', Page: StockMaxNewPage },
   { route: 'shelf-layout', Page: ShelfLayoutPage },
   { route: 'transfer-request-form', Page: TransferRequestFormPage },
+  { route: 'local-sync', Page: LocalSyncPage }, // [2026-12-31 Võ Hoàng] hộp thư + đối soát shop local
 ]
 
 const FORBIDDEN = 'Bạn không có quyền xem dữ liệu này.'
@@ -180,6 +182,7 @@ const EMPTY: { route: string; Page: ComponentType; path: string; body: unknown; 
   { route: 'stock-ledger', Page: StockLedgerPage, path: '/stock-ledger', body: { from: '2026-12-22', to: '2026-12-22', shop: 'Shop', rows: [] }, text: /Không có dòng|Không có dữ liệu|Không có giao dịch/ },
   { route: 'expiring-products', Page: ExpiringProductsPage, path: '/expiring-products', body: { days_filter: 0, hsd_filter: 'all', summary: { total_products: 0, tracking_products: 0, non_tracking_products: 0 }, products: [] }, text: /Không có sản phẩm phù hợp bộ lọc đang chọn/ },
   { route: 'cskh-log', Page: CskhLogPage, path: '/cskh', body: { from: '2026-12-22', to: '2026-12-22', rows: [] }, text: /Không có phiếu bán nào trong khoảng ngày/ },
+  { route: 'local-sync', Page: LocalSyncPage, path: '/local-reconcile', body: { ok: true, data: { last: null, history: [] } }, text: /Chưa có lần đối soát nào/ },
 ]
 
 describe.each(EMPTY)('ma trận trạng thái · $route', (s) => {
