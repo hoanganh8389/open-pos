@@ -1,8 +1,7 @@
 import { formatVnd } from '@tgs/pos-core'
 import { describe, expect, it } from 'vitest'
 import type { Order } from '@/api/types'
-import { buildReceipt, buildZReceipt, maskPhone, renderReceiptHtml } from './receipt'
-import { einvoiceLookupCode, einvoiceLookupLink } from './receiptQr'
+import { buildReceipt, buildZReceipt, maskPhone, renderReceiptHtml, taxRows } from './receipt'
 
 const order: Order = {
   id: 'o1',
@@ -43,8 +42,8 @@ describe('bill bán hàng', () => {
       ['Số lượng mặt hàng', '3'],
       ['Tổng tiền hàng', '664.000'],
       ['Tổng giảm giá', '-2.000'],
+      ['Thuế GTGT 8%', '49.037'],
       ['TỔNG THANH TOÁN', '662.000'],
-      ['Trong đó thuế GTGT', '49.037'],
     ])
     expect(m.payment.map((r) => r.value)).toEqual(['662.000', '700.000', '38.000'])
   })
@@ -91,49 +90,14 @@ describe('bill Z', () => {
   })
 })
 
-// [2026-12-01 Võ Hoàng] NT-BH-078 — QR xem / tải hoá đơn điện tử trên bill
-describe('QR xem hoá đơn (NT-BH-078)', () => {
-  const id = '01a22f84-64e9-7eae-8a14-c8c1795daf18'
-  const page = 'https://shop2.example.vn/hoa-don/'
-  const ctx = { store: { name: 'Shop 1' }, cashier: 'Thu ngân A', einvoiceLookupUrl: page }
-  const real = { ...order, id }
-
-  it('mã tra = mã đơn bỏ gạch (32 ký tự); mã không phải UUID → không có link', () => {
-    expect(einvoiceLookupCode(id)).toBe('01a22f8464e97eae8a14c8c1795daf18')
-    expect(einvoiceLookupLink(page, id)).toBe(`${page}?d=01a22f8464e97eae8a14c8c1795daf18`)
-    expect(einvoiceLookupLink(`${page}?lang=vi`, id)).toBe(`${page}?lang=vi&d=01a22f8464e97eae8a14c8c1795daf18`)
-    expect(einvoiceLookupLink(page, 'o1')).toBeNull()
-    expect(einvoiceLookupLink(undefined, id)).toBeNull()
-  })
-
-  it('bill chính có dòng gửi thuế: in QR (SVG) + câu hướng dẫn, link đúng mã đơn', () => {
-    const m = buildReceipt(real, ctx)
-    expect(m.einvoiceQr?.url).toBe(`${page}?d=01a22f8464e97eae8a14c8c1795daf18`)
-    expect(m.einvoiceQr?.svg).toMatch(/^<svg [^>]*viewBox="0 0 \d+ \d+"/)
-    const html = renderReceiptHtml(m)
-    expect(html).toContain('class="r-qr"')
-    expect(html).toContain('Quét mã để xem / tải hoá đơn điện tử')
-  })
-
-  it('không in QR: shop không có trang hoá đơn, bill thử, mọi dòng không lên thuế, đơn chưa hoàn tất', () => {
-    expect(buildReceipt(real, { ...ctx, einvoiceLookupUrl: undefined }).einvoiceQr).toBeUndefined()
-    expect(buildReceipt(real, { ...ctx, test: true }).einvoiceQr).toBeUndefined()
-    const noTax = { ...real, lines: real.lines.map((l) => ({ ...l, sendTax: false })) }
-    expect(buildReceipt(noTax, ctx).einvoiceQr).toBeUndefined()
-    expect(buildReceipt({ ...real, status: 'awaiting_payment' }, ctx).einvoiceQr).toBeUndefined()
-    expect(renderReceiptHtml(buildReceipt(noTax, ctx))).not.toContain('r-qr')
-    // Có ít nhất một dòng lên thuế (dòng kia không gửi thuế mà thu tiền, ở lại bill chính) → vẫn in.
-    const mixed = { ...real, lines: [real.lines[0]!, { ...real.lines[1]!, sendTax: false }] }
-    expect(buildReceipt(mixed, ctx).einvoiceQr).toBeDefined()
-  })
-
-  it('bill Z (quà mã Z, không lên thuế) không bao giờ in QR, bill chính đi kèm vẫn in', () => {
+// [2026-12-23 10:55 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 5: bill không còn QR tra hoá đơn (NT-BH-078) ở mọi shop (đóng góp)
+describe('bill không in QR tra hoá đơn (chốt 23/12)', () => {
+  it('bill chính và bill Z đều không có khối QR', () => {
     const gift = { ...order.lines[1]!, lineId: 'z1', sku: '100045001Z', unitPrice: 0, amount: 0, taxAmount: 0, sendTax: false }
-    const withZ = { ...real, zBill: { code: '26001BT10000Z', lines: [gift] } }
-    expect(buildReceipt(withZ, ctx).einvoiceQr).toBeDefined()
-    const z = buildZReceipt(withZ, ctx)!
-    expect(z.einvoiceQr).toBeUndefined()
-    expect(renderReceiptHtml(z)).not.toContain('r-qr')
+    const withZ = { ...order, zBill: { code: '26001BT10000Z', lines: [gift] } }
+    const ctx = { store: { name: 'Shop 1' }, cashier: 'Thu ngân A' }
+    expect(renderReceiptHtml(buildReceipt(withZ, ctx))).not.toContain('r-qr')
+    expect(renderReceiptHtml(buildZReceipt(withZ, ctx)!)).not.toContain('r-qr')
   })
 })
 
@@ -156,25 +120,21 @@ describe('bill: tiền ship thu hộ + hoá đơn chờ kế toán', () => {
       { ...order, payment: { mode: 'cash', cashGiven: 700000 }, shipCollect: { amount: 30000, payments: [{ methodCode: 'TM', amount: 30000 }] } },
       { store: { name: 'Shop 1' }, cashier: 'A' },
     )
-    // Bill TGS (main): "Trong đó thuế GTGT" dưới Tổng thanh toán; ship cộng thêm dòng riêng ngay sau.
-    expect(r.summary.map((x) => [x.label, x.value]).slice(-3)).toEqual([
-      ['Trong đó thuế GTGT', '49.037'],
+    // Chốt 26/12: thuế theo thuế suất in trên Tổng thanh toán; ship cộng thêm dòng riêng ngay sau.
+    expect(r.summary.map((x) => [x.label, x.value]).slice(-4)).toEqual([
+      ['Thuế GTGT 8%', '49.037'],
+      ['TỔNG THANH TOÁN', '662.000'],
       ['Tiền ship thu hộ', '30.000'],
       ['Khách trả (gồm ship)', '692.000'],
     ])
     expect(r.payment.map((x) => x.value)).toEqual(['692.000', '700.000', '8.000'])
   })
 
-  it('đơn chờ kế toán phát hành: cuối bill ghi "Hoá đơn: kế toán phát hành sau"; đơn thường không có', () => {
+  it('đơn chờ kế toán phát hành: bill không còn dòng "Hoá đơn: kế toán phát hành sau" (chốt 23/12 mục 5)', () => {
     const r = buildReceipt({ ...order, einvoiceHold: { status: 'waiting' } }, { store: { name: 'Shop 1' }, cashier: 'A' })
-    expect(r.footer.flat()).toContain('Hoá đơn: kế toán phát hành sau')
-    expect(m0().footer.flat()).not.toContain('Hoá đơn: kế toán phát hành sau')
+    expect(r.footer.flat().join(' ')).not.toContain('phát hành sau')
   })
 })
-
-function m0() {
-  return buildReceipt(order, { store: { name: 'Shop 1' }, cashier: 'A' })
-}
 
 // [2026-12-14 10:50 AM Võ Hoàng] Tester 08/12: ghi chú hoá đơn thu ngân gõ phải in trên bill (đóng góp)
 describe('ghi chú hoá đơn trên bill', () => {
@@ -186,5 +146,55 @@ describe('ghi chú hoá đơn trên bill', () => {
   })
   it('đơn không ghi chú → không có dòng', () => {
     expect(buildReceipt(order, ctx).meta.some((x) => x.label === 'Ghi chú')).toBe(false)
+  })
+})
+
+// [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033 T10: bill in số lượng lẻ đúng (trước đây formatVnd làm 0,3 thành "0") (đóng góp)
+describe('NT-DM-033 — bill số lượng lẻ', () => {
+  const kg = (lineId: string, unitQty: number, unitPrice: number, total: number) => ({
+    lineId, productId: lineId, sku: `RAU-${lineId}`, unitName: 'Kg', unitQty, clientUnitPrice: unitPrice, name: 'Rau', unitRatio: 1000, unitPrice, taxRate: 0, amount: total, taxAmount: 0, promoDiscount: 0, promotions: [],
+  })
+  const o: Order = { ...order, lines: [kg('v1', 0.3, 25_000, 7_500), kg('v2', 0.155, 120_000, 18_600), kg('v3', 0.333, 33_333, 11_100)], subtotal: 37_200, taxTotal: 0, total: 37_200 }
+  const m = buildReceipt(o, { store: { name: 'Shop 1' }, cashier: 'Thu ngân A', test: true })
+
+  it('in 0,3 / 0,155 / 0,333 Kg, không in "0"; tiền dòng như máy chủ (làm tròn đồng)', () => {
+    expect(m.items.map((i) => [i.qty, i.unit, i.total, i.discount])).toEqual([['0,3', 'Kg', '7.500', '0'], ['0,155', 'Kg', '18.600', '0'], ['0,333', 'Kg', '11.100', '0']])
+    expect(m.summary).toContainEqual({ label: 'Số lượng mặt hàng', value: '0,788' })
+  })
+})
+
+// [2026-12-26 Võ Hoàng] NGHIEM-THU — chốt 26/12: thuế in trên Tổng thanh toán, mỗi thuế suất một dòng (tăng dần); cộng lại = tổng thuế (đóng góp)
+describe('bill: thuế GTGT theo thuế suất (chốt 26/12)', () => {
+  const ctx = { store: { name: 'Shop 1' }, cashier: 'A' }
+  const ln = (lineId: string, rate: number, total: number) => {
+    const net = Math.round(total / (1 + rate / 100))
+    return { lineId, productId: lineId, sku: lineId, unitName: 'Hộp', unitQty: 1, clientUnitPrice: total, name: lineId, unitRatio: 1, unitPrice: total, taxRate: rate, amount: net, taxAmount: total - net, promoDiscount: 0, promotions: [] }
+  }
+  // Sữa 8 % 108.000 (thuế 8.000) + bánh 5 % 52.500 (thuế 2.500) + rau 0 % 20.000.
+  const lines = [ln('SUA8', 8, 108_000), ln('BANH5', 5, 52_500), ln('RAU0', 0, 20_000)]
+  const o: Order = { ...order, lines, subtotal: 170_000, taxTotal: 10_500, total: 180_500, payment: { mode: 'cash', cashGiven: 200_000, change: 19_500 } }
+
+  it('5 % rồi 8 % (tăng dần), 0 % không in; TỔNG THANH TOÁN là dòng cuối, ngay dưới thuế', () => {
+    const r = buildReceipt(o, ctx)
+    expect(r.summary.map((x) => [x.label, x.value])).toEqual([
+      ['Số lượng mặt hàng', '3'],
+      ['Tổng tiền hàng', '180.500'],
+      ['Thuế GTGT 5%', '2.500'],
+      ['Thuế GTGT 8%', '8.000'],
+      ['TỔNG THANH TOÁN', '180.500'],
+    ])
+    expect(r.summary.at(-1)).toMatchObject({ strong: true })
+    const html = renderReceiptHtml(r)
+    expect(html).not.toContain('Trong đó thuế')
+    expect(html.indexOf('Thuế GTGT 8%')).toBeLessThan(html.indexOf('TỔNG THANH TOÁN'))
+  })
+
+  it('cộng các dòng thuế = tổng thuế của đơn; lệch (máy chủ làm tròn khác) dồn vào thuế suất lớn tiền nhất', () => {
+    expect(taxRows(o).reduce((t, x) => t + Number(x.value.replace(/\./g, '')), 0)).toBe(10_500)
+    expect(taxRows({ ...o, taxTotal: 10_501 })).toEqual([{ label: 'Thuế GTGT 5%', value: '2.500' }, { label: 'Thuế GTGT 8%', value: '8.001' }])
+  })
+
+  it('đơn chỉ hàng 0 %: không in dòng thuế', () => {
+    expect(buildReceipt({ ...o, lines: [lines[2]!], taxTotal: 0, total: 20_000 }, ctx).summary.map((x) => x.label)).toEqual(['Số lượng mặt hàng', 'Tổng tiền hàng', 'TỔNG THANH TOÁN'])
   })
 })

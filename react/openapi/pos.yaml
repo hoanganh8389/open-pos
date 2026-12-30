@@ -2862,6 +2862,42 @@ paths:
                   - data
         default:
           $ref: "#/components/responses/Error"
+  # [2026-12-25 10:15 AM Võ Hoàng] NT-BH-145: mở chi tiết đơn online → đánh dấu đã xem phản hồi của khách (đóng góp)
+  /pos/online-orders/{id}/seen:
+    post:
+      summary: Mark customer feedback on an online order as seen
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: Successful POS response envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    const: true
+                  data:
+                    type: object
+                    properties:
+                      changed: { type: boolean, description: 'false = đã xem từ trước' }
+                    required:
+                      - changed
+                required:
+                  - ok
+                  - data
+        default:
+          $ref: "#/components/responses/Error"
   /pos/online-orders/bom:
     get:
       summary: List customers with prior refused deliveries
@@ -3211,6 +3247,8 @@ components:
             # [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110, NT-BH-111: hoá đơn chờ kế toán phát hành + tiền ship thu hộ (đóng góp)
             invoiceHold: { type: boolean, description: 'NT-BH-110: hoá đơn điện tử do kế toán phát hành sau (open-ketoan) — máy bán không phát hành sau thanh toán' }
             shipCollect: { type: boolean, description: 'NT-BH-111: tiền ship thu hộ — ô Tiền ship (Khách trả / Shop trả) ở máy bán; OrderDraft.shipCollect' }
+            # [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: bán số lượng lẻ theo ĐVT (đóng góp)
+            decimalQty: { type: boolean, description: 'NT-DM-033: BH17 ⑦ Bán số lượng lẻ — ĐVT có SaleUnit.allowDecimal gõ được tới 3 chữ số lẻ; tắt / không có = chỉ số nguyên' }
         # [2026-12-10 Võ Hoàng] NT-BH-113 bill máy bán: logo + website / Facebook chung (BH17) (đóng góp)
         receipt:
           type: object
@@ -3290,6 +3328,8 @@ components:
           description: Giá trọn 1 ĐVT này, đã gồm thuế; null = chưa khai giá (bán giá 0)
           anyOf: [{ $ref: '#/components/schemas/Vnd' }, { type: 'null' }]
         isDefault: { type: boolean, description: ĐVT bán chính (quản trị chốt); POS chọn sẵn khi thêm vào giỏ }
+        # [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033 (đóng góp)
+        allowDecimal: { type: boolean, description: 'NT-DM-033: cờ "Cho bán số lẻ" của ĐVT ở DM15; chỉ dùng khi bootstrap features.decimalQty bật. Không có = false' }
 
     CatalogSnapshot:
       type: object
@@ -3598,6 +3638,12 @@ components:
           maxItems: 50
           description: 'NT-BH-064: lô dự kiến xuất của cả dòng (hạn gần trước) — đúng discounts[].plan Core trả.'
           items: { $ref: '#/components/schemas/LotPart' }
+        # [2026-12-25 Võ Hoàng] NT-BH-144: bộ combo giá cố định của dòng — chỉ để in bill / truy vết (R-COMBO-4), không đổi tiền (đóng góp)
+        combo:
+          type: array
+          maxItems: 20
+          description: 'NT-BH-144: dòng thuộc bộ nào của chương trình Combo giá cố định (sale.promo.combo@2) — chép detail.bundles Core trả. Chỉ để in bill "Combo <tên> × n" và truy vết; tiền giảm vẫn ở promoDiscount. Đơn cũ không có.'
+          items: { $ref: '#/components/schemas/LineCombo' }
 
     # [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 hạn mức số lượng quà / hàng được giảm (đóng góp)
     PromoLimit:
@@ -3615,6 +3661,19 @@ components:
           required: [remaining]
           properties:
             remaining: { type: [number, 'null'], minimum: 0, description: 'SL hàng còn được giảm (đơn vị gốc); null = không giới hạn' }
+
+    LineCombo:
+      type: object
+      description: 'NT-BH-144: một bộ combo giá cố định mà dòng góp hàng vào (định danh = mã chương trình + mã bộ, R-COMBO-2)'
+      required: [key, code, name, times]
+      properties:
+        key: { type: string, description: Mã chương trình bán (BH18) }
+        code: { type: string, maxLength: 32, description: Mã bộ trong chương trình }
+        name: { type: string, maxLength: 120, description: Tên bộ in trên bill }
+        times: { type: integer, minimum: 1, description: Số bộ của cả đơn }
+        qty: { type: number, minimum: 0, description: 'SL đơn vị nhỏ nhất của dòng thuộc bộ (phần dư bán giá thường)' }
+        # [2026-12-26 Võ Hoàng] NT-BH-144 chốt 26/12: bill gom bộ thành một dòng giá bộ — cần tiền giảm của dòng cho bộ (đóng góp)
+        amount: { type: integer, minimum: 0, description: 'NT-BH-144 (26/12): tiền giảm Core chia vào dòng cho bộ này, cả các lần bộ (detail.bundles[].lines[].amount) — chỉ để bill gom bộ thành một dòng giá bộ; không đổi tiền. Đơn cũ không có.' }
 
     LotPart:
       type: object

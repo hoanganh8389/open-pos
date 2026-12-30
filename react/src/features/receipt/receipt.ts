@@ -1,7 +1,6 @@
-import { formatVnd } from '@tgs/pos-core'
+import { formatQty, formatVnd } from '@tgs/pos-core'
 import type { Order } from '@/api/types'
 import { issuedVoucherLines, type IssuedVoucher, type VoucherUse } from '@/features/voucher/shopVoucher'
-import { einvoiceLookupLink, qrSvg } from './receiptQr'
 
 // Bill bán hàng (docs 07 §2 features/receipt/receipt.ts): MỘT nguồn dựng nội dung cho cả xem trước lẫn in, nên hai bản
 // luôn giống nhau. Bố cục và câu chữ theo bill POS cũ (tgs_pos/assets/js/pos-receipt-template.js), khổ 80mm.
@@ -19,7 +18,11 @@ export type ReceiptModel = {
   title: string
   meta: ReceiptRow[]
   /** `unit`: ĐVT lúc bán — SL và đơn giá in theo ĐVT này (POS cũ GIA_VA_DON_VI_TINH.md §6b). */
-  items: { name: string; sku: string; unit: string; qty: string; price: string; discount: string; total: string }[]
+  /**
+   * NT-BH-144 (chốt 26/12) nhóm bộ combo giá cố định: `kind: 'head'` = dòng tên bộ (chỉ `name`, một dòng, dài thì "…"), các dòng hàng của bộ
+   * `inBundle` (tên + mã · ĐVT, SL thuộc bộ, giá gốc = đơn giá × SL; đơn giá / CK để trống), `kind: 'note'` = dòng cuối nhóm "Giá lẻ … - giảm …" (chỉ `name`).
+   */
+  items: { name: string; sku: string; unit: string; qty: string; price: string; discount: string; total: string; kind?: 'head' | 'note'; inBundle?: true }[]
   summary: ReceiptRow[]
   payment: ReceiptRow[]
   /** Điểm thành viên của đơn (khách có hồ sơ điểm): tích, dùng, còn lại, voucher phát hành. Rỗng = không in. */
@@ -27,8 +30,6 @@ export type ReceiptModel = {
   footer: string[][]
   /** Có = bản in thử từ dữ liệu giả, in đậm trên đầu và cuối bill. */
   testMark?: string
-  /** NT-BH-078: QR xem / tải hoá đơn điện tử (chỉ bill chính có dòng gửi thuế). Không có = không in. */
-  einvoiceQr?: { url: string; svg: string }
 }
 
 const DEFAULT_HOTLINE = '1900 636605'
@@ -52,20 +53,66 @@ export type ReceiptCtx = {
   test?: boolean
   /** Tên hình thức thanh toán theo mã (bootstrap.paymentMethods). */
   methodName?: (code: string) => string
-  /** NT-BH-078: trang xem hoá đơn của website shop (boot `einvoiceLookupUrl`, plugin Viettel). Không có = không in QR. */
-  einvoiceLookupUrl?: string
 }
 
+// [2026-12-26 Võ Hoàng] NGHIEM-THU — NT-BH-144 chốt 26/12: bill nhóm hàng theo bộ combo giá cố định — dòng tên bộ (chỉ tên, "× n" khi bộ lặp n > 1 lần),
+//   dưới là từng hàng của bộ in như dòng thường (SL, đơn giá, CK = tiền giảm chia vào hàng cho bộ, thành tiền), cuối nhóm "Giá lẻ … - giảm …". Dòng góp
+//   vào nhiều bộ in một lần dưới mỗi bộ theo phần của bộ; phần dư ngoài bộ in dòng thường. Chỉ đổi cách in: tiền dòng đơn, tổng, thuế giữ nguyên (LUẬT I-0) (đóng góp)
+type ComboLine = Order['lines'][number]
+
+/** Phần của một dòng đơn: SL (ĐVT bán), giá lẻ phần đó, thành tiền phần đó (gồm thuế). */
+export type LineShare = { line: number; qty: number; gross: number; total: number }
+/** Một bộ đã áp: định vị ở dòng đầu tiên có bộ; `shares` theo thứ tự dòng. */
+export type ComboGroup = { at: number; name: string; times: number; shares: LineShare[] }
+
+const r4 = (n: number) => Math.round(n * 10_000) / 10_000
+
 /**
- * NT-BH-078: bill chính có in QR xem hoá đơn không. Không in: bill thử (dữ liệu giả), shop chưa có trang xem hoá đơn, đơn chưa hoàn
- * tất, đơn không có dòng nào lên thuế (mọi dòng ô Gửi lên thuế = không). Bill Z không bao giờ in (buildZReceipt bỏ QR).
+ * Chia dòng đơn theo bộ combo (`lines[].combo`, cần `qty` + `amount` — đơn từ 26/12). Phần của bộ: giá lẻ = đơn giá × SL thuộc bộ (làm tròn đồng), giảm =
+ * `amount`. Phần cuối của dòng (phần dư ngoài bộ, không dư thì bộ cuối) nhận thành tiền còn lại để cộng các phần = thành tiền dòng. Đơn cũ / thiếu số liệu → null.
  */
-export function einvoiceQrFor(order: Order, ctx: ReceiptCtx): ReceiptModel['einvoiceQr'] {
-  if (ctx.test || !ctx.einvoiceLookupUrl) return undefined
-  if (order.status && order.status !== 'completed') return undefined
-  if (!order.lines.some((l) => l.sendTax !== false)) return undefined
-  const url = einvoiceLookupLink(ctx.einvoiceLookupUrl, order.id)
-  return url ? { url, svg: qrSvg(url) } : undefined
+export function comboGroups(lines: readonly ComboLine[]): { groups: ComboGroup[]; left: Map<number, LineShare> } | null {
+  const groups = new Map<string, ComboGroup>()
+  const left = new Map<number, LineShare>()
+  for (const [i, l] of lines.entries()) {
+    const cs = l.combo ?? []
+    if (!cs.length) continue
+    if (cs.some((c) => c.qty === undefined || c.amount === undefined || !(c.times >= 1))) return null
+    const ratio = l.unitRatio > 0 ? l.unitRatio : 1
+    const lineTotal = l.amount + l.taxAmount
+    let qty = l.unitQty
+    let used = 0
+    let last: LineShare | undefined
+    for (const c of cs) {
+      const id = `${c.key}\u0000${c.code}`
+      const g = groups.get(id) ?? { at: i, name: c.name, times: c.times, shares: [] }
+      const q = r4(c.qty! / ratio)
+      const gross = Math.round(l.unitPrice * q)
+      last = { line: i, qty: q, gross, total: gross - c.amount! }
+      g.shares.push(last)
+      groups.set(id, g)
+      qty = r4(qty - q)
+      used += last.total
+    }
+    if (qty > 1e-9) left.set(i, { line: i, qty, gross: Math.round(l.unitPrice * qty), total: lineTotal - used })
+    else last!.total += lineTotal - used // làm tròn thuế / giảm khác của dòng dồn vào phần cuối
+  }
+  return groups.size ? { groups: [...groups.values()], left } : null
+}
+
+// [2026-12-26 Võ Hoàng] NGHIEM-THU — chốt 26/12: thuế in TRÊN tổng thanh toán, mỗi thuế suất một dòng "Thuế GTGT 5%" … (tăng dần) — cộng các dòng = tổng
+//   thuế của đơn (taxTotal). Thuế suất 0 % / KCT không in. Chỉ đổi cách in (đóng góp)
+/** Thuế theo thuế suất: cộng `taxAmount` các dòng theo `taxRate`; lệch với `taxTotal` (nếu có) dồn vào thuế suất có tiền thuế lớn nhất. */
+export function taxRows(order: Pick<Order, 'lines' | 'taxTotal'>): ReceiptRow[] {
+  const by = new Map<number, number>()
+  for (const l of order.lines) if (l.taxRate > 0) by.set(l.taxRate, (by.get(l.taxRate) ?? 0) + l.taxAmount)
+  const rates = [...by.keys()].sort((a, b) => a - b)
+  const diff = order.taxTotal - rates.reduce((t, r) => t + by.get(r)!, 0)
+  if (diff && rates.length) {
+    const top = rates.reduce((a, r) => (by.get(r)! > by.get(a)! ? r : a))
+    by.set(top, by.get(top)! + diff)
+  }
+  return rates.filter((r) => by.get(r)).map((r) => ({ label: `Thuế GTGT ${formatQty(r)}%`, value: formatVnd(by.get(r)!) }))
 }
 
 export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
@@ -73,21 +120,30 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
   const website = ctx.store.website || DEFAULT_WEBSITE
   let totalQty = 0
   let gross = 0
-  const items = order.lines.map((l) => {
-    const lineGross = l.unitPrice * l.unitQty
+  type Item = ReceiptModel['items'][number]
+  const lineRow = (l: Order['lines'][number], qty: number, lineGross: number, total: number): Item =>
+    ({ name: l.name, sku: l.sku, unit: l.unitName, qty: formatQty(qty), price: formatVnd(l.unitPrice), discount: formatVnd(lineGross - total), total: formatVnd(total) })
+  const label = (name: string) => ({ name, sku: '', unit: '', qty: '', price: '', discount: '', total: '' })
+  const combo = comboGroups(order.lines)
+  const items: Item[] = []
+  for (const [i, l] of order.lines.entries()) {
+    // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: số lượng lẻ in đúng (0,3 không còn thành "0"), tiền dòng làm tròn đồng — mọi shop (đóng góp)
+    const lineGross = Math.round(l.unitPrice * l.unitQty)
     const lineTotal = l.amount + l.taxAmount
     totalQty += l.unitQty
     gross += lineGross
-    return {
-      name: l.name,
-      sku: l.sku,
-      unit: l.unitName,
-      qty: formatVnd(l.unitQty),
-      price: formatVnd(l.unitPrice),
-      discount: formatVnd(lineGross - lineTotal),
-      total: formatVnd(lineTotal),
+    if (!combo || !l.combo?.length) { items.push(lineRow(l, l.unitQty, lineGross, lineTotal)); continue }
+    for (const g of combo.groups.filter((x) => x.at === i)) {
+      items.push({ ...label(g.times > 1 ? `${g.name} × ${formatQty(g.times)}` : g.name), kind: 'head' })
+      // Chốt 26/12: hàng trong nhóm bộ chỉ in tên, SL và GIÁ GỐC (đơn giá gồm thuế × SL) — không đơn giá / CK; tiền giảm chỉ ở dòng cuối nhóm.
+      for (const sh of g.shares) items.push({ ...lineRow(order.lines[sh.line]!, sh.qty, sh.gross, sh.gross), price: '', discount: '', inBundle: true })
+      const retail = g.shares.reduce((t, x) => t + x.gross, 0)
+      const saving = retail - g.shares.reduce((t, x) => t + x.total, 0)
+      items.push({ ...label(`Giá lẻ ${formatVnd(retail)} - giảm ${formatVnd(saving)}`), kind: 'note' })
     }
-  })
+    const rest = combo.left.get(i)
+    if (rest) items.push(lineRow(l, rest.qty, rest.gross, rest.total))
+  }
   const discount = gross - order.total
   const c = order.customer
 
@@ -136,7 +192,6 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
     if (debt > 0) payment.push({ label: 'Còn nợ', value: formatVnd(debt) })
   }
 
-  const einvoiceQr = einvoiceQrFor(order, ctx)
   return {
     store: {
       name: ctx.store.name,
@@ -154,24 +209,22 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
     ],
     items,
     summary: [
-      { label: 'Số lượng mặt hàng', value: formatVnd(totalQty) },
+      { label: 'Số lượng mặt hàng', value: formatQty(totalQty) },
       { label: 'Tổng tiền hàng', value: formatVnd(gross) },
       ...(discount > 0 ? [{ label: 'Tổng giảm giá', value: `-${formatVnd(discount)}` }] : []),
+      ...taxRows(order),
       { label: 'TỔNG THANH TOÁN', value: formatVnd(order.total), strong: true },
-      { label: 'Trong đó thuế GTGT', value: formatVnd(order.taxTotal) },
       ...(ship > 0 ? [{ label: 'Tiền ship thu hộ', value: formatVnd(ship) }, { label: 'Khách trả (gồm ship)', value: formatVnd(order.total + ship) }] : []),
     ],
     payment,
     loyalty,
+    // [2026-12-23 10:55 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 5: bỏ dòng "Hoá đơn: kế toán phát hành sau" và QR tra hoá đơn (NT-BH-078) ở mọi shop (đóng góp)
     footer: [
       ['Giá trên đã bao gồm thuế GTGT', 'Phiếu bán hàng có giá trị xuất hóa đơn trong ngày.'],
       ['Quý khách vui lòng không đổi / trả.', 'Cảm ơn Quý khách và Hẹn gặp lại!'],
       [`Hotline: ${hotline}`, `Đặt hàng trực tuyến: ${website}`],
-      // [2026-12-11 06:30 PM Võ Hoàng] NGHIEM-THU — NT-BH-110: đơn chờ kế toán phát hành hoá đơn — bill báo, không có mã tra hoá đơn (đóng góp)
-      ...(order.einvoiceHold ? [['Hoá đơn: kế toán phát hành sau']] : []),
     ],
     ...(ctx.test ? { testMark: 'BẢN THỬ — DỮ LIỆU GIẢ, KHÔNG CÓ GIÁ TRỊ' } : {}),
-    ...(einvoiceQr ? { einvoiceQr } : {}),
   }
 }
 
@@ -182,13 +235,13 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
 export function buildZReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel | null {
   const z = order.zBill
   if (!z?.lines.length) return null
-  const main = buildReceipt({ ...order, code: z.code, lines: z.lines, subtotal: 0, taxTotal: 0, total: 0, payment: { mode: 'credit' }, usedVouchers: [] }, { ...ctx, einvoiceLookupUrl: undefined })
+  const main = buildReceipt({ ...order, code: z.code, lines: z.lines, subtotal: 0, taxTotal: 0, total: 0, payment: { mode: 'credit' }, usedVouchers: [] }, ctx)
   return {
     ...main,
     loyalty: [],
     title: 'PHIẾU HÀNG TẶNG (BILL Z)',
     meta: [...main.meta.slice(0, 1), { label: 'Kèm phiếu bán', value: order.code }, ...main.meta.slice(1)],
-    summary: [{ label: 'Số lượng mặt hàng', value: formatVnd(z.lines.reduce((t, l) => t + l.unitQty, 0)) }],
+    summary: [{ label: 'Số lượng mặt hàng', value: formatQty(z.lines.reduce((t, l) => t + l.unitQty, 0)) }],
     payment: [{ label: 'Hàng tặng kèm', value: 'Không thu tiền' }],
   }
 }
@@ -217,11 +270,13 @@ export const RECEIPT_CSS = `
 .receipt td { text-align: right; vertical-align: top; padding: 2px 0; }
 .receipt th + th, .receipt td + td { padding-left: 4px; white-space: nowrap; }
 .receipt .r-sub { font-size: 9px; }
+.receipt tr.r-head td { font-weight: 700; padding-bottom: 0; }
+.receipt .r-clip { max-width: 70mm; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.receipt td.r-in { padding-left: 6px; }
+.receipt td.r-combo { text-align: left; font-style: italic; padding-top: 0; }
 .receipt .r-foot { text-align: center; font-size: 10px; margin-top: 4px; }
 .receipt .r-foot div + div { margin-top: 1px; }
 .receipt .r-foot > div { margin-bottom: 4px; }
-.receipt .r-qr { text-align: center; margin: 6px 0 2px; font-size: 10px; }
-.receipt .r-qr svg { width: 30mm; height: 30mm; display: block; margin: 0 auto 2px; }
 `
 
 export function renderReceiptHtml(m: ReceiptModel): string {
@@ -229,7 +284,11 @@ export function renderReceiptHtml(m: ReceiptModel): string {
   const items = m.items
     .map(
       (i) =>
-        `<tr><td><div>${esc(i.name)}</div><div class="r-sub">${esc(i.sku)} · ${esc(i.unit)}</div></td><td>${i.qty}</td><td>${i.price}</td><td>${i.discount}</td><td>${i.total}</td></tr>`,
+        i.kind === 'head'
+          ? `<tr class="r-head"><td colspan="5"><div class="r-clip">${esc(i.name)}</div></td></tr>`
+          : i.kind === 'note'
+            ? `<tr><td class="r-combo r-in" colspan="5">${esc(i.name)}</td></tr>`
+            : `<tr><td${i.inBundle ? ' class="r-in"' : ''}><div>${esc(i.name)}</div><div class="r-sub">${esc(i.sku)} · ${esc(i.unit)}</div></td><td>${i.qty}</td><td>${i.price}</td><td>${i.discount}</td><td>${i.total}</td></tr>`,
     )
     .join('')
   return `<div class="receipt">
@@ -246,7 +305,6 @@ ${m.payment.map(row).join('')}
 <div class="r-div"></div>
 ${m.loyalty.length ? `${m.loyalty.map(row).join('')}<div class="r-div"></div>` : ''}
 <div class="r-foot">${m.footer.map((g) => `<div>${g.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`).join('')}</div>
-${m.einvoiceQr ? `<div class="r-qr">${m.einvoiceQr.svg}<div><b>Quét mã để xem / tải hoá đơn điện tử</b></div><div>Nhập TỔNG THANH TOÁN của bill để mở</div></div>` : ''}
 ${test}
 </div>`
 }

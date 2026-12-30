@@ -1,6 +1,6 @@
 // Kho dữ liệu của fake API, giữ trong bộ nhớ. Tạo đơn xong thì tồn, danh sách đơn
 // đều thấy thay đổi. Tải lại trang là về dữ liệu ban đầu (chưa lưu IndexedDB, docs 13 §1).
-import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, ReturnApprovalRequest, ReturnOrder, SessionUser, ShiftReport } from '@/api/types'
+import type { BranchRef, LoyaltyVoucherDto, Order, PaymentMethod, Product, PromotionPolicy, ReturnApprovalRequest, ReturnOrder, SessionUser, ShiftReport, ShiftWarning } from '@/api/types'
 import { DEMO_BRANCH_CODE, DEMO_USER_ID } from '@/infrastructure/demoIdentity'
 import { fakeCustomers } from './fakeCustomers'
 import { seedLedgers, seedVouchers } from './fakeLoyalty'
@@ -79,6 +79,8 @@ type IdempotencyRecord =
  * để Thùng_48 chưa khai giá, thử nhánh "bán giá 0". Các mã khác chỉ bán theo ĐVT gốc.
  */
 export function withFakeUnits(p: Product): Product {
+  // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: ĐVT đo lường (Kg, Gam, Lít, Mét) cho bán số lẻ như DM15 tích sẵn (đóng góp)
+  if (/^(kg|gam|gram|g|lít|lit|mét|met)$/i.test(p.unitName.trim())) return { ...p, units: [{ unit: p.unitName, ratio: 1, price: p.price, isDefault: true, allowDecimal: true }] }
   if (p.unitName !== 'Hộp' || !/\b(110|180|200) ?ml\b/i.test(p.name) || p.price <= 0) return p
   const caseUnpriced = Number(p.sku) % 5 === 0
   return {
@@ -152,6 +154,8 @@ function createDb() {
     giftTaxMode: 'warn' as 'warn' | 'block',
     /** [2026-12-04 01:35 PM Võ Hoàng] NT-BH-087: người đăng nhập (giả) có trong danh sách được tặng quà / giảm ngoài CTKM — test tắt để thử thu ngân thường (đóng góp). */
     manualPromo: true,
+    /** [2026-12-24 Võ Hoàng] NT-DM-033: BH17 ⑦ Bán số lượng lẻ của máy giả — bật để thử ô số lượng ĐVT Kg / Gam (đóng góp). */
+    decimalQty: true,
     /** [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: hạn mức SL quà / hàng được giảm còn lại theo chương trình (đơn vị gốc) — mặc định không có, test tự khai (đóng góp). */
     promoLimits: [] as PromoLimit[],
     /** Phiếu hoàn theo id. */
@@ -162,6 +166,8 @@ function createDb() {
     /** Ca đang mở của chi nhánh (fake mở sẵn một ca); null = đã chốt, chưa mở ca mới. */
     shift: { id: uuidv7(), openedAt: new Date().toISOString(), openingCash: 0 } as { id: string; openedAt: string; openingCash: number } | null,
     closedShifts: [] as ShiftReport[],
+    /** [2026-12-23 10:58 PM Võ Hoàng] Chốt 23/12 mục 6: việc chuyển ca sau kế toán trả trong ca (phiếu chuyển kho chờ nhận, đơn online…). */
+    shiftWarnings: [] as ShiftWarning[],
     /** Lượt đã dùng mã CTKM (bản thật: meta.total_used / customer_uses của chương trình, ghi lúc lưu đơn). */
     promoUsage: new Map<number, { total: number; customers: Record<string, number> }>(),
     /** Số bản đang hiệu lực của từng chương trình (Policy Registry giả, PHASE-031); không có = bản 1. */
