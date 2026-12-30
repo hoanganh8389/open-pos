@@ -1766,7 +1766,7 @@ export interface paths {
         };
         /**
          * Khởi động màn bán từ bảng WP (chi nhánh, người dùng, hình thức TT bảng G4b / Tiền mặt, kênh bán, phiên bản danh mục)
-         * @description Như GET /pos/bootstrap của kế toán. Khác: reservedCodes.sale rỗng (WP chưa cấp số — G5), openShift là ca theo ngày, returnPolicy mặc định 3 ngày / same_shop, features tắt (cài đặt BH17 chưa kéo về WP). lastSale / lastReturn nhận rồi bỏ qua.
+         * @description Như GET /pos/bootstrap của kế toán. Shop nguồn `local` (G5): openShift = ca WP đang mở, reservedCodes.sale = số còn hạn của máy (X-Device-Id), sources.source = wp-local. Shop ketoan: reservedCodes.sale rỗng, openShift là ca theo ngày, returnPolicy mặc định 3 ngày / same_shop, features tắt (cài đặt BH17 chưa kéo về WP). lastSale / lastReturn nhận rồi bỏ qua.
          */
         get: {
             parameters: {
@@ -1969,6 +1969,647 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/pos/sequences/reserve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Giữ số phiếu bán cho máy — dải 200 số / máy, hạn 7 ngày, giữ nguyên dạng mã (shop {shop}BT{5} hoặc HD{yyMM}{6})
+         * @description Chỉ khi shop ở nguồn `local` (tgs_pos_source_mode; mặc định ketoan → 409 POS_SOURCE_KETOAN). Còn ≥ 20 số chưa dùng trong các dải còn hạn của máy → trả lại chính các số đó (gửi lại không cấp thừa); không thì thêm một dải 200 số. Tối đa 3 dải còn hạn / máy → 409 POS_SEQUENCE_LIMIT. `count` của kế toán nhận rồi bỏ qua. Sàn bộ đếm = số cuối 'bt' của website; cấp xong website được nâng lên hết dải (NT-BH-027). Header X-TGS-POS-Source: wp-local. X-Branch khác chi nhánh của site → 403 POS-AUTH-FORBIDDEN_BRANCH.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description return → 422 (số phiếu hoàn ở G8)
+                         * @default sale
+                         * @enum {string}
+                         */
+                        kind?: "sale" | "return";
+                        /** @description Nhận cho cùng khuôn kế toán */
+                        count?: number;
+                        /**
+                         * Format: date
+                         * @description Ngày bán (Y-m-d); trống = hôm nay theo giờ site
+                         */
+                        businessDate?: string;
+                        /** @description Hoặc header X-Device-Id; bắt buộc */
+                        deviceId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Số đang giữ của máy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["SequenceReservation"];
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                409: components["responses"]["WpError"];
+                422: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/pos/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ghi gốc đơn bán ở WP — luật kiểm đơn (bản PHP của pos-core orderRules), tồn, số phiếu, sổ + hộp thư đi G6 một giao dịch
+         * @description Chỉ khi shop ở nguồn `local` (mặc định ketoan → 409 POS_SOURCE_KETOAN). Trước G8 chỉ tiền mặt; voucher / đổi điểm, giảm tay / quà tay, ship thu hộ bị chặn (422, error.details = { reason: POS_<mã luật>, items: [{ sku, lineId }], issues } như module pos kế toán). Thiếu tồn → 409, details = { reason: POS_STOCK_SHORT, items: [{ sku, need, have }] }. Bắt buộc mở ca (BH17) mà chưa có ca WP → 409 SHIFT_NOT_OPEN. reservedCode không dùng được (máy khác, dải hết hạn, đã dùng) thì WP cấp số mới — không chặn bán vì số. Gửi lại cùng id đơn → 200 + Idempotent-Replayed: true, đúng phản hồi lần đầu. Kênh lạ → 400 reason POS_SALE_SOURCE.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrderDraft"];
+                };
+            };
+            responses: {
+                /** @description Trùng id đơn đã ghi → trả đơn cũ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreateOrderEnvelope"];
+                    };
+                };
+                /** @description Đã ghi */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreateOrderEnvelope"];
+                    };
+                };
+                400: components["responses"]["WpError"];
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                409: components["responses"]["WpError"];
+                422: components["responses"]["WpError"];
+                503: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/pos/shifts/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ca WP đang mở của shop local + số liệu tới lúc này (đơn gốc WP, chỉ tiền mặt). Không có ca → 404 SHIFT_NOT_FOUND */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ca đang mở */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ShiftSummary"];
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                404: components["responses"]["WpError"];
+                409: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/pos/shifts/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mở ca WP (một ca mở / shop; đã có → 409 SHIFT_ALREADY_OPEN kèm details.shift) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        openingCash: components["schemas"]["Vnd"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Đã mở ca */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ShiftRef"];
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                409: components["responses"]["WpError"];
+                422: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/pos/shifts/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chốt ca WP (chốt 24/12 ý 5 — shop local chốt ca ở WP); shiftId khác ca đang mở → 409 SHIFT_MISMATCH */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ShiftCloseDraft"];
+                };
+            };
+            responses: {
+                /** @description Báo cáo chốt ca */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: components["schemas"]["ShiftReport"];
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                404: components["responses"]["WpError"];
+                409: components["responses"]["WpError"];
+                422: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/local-outbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hộp thư đi gửi kế toán — số dòng theo trạng thái + 200 dòng mới nhất; quản trị shop (manage_options) hoặc quản trị mạng
+         * @description Mỗi đơn gốc WP sinh một dòng topic pos.order cùng giao dịch ghi sổ. Đường gửi lên kế toán do plugin cầu nối gắn qua bộ lọc tgs_pos_local_outbox_transport; chưa gắn → dòng vẫn `pending`, hẹn lại 1 giờ, lastError NO_TRANSPORT; bán vẫn chạy (P-0). Không đòi shop đang `local`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "pending" | "sending" | "sent" | "dead";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Thống kê + dòng */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                stats: {
+                                    [key: string]: unknown;
+                                };
+                                /** @description Đã có đường gửi kế toán chưa */
+                                transport: boolean;
+                                items: {
+                                    id: number;
+                                    topic: string;
+                                    refId: string;
+                                    refCode?: string | null;
+                                    /** @enum {string} */
+                                    status: "pending" | "sending" | "sent" | "dead";
+                                    attempts: number;
+                                    /** Format: date-time */
+                                    nextAt?: string | null;
+                                    lastError?: string | null;
+                                    /** Format: date-time */
+                                    createdAt?: string | null;
+                                    /** Format: date-time */
+                                    sentAt?: string | null;
+                                }[];
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/local-outbox/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gửi ngay các dòng đến hạn (như lượt cron tgs_pos_local_outbox_tick); trả số đã gửi / hẹn lại / hỏng */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kết quả lượt gửi */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/local-outbox/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đưa một dòng `dead` / `pending` về chờ gửi ngay (đặt lại số lần thử); không có dòng → 404 POS_OUTBOX_NOT_FOUND */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đã đưa về chờ */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                id: number;
+                                /** @constant */
+                                status: "pending";
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                404: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/local-reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kết quả đối soát đêm gần nhất + lịch sử 30 lần (đơn gốc WP ↔ sổ ↔ hộp thư đi ↔ dải số) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Kết quả */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                last: {
+                                    [key: string]: unknown;
+                                } | null;
+                                history: {
+                                    /** Format: date */
+                                    date?: string;
+                                    /** Format: date-time */
+                                    checkedAt?: string;
+                                    ok?: boolean;
+                                }[];
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/local-reconcile/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chạy đối soát cho một ngày (mặc định hôm nay theo giờ site) — chỉ đọc + ghi kết quả vào option, không sửa sổ
+         * @description Kiểm missing_ledger, orphan_ledger, duplicate_code, ketoan_code, missing_outbox, outbox_stale (> 24 giờ), outbox_dead, số còn giữ trên máy, bh10_oversold (phiếu BH10 bán quá tồn còn chờ xem). Bắn tgs_pos_local_reconcile_bh10_sweep (cầu nối gắn quét BH10) TRƯỚC khi kiểm, xong bắn tgs_pos_local_reconcile_done.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        date?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Kết quả đối soát */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/local-reconcile/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hàng chờ xem — phiếu BH10 kế toán lập chép về shop mà bán quá tồn website (bh10_oversold); quản trị shop hoặc quản trị mạng
+         * @description Đọc bảng do cầu nối ghi (open-ketoan-bridge TGS_Acc_Bh10_Oversold); bảng chưa có (cầu nối tắt / chưa phiếu nào) → items rỗng, available=false. Bỏ dòng của phiếu đã huỷ. Mặc định status=pending.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "pending" | "seen" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Danh sách */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                /** @description Đã có bảng chờ xem chưa */
+                                available: boolean;
+                                items: components["schemas"]["WpStockReview"][];
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tgs-pos/v1/local-reconcile/reviews/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đánh dấu đã xem một dòng chờ xem (ghi người + giờ); không có / đã xem → 404 POS_REVIEW_NOT_FOUND */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Đã xem */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                id: number;
+                                /** @constant */
+                                status: "seen";
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["WpError"];
+                403: components["responses"]["WpError"];
+                404: components["responses"]["WpError"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7365,6 +8006,30 @@ export interface components {
             /** @constant */
             source: "ke-toan";
             sourceName: string;
+        };
+        WpStockReview: {
+            reviewId: number;
+            /** @description Số phiếu kế toán (BH…) */
+            code: string;
+            /** @description Phiếu bán bản sao ở local_ledger (0 = không gắn) */
+            ledgerId?: number;
+            sku: string;
+            /** @description Tên hàng (tsm) — trống khi không tra được */
+            productName?: string;
+            /** @description Mã kho tính tồn (trống = cả shop) */
+            warehouse: string;
+            /** @description Số bán trên phiếu (cùng mã */
+            sold: number;
+            /** @description Tồn website trước khi ghi phiếu */
+            available: number;
+            /** @description Tồn website ngay sau khi ghi (âm) */
+            stockAfter: number;
+            /** @enum {string} */
+            status: "pending" | "seen";
+            /** @description Giờ site lúc cầu nối gắn cờ */
+            detectedAt: string;
+            seenAt?: string | null;
+            seenBy?: number;
         };
         /** @description Giao dịch nguyên khuôn VietinBank (MAP). Chỉ liệt kê các trường màn hình dùng. */
         WpPaymentTransaction: {

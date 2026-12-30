@@ -31,10 +31,16 @@
  *    như đơn có mạng (outcome accepted / rejected); xem TGS_POS_Local_Heartbeat.
  *  - offline_review : (G9a, 26/12) đơn bán lúc máy mất mạng gửi bù mà lệch (giá / quyền / khuyến mại / hạn mức / tồn / số) — website đã nhận
  *    theo tiền đã thu, chờ quản lý xem (biên nhận pending_approval, lý do ở order.offlineReview). Chỉ báo, không sửa.
- * run($date) chạy check, lưu báo cáo (tuỳ chọn tgs_pos_local_reconcile, giữ 30 lần), bắn `tgs_pos_local_reconcile_done` và
- * `tgs_pos_local_reconcile_bh10_sweep` (G6b: cầu nối gắn việc quét phiếu BH10 kế toán lập cho shop — việc của repo cầu nối).
+ *  - bh10_oversold : (G6b, 31/12) phiếu BH10 kế toán lập (bán lúc website sập) chép về shop mà bán quá tồn website — cầu nối vẫn ghi (tồn âm),
+ *    gắn cờ và thêm dòng "chờ xem" ở {prefix}tgs_pos_stock_review (open-ketoan-bridge TGS_Acc_Bh10_Oversold). Đối soát liệt kê MỌI dòng còn chờ
+ *    xem (không theo ngày) của phiếu chưa huỷ: mã hàng, kho, số bán, số còn. Quản lý bấm "đã xem" (REST bên dưới) thì thôi báo. Chỉ đọc bảng —
+ *    cầu nối tắt / chưa có bảng → không có mục.
+ * run($date) bắn `tgs_pos_local_reconcile_bh10_sweep` TRƯỚC (G6b: cầu nối quét phiếu BH10 kế toán lập cho shop — việc của repo cầu nối; từ 31/12
+ * quét trước để phiếu BH10 quá tồn của lần quét này vào ngay báo cáo), rồi chạy check, lưu báo cáo (tuỳ chọn tgs_pos_local_reconcile, giữ 30
+ * lần), bắn `tgs_pos_local_reconcile_done`.
  * Hẹn giờ: sự kiện WP-Cron đơn lúc 02:00 (giờ site) hằng ngày, chỉ ở shop đang `local` hoặc còn dữ liệu gốc WP.
- * REST (quản trị shop / mạng): GET /tgs-pos/v1/local-reconcile (báo cáo gần nhất), POST /tgs-pos/v1/local-reconcile/run { date? }.
+ * REST (quản trị shop / mạng): GET /tgs-pos/v1/local-reconcile (báo cáo gần nhất), POST /tgs-pos/v1/local-reconcile/run { date? };
+ * (31/12) GET /tgs-pos/v1/local-reconcile/reviews?status=pending|seen (hàng chờ xem quá tồn BH10), POST /local-reconcile/reviews/{id}/seen.
  */
 
 if (!defined('ABSPATH')) {
@@ -157,6 +163,8 @@ final class TGS_POS_Local_Reconcile
         }
         // [2026-12-27 Võ Hoàng] G9a — đơn gắn dấu bán mất mạng lúc máy vẫn gọi WP được: đã kiểm chặt (nhận nếu khớp, từ chối nếu lệch) (đóng góp)
         if (class_exists('TGS_POS_Local_Heartbeat')) foreach (TGS_POS_Local_Heartbeat::flags($date) as $r) $add('offline_flag_rejected', $r);
+        // [2026-12-31 Võ Hoàng] G6b — phiếu BH10 về shop bán quá tồn website: dòng chờ xem cầu nối ghi, còn chờ (không theo ngày) (đóng góp)
+        foreach (self::stock_reviews() as $r) $add('bh10_oversold', $r);
         // [2026-12-24 Võ Hoàng] G6 — số kế toán ghi khác số WP (chốt 24/12 mục D) (đóng góp)
         foreach (self::code_mismatches() as $m) $add('code_mismatch', $m);
         // [2026-12-24 Võ Hoàng] G6 — đơn dự phòng còn ở sổ mà không có dòng hộp thư (chốt 24/12 ý 4) (đóng góp)
@@ -218,6 +226,55 @@ final class TGS_POS_Local_Reconcile
             return ['orderId' => $r['order_id'], 'code' => $r['code'], 'offlineAt' => TGS_POS_Local_Api::iso_utc((string) $r['offline_at']),
                 'reasons' => array_values(array_unique(array_map(static function ($x) { return (string) ($x['reason'] ?? ''); }, $reasons)))];
         }, $rows);
+    }
+
+    /** Bảng hàng chờ xem tồn ({prefix}tgs_pos_stock_review) do cầu nối tạo; '' nếu chưa có. */
+    public static function review_table()
+    {
+        global $wpdb;
+        $t = $wpdb->prefix . 'tgs_pos_stock_review';
+        return $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $t)) === $t ? $t : '';
+    }
+
+    /**
+     * [2026-12-31 Võ Hoàng] G6b — dòng chờ xem phiếu BH10 bán quá tồn (cầu nối ghi) của phiếu chưa huỷ; $status pending | seen | '' (cả hai).
+     * Chỉ đọc. @return list<array{reviewId:int, code:string, ledgerId:int, sku:string, productName:string, warehouse:string, sold:float,
+     *   available:float, stockAfter:float, status:string, detectedAt:string, seenAt:?string, seenBy:int}> (đóng góp)
+     */
+    public static function stock_reviews($status = 'pending', $limit = self::LIST_MAX)
+    {
+        global $wpdb;
+        $t = self::review_table();
+        if ($t === '') return [];
+        $p = $wpdb->prefix;
+        $where = in_array($status, ['pending', 'seen'], true) ? $wpdb->prepare(' AND r.status = %s', $status) : '';
+        $pt = $wpdb->base_prefix . 'global_product_name';
+        $has_pt = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $pt)) === $pt;
+        $name_sql = $has_pt ? "(SELECT g.global_product_name FROM {$pt} g WHERE g.global_product_sku = r.sku AND (g.is_deleted = 0 OR g.is_deleted IS NULL) ORDER BY g.global_product_name_id LIMIT 1)" : "''";
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $rows = (array) $wpdb->get_results($wpdb->prepare(
+            "SELECT r.review_id, r.doc_code, r.ledger_id, r.sku, r.warehouse, r.qty_sold, r.qty_available, r.stock_after, r.status, r.detected_at, r.seen_at, r.seen_by,
+                    {$name_sql} AS product_name
+               FROM {$t} r LEFT JOIN {$p}local_ledger l ON l.local_ledger_id = r.ledger_id
+              WHERE r.kind = 'bh10_oversold' AND (r.ledger_id = 0 OR (l.local_ledger_id IS NOT NULL AND (l.is_deleted = 0 OR l.is_deleted IS NULL))){$where}
+              ORDER BY r.review_id DESC LIMIT %d", max(1, (int) $limit)
+        ), ARRAY_A);
+        return array_map(static function ($r) {
+            return ['reviewId' => (int) $r['review_id'], 'code' => (string) $r['doc_code'], 'ledgerId' => (int) $r['ledger_id'], 'sku' => (string) $r['sku'],
+                'productName' => (string) ($r['product_name'] ?? ''), 'warehouse' => (string) $r['warehouse'], 'sold' => (float) $r['qty_sold'],
+                'available' => (float) $r['qty_available'], 'stockAfter' => (float) $r['stock_after'], 'status' => (string) $r['status'],
+                'detectedAt' => (string) $r['detected_at'], 'seenAt' => $r['seen_at'] ? (string) $r['seen_at'] : null, 'seenBy' => (int) ($r['seen_by'] ?? 0)];
+        }, $rows);
+    }
+
+    /** Đánh dấu đã xem một dòng chờ xem (người, giờ). @return bool đổi được (dòng có và đang chờ) */
+    public static function mark_review_seen($id, $user_id)
+    {
+        global $wpdb;
+        $t = self::review_table();
+        if ($t === '' || (int) $id <= 0) return false;
+        return (int) $wpdb->query($wpdb->prepare("UPDATE {$t} SET status = 'seen', seen_at = %s, seen_by = %d WHERE review_id = %d AND status = 'pending'",
+            current_time('mysql'), (int) $user_id, (int) $id)) === 1;
     }
 
     /** G7: đơn gốc WP trong ngày có dòng khuyến mại theo chương trình (id đơn → dòng) — đối soát trừ hạn mức. */
@@ -340,6 +397,9 @@ final class TGS_POS_Local_Reconcile
 
     public static function run($date)
     {
+        // G6b: cầu nối quét phiếu BH10 kế toán lập cho shop (repo open-ketoan-bridge gắn vào đây). [2026-12-31 Võ Hoàng] quét TRƯỚC khi
+        // kiểm để phiếu BH10 quá tồn vừa kéo về có ngay trong báo cáo đêm nay (bh10_oversold) (đóng góp)
+        do_action('tgs_pos_local_reconcile_bh10_sweep', get_current_blog_id(), $date);
         $report = self::check($date);
         // Sửa (chỉ shop `local` — shop `ketoan` thì máy bán tự gửi đơn dự phòng lên kế toán như cũ): đánh dấu vào hộp thư.
         $fb = $report['issues']['fallback_missing_outbox'] ?? [];
@@ -350,8 +410,6 @@ final class TGS_POS_Local_Reconcile
         update_option(self::OPTION, array_slice($log, 0, self::KEEP), false);
         if (!$report['ok']) error_log('[tgs_pos_local_reconcile] shop ' . get_current_blog_id() . ' ' . $date . ': ' . wp_json_encode(array_map('count', $report['issues'])));
         do_action('tgs_pos_local_reconcile_done', $report, get_current_blog_id());
-        // G6b: cầu nối quét phiếu BH10 kế toán lập cho shop (repo open-ketoan-bridge gắn vào đây).
-        do_action('tgs_pos_local_reconcile_bh10_sweep', get_current_blog_id(), $date);
         return $report;
     }
 
@@ -364,6 +422,13 @@ final class TGS_POS_Local_Reconcile
         register_rest_route(TGS_POS_Local_Api::NS, '/local-reconcile/run', [
             'methods' => 'POST', 'callback' => [__CLASS__, 'rest_run'], 'permission_callback' => $perm,
         ]);
+        // [2026-12-31 Võ Hoàng] G6b — hàng chờ xem phiếu BH10 bán quá tồn: xem + đánh dấu đã xem (quản trị shop / mạng) (đóng góp)
+        register_rest_route(TGS_POS_Local_Api::NS, '/local-reconcile/reviews', [
+            'methods' => 'GET', 'callback' => [__CLASS__, 'rest_reviews'], 'permission_callback' => $perm,
+        ]);
+        register_rest_route(TGS_POS_Local_Api::NS, '/local-reconcile/reviews/(?P<id>\d+)/seen', [
+            'methods' => 'POST', 'callback' => [__CLASS__, 'rest_review_seen'], 'permission_callback' => $perm,
+        ]);
     }
 
     /** @param WP_REST_Request $req */
@@ -373,6 +438,22 @@ final class TGS_POS_Local_Reconcile
         return TGS_POS_Local_Api::ok(['last' => is_array($log) && $log ? $log[0] : null, 'history' => array_map(static function ($r) {
             return ['date' => $r['date'], 'checkedAt' => $r['checkedAt'], 'ok' => $r['ok']];
         }, is_array($log) ? $log : [])]);
+    }
+
+    /** @param WP_REST_Request $req */
+    public static function rest_reviews($req)
+    {
+        $status = (string) $req->get_param('status');
+        $status = in_array($status, ['pending', 'seen', 'all'], true) ? $status : 'pending';
+        return TGS_POS_Local_Api::ok(['items' => self::stock_reviews($status === 'all' ? '' : $status), 'available' => self::review_table() !== '']);
+    }
+
+    /** @param WP_REST_Request $req */
+    public static function rest_review_seen($req)
+    {
+        return self::mark_review_seen((int) $req['id'], get_current_user_id())
+            ? TGS_POS_Local_Api::ok(['id' => (int) $req['id'], 'status' => 'seen'])
+            : TGS_POS_Local_Api::fail('POS_REVIEW_NOT_FOUND', 'Không có dòng chờ xem với mã này (hoặc đã xem).', 404);
     }
 
     /** @param WP_REST_Request $req */

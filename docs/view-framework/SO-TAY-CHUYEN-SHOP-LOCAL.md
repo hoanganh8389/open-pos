@@ -65,7 +65,8 @@ Muốn gửi ngay: `POST /wp-json/tgs-pos/v1/local-outbox/run`.
 ### 4.2 Đối soát đêm (tự chạy 02:00 cho ngày hôm trước)
 
 Xem: `GET /wp-json/tgs-pos/v1/local-reconcile`; chạy tay: `POST /wp-json/tgs-pos/v1/local-reconcile/run`.
-Đối soát cũng tự gọi quét BH10 (phiếu bán lập ở kế toán lúc website sập).
+Đối soát cũng tự gọi quét BH10 (phiếu bán lập ở kế toán lúc website sập) — **quét trước rồi mới kiểm**, nên phiếu BH10 quá tồn vừa kéo về có
+ngay trong báo cáo đêm đó. Hàng chờ xem quá tồn: `GET /wp-json/tgs-pos/v1/local-reconcile/reviews` (`?status=seen` xem dòng đã xem).
 
 | Mã | Nghĩa dễ hiểu | Mức | Làm gì |
 |---|---|---|---|
@@ -88,6 +89,7 @@ Xem: `GET /wp-json/tgs-pos/v1/local-reconcile`; chạy tay: `POST /wp-json/tgs-p
 | `offline_flag_rejected` | đơn gắn "bán mất mạng" nhưng máy lại có gọi website trong ±2 phút quanh giờ bán → website đã kiểm chặt như đơn có mạng | cảnh báo | xem có phải thu ngân giả mất mạng không; mất mạng thật dưới 2 phút cũng ra mã này |
 | `offline_review` | đơn mất mạng cần người xem lại | cảnh báo | quản lý xem |
 | `qr_waiting` | đơn QR còn chờ tiền về | cảnh báo | kiểm tiền về, chốt hoặc huỷ đơn |
+| `bh10_oversold` | phiếu BH10 kế toán lập (lúc website sập) kéo về mà **bán quá tồn website** — website vẫn ghi, tồn ra âm. Mỗi dòng: số phiếu, mã hàng, kho, số bán, số còn lúc kéo về | cảnh báo (chờ xem) | quản lý soát lại tồn thực tế của mã đó (kiểm kê / phiếu nhập còn thiếu), xong bấm **Đã xem** (`POST /local-reconcile/reviews/{id}/seen`). Dòng còn chờ thì đêm nào cũng báo |
 
 **Đối soát "ok" = không có mã mức lỗi.** Trong diễn tập, đối soát chỉ báo `offline_flag_rejected` (do mất mạng thử < 2 phút) và `qr_waiting` — đó là đúng thiết kế.
 
@@ -102,6 +104,7 @@ Xem: `GET /wp-json/tgs-pos/v1/local-reconcile`; chạy tay: `POST /wp-json/tgs-p
 1. Shop bán ở kế toán: lập **phiếu bán BH10** trên kế toán như quy trình dự phòng.
 2. Website lên lại: đối soát đêm tự quét BH10 về; muốn ngay thì chạy `wp tgs-acc bh10-sweep --shop=<id blog>`.
 3. Kiểm: lần quét đầu `applied = số phiếu`; quét lại `applied = 0` (không ghi trùng). Tồn kho website trừ theo phiếu.
+   Phiếu bán quá tồn website vẫn ghi (tồn âm), cột `oversold` của lệnh quét đếm số mã hàng quá tồn; đối soát báo `bh10_oversold` để quản lý xem.
 4. BH10 **không** vào hộp thư (kế toán đã có) và **không** tính vào ca POS.
 5. Quét lỗi `tgs_ketoan_no_shop` = shop chưa có mã chi nhánh (xem mục 1 dòng 1).
 
@@ -129,7 +132,8 @@ Xem: `GET /wp-json/tgs-pos/v1/local-reconcile`; chạy tay: `POST /wp-json/tgs-p
 
 - **Voucher và điểm** bị chặn ở shop local tới khi làm xong G10.
 - **Hàng chờ hoá đơn (G9c)** chưa làm.
-- **BH10 bán quá tồn**: quét vẫn ghi và tồn website ra âm, **chưa có cờ cảnh báo quá tồn** (diễn tập: bán 10 khi tồn 3 → tồn −7, không có cờ). Quản lý tự soát tồn âm sau khi quét BH10.
+- **BH10 bán quá tồn**: quét vẫn ghi và tồn website ra âm (kế toán là gốc của BH10). Từ 31/12/2026 có cờ quá tồn trên phiếu + hàng chờ xem,
+  đối soát báo `bh10_oversold` (diễn tập: bán 10 khi tồn 3 → tồn −7, một dòng chờ xem "bán 10 / còn 3"; quét lại không thêm dòng).
 - Chưa có màn React cho hộp thư và đối soát — đang xem qua đường dẫn REST.
 - Dòng chữ trên trang mạng "chỉ tiền mặt, không voucher / điểm (trước G8)" đã cũ: QR, nhiều hình thức, khuyến mãi, khách, hoàn / đổi đã chạy.
 - Mới diễn tập với kế toán giả; **chưa** diễn tập với kế toán thật.
