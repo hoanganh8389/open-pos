@@ -1,4 +1,4 @@
-import { toVnd } from '@tgs/pos-core'
+import { roundQty, toVnd } from '@tgs/pos-core'
 import type { LotPart } from './corePromotions'
 import { pricedTotals, type PricedLine, type PricedTab } from './pricing'
 
@@ -105,7 +105,7 @@ export function applyPromoLimits(priced: PricedTab, limits: readonly PromoLimit[
   return { priced: next, notes, dropped }
 }
 
-const r4 = (n: number) => Math.round(n * 10_000) / 10_000
+const r4 = (n: number) => roundQty(n)
 
 /**
  * Số bộ được giữ của từng chương trình combo có hạn mức SL hàng được giảm: xét bộ theo thứ tự gặp trên giỏ, mỗi bộ giữ tối đa số bộ mà SL thuộc bộ

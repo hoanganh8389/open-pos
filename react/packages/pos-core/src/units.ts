@@ -14,6 +14,16 @@ export type SaleUnit = { unit: string; ratio: number; price: Vnd | null; isDefau
 /** Số chữ số lẻ tối đa khi bán số lẻ (một luật chung, NT-DM-033). */
 export const QTY_DECIMALS = 3
 
+// [2026-12-31 Võ Hoàng] I-0 (Hoàng chốt 31/12): làm tròn SL khi chia dòng theo bộ combo — gom một chỗ thay các bản Math.round(n * 10_000) / 10_000 (đóng góp)
+/** Số chữ số lẻ khi cộng / trừ / chia SL trong tính toán (khử sai số dấu phẩy động), không phải số lẻ được bán (QTY_DECIMALS). */
+export const QTY_CALC_DECIMALS = 4
+
+/** Làm tròn SL tới `decimals` chữ số lẻ (mặc định 4), cùng cách Math.round (nửa lên). */
+export function roundQty(qty: number, decimals = QTY_CALC_DECIMALS): number {
+  const f = 10 ** decimals
+  return Math.round(qty * f) / f
+}
+
 /** Số chữ số lẻ được gõ cho ĐVT: công tắc bán số lẻ bật và ĐVT có tích → 3; còn lại 0 (chỉ số nguyên). */
 export function qtyDecimalsOf(unit: Pick<SaleUnit, 'allowDecimal'> | null | undefined, decimalQty: boolean): number {
   return decimalQty && unit?.allowDecimal === true ? QTY_DECIMALS : 0

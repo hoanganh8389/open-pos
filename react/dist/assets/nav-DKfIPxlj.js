@@ -1,1 +1,0 @@
-import{xt as e}from"./button-Cb-u3R_k.js";import{i as t}from"./pageTabs-DT8kka5p.js";function n(n,r){if(typeof document<`u`&&document.getElementById(`pos-page-tab-host`)){t.open(n,{route:r});return}window.location.assign(`${e.replace(/\/$/,``)}/${r}/`)}export{n as t};
