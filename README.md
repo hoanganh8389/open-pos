@@ -18,9 +18,16 @@ Mỗi website là một cửa hàng; trên multisite, cả chuỗi dùng chung m
 
 ## Khác gì một phần mềm bán hàng thông thường?
 
-Nhiều chuỗi bán ở một phần mềm rồi cuối ngày nhập lại vào phần mềm kế toán: số liệu lệch, công nhập hai lần.
+<!-- [2027-01-01 12:16 AM Johnny Chu - Chu Hoàng Anh] README-OWNER-FIRST — đoạn đối chiếu theo lời chủ dự án -->
 
-Open POS lấy đăng nhập, tồn kho và ghi đơn qua Open Kế Toán, nên bán hàng và sổ sách dùng một bộ số. Mã nguồn theo GPL-2.0-or-later, chạy trên máy chủ của bạn, sửa được theo cách bạn bán.
+Open POS hướng tới thay thế hoàn toàn và vượt xa các phần mềm bán hàng SaaS truyền thống, giúp doanh nghiệp không còn phụ thuộc vào nhà cung cấp phần mềm.
+
+- Làm chủ 100% mã nguồn, dữ liệu và hạ tầng công nghệ.
+- Chủ động sử dụng AI để tùy chỉnh tính năng, giao diện và quy trình theo nhu cầu riêng của doanh nghiệp.
+- Vận hành độc lập hoặc kết nối liền mạch với hệ sinh thái mã nguồn mở: [Open Kế Toán](https://github.com/hoanganh8389/open-ketoan), [Open Cake (CRM)](https://github.com/hoanganh8389/open-cake), quản lý kho, tự động lấy hóa đơn đầu vào, xuất hóa đơn điện tử và tự động hóa kế toán.
+- Mở rộng từ một cửa hàng đến hàng trăm cửa hàng trên cùng một hệ thống, đồng bộ và xuyên suốt.
+
+Không chỉ là một phần mềm bán hàng, Open POS hướng tới trở thành một phần trong hệ thống quản trị doanh nghiệp mở, tự động hóa và thuộc quyền sở hữu của chính doanh nghiệp.
 
 ## Chọn cách sử dụng
 
@@ -51,6 +58,18 @@ Bản build màn bán đã có trong `react/dist`. Kích hoạt plugin, tạo tr
 ## Tìm hiểu thêm và tham gia
 
 - [Luật của repo](LUAT-TOI-THUONG.md) · [Canon xuyên app](docs/canon/README.md) · [AGENTS.md](AGENTS.md)
-- [Open Kiot](https://github.com/hoanganh8389/open-kiot) · [Open Cake](https://github.com/hoanganh8389/open-cake) · [Open Backend](https://github.com/hoanganh8389/open-backend)
+- [Open Kế Toán](https://github.com/hoanganh8389/open-ketoan) · [Cầu nối open-ketoan-bridge](https://github.com/hoanganh8389/open-ketoan-bridge) · [Open Cake](https://github.com/hoanganh8389/open-cake) · [Open CRM](https://github.com/hoanganh8389/open-crm) · [Open Kiot](https://github.com/hoanganh8389/open-kiot) · [Open Backend](https://github.com/hoanganh8389/open-backend)
 - Góp ý, báo lỗi: [Issues](https://github.com/hoanganh8389/open-pos/issues)
 - [Giấy phép GPL-2.0-or-later](LICENSE) ([NOTICE](NOTICE.md)): không phí bản quyền.
+
+### Xem thử
+
+Hệ thống chung, đừng nhập dữ liệu thật; dữ liệu có thể được đặt lại; bản demo có thể chạy phiên bản cũ hơn repo.
+
+| Kế toán | Đăng nhập |
+|---|---|
+| <https://ketoan.bizcity.vn/> | Mã đơn vị: otchuong / Email: admin@otchuongmart.local  / Mật khẩu: Otcfa8719fd1c0b! |
+
+| Quản trị kho, POS | Đăng nhập |
+|---|---|
+| <https://quantri.bizcity.vn/> | Quản trị: admin / Otc-464cb5973c |
