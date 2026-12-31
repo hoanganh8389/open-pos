@@ -25,8 +25,11 @@ rest_get_server();
 $run = strtoupper(substr(md5((string) microtime(true)), 0, 5));
 $SKU = 'TESTMAP' . $run;
 $SKUZ = 'TESTMAP' . $run . 'Z';
+// [2027-01-01] Bảng danh mục lấy đúng bảng bộ ghi đơn đọc (tgs_catalog_table — D002-7, như test-khop-item-id), không ghi cứng
+// 'wp_global_product_name': site có tiền tố bảng khác 'wp_' thì mã thử vào nhầm bảng, bộ ghi đơn báo 422 mã hàng lạ.
+$PT = tgs_catalog_table('product');
 foreach ([[$SKU, 8, 0], [$SKUZ, 8, 0]] as [$sku, $tax, $kct]) {
-    $wpdb->insert('wp_global_product_name', ['global_product_sku' => $sku, 'global_product_name' => "Hàng thử {$sku}", 'global_product_tax' => $tax, 'global_product_is_kct' => $kct, 'global_product_is_tracking' => 0]);
+    $wpdb->insert($PT, ['global_product_sku' => $sku, 'global_product_name' => "Hàng thử {$sku}", 'global_product_tax' => $tax, 'global_product_is_kct' => $kct, 'global_product_is_tracking' => 0]);
 }
 $PG = sprintf('0192f000-0000-7000-a000-%012x', mt_rand());
 $PHONE = '0977' . rand(100000, 999999);
@@ -141,7 +144,7 @@ try {
     }
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}local_ledger_person WHERE local_ledger_person_phone = %s", $PHONE));
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}tgs_pos_mirror WHERE pg_id = %s", $PG));
-    $wpdb->query($wpdb->prepare('DELETE FROM wp_global_product_name WHERE global_product_sku IN (%s, %s)', $SKU, $SKUZ));
+    $wpdb->query($wpdb->prepare("DELETE FROM {$PT} WHERE global_product_sku IN (%s, %s)", $SKU, $SKUZ));
     $left = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$L} WHERE local_ledger_source_id = 'pg:{$PG}'");
     restore_engine($BLOG, $old_engine);
     restore_current_blog();

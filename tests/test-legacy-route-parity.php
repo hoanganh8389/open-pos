@@ -23,7 +23,12 @@ function get_current_blog_id() { return 1; }
 // [2026-12-23] Dấu "đã từng nối": shop đã nối thì cổng ghi dấu (add_option một lần). TGS_TEST_GATE=linked mô phỏng shop có dấu mà cầu nối tắt.
 function is_multisite() { return false; }
 function add_option($key, $value = '', $deprecated = '', $autoload = 'yes') { return true; }
-function apply_filters($tag, $value) { return $value; }
+// [2027-01-01] G9b (#325): shop chưa có dấu chỉ coi là đã nối khi cầu nối trả lời filter tgs_pos_ketoan_site_linked = true (bắt tay được +
+// đã kéo danh mục cho site). Mặc định (TGS_TEST_GATE trống) mô phỏng shop ĐÃ nối nên cầu nối trả true; các ca on / off / linked giữ như cũ.
+function apply_filters($tag, $value) {
+    if ($tag === 'tgs_pos_ketoan_site_linked' && !in_array(getenv('TGS_TEST_GATE'), ['on', 'off', 'linked'], true)) return true;
+    return $value;
+}
 function esc_html($s) { return htmlspecialchars((string) $s, ENT_QUOTES); }
 function get_bloginfo($key) { return 'Shop thử'; }
 function current_user_can($cap) { return false; }
