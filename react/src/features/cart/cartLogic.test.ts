@@ -4,6 +4,7 @@ import { verifyLine } from '@tgs/pos-core'
 import {
   activeTab,
   addProduct,
+  qtyForUnit,
   applyVerify,
   closeTab,
   endCheckoutAttempt,
@@ -233,6 +234,22 @@ describe('ĐVT bán', () => {
     s = setUnit(s, id, 'Thùng_48', NOW)
     expect(activeTab(s).lines[0]).toMatchObject({ unit: 'Thùng_48', ratio: 48, unitPrice: 0 })
     expect(setUnit(s, id, 'Két', NOW)).toBe(s)
+  })
+
+  // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: đổi sang ĐVT không bán số lẻ mà số lượng đang lẻ → làm tròn xuống, tối thiểu 1 (đóng góp)
+  it('NT-DM-033: đổi ĐVT — số lượng lẻ sang ĐVT không cho lẻ thì bỏ phần lẻ (tối thiểu 1); sang ĐVT cho lẻ giữ nguyên', () => {
+    const veg = { ...dielac, sku: 'RAU', units: [
+      { unit: 'Gam', ratio: 1, price: 25, isDefault: false, allowDecimal: true },
+      { unit: 'Kg', ratio: 1000, price: 25000, isDefault: true, allowDecimal: true },
+      { unit: 'Bó', ratio: 300, price: 7000, isDefault: false },
+    ] }
+    let s = addProduct(initialCart(NOW), veg, NOW, 1.5)
+    const id = activeTab(s).lines[0]!.lineId
+    s = setUnit(s, id, 'Gam', NOW)
+    expect(activeTab(s).lines[0]).toMatchObject({ unit: 'Gam', qty: 1.5 })
+    s = setUnit(s, id, 'Bó', NOW)
+    expect(activeTab(s).lines[0]).toMatchObject({ unit: 'Bó', qty: 1 })
+    expect([qtyForUnit(0.3, {}), qtyForUnit(2.7, {}), qtyForUnit(0.3, { allowDecimal: true }), qtyForUnit(2, {})]).toEqual([1, 2, 0.3, 2])
   })
 
   it('tồn giữ ở tab khác tính theo đơn vị nhỏ nhất', () => {

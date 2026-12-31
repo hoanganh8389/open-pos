@@ -18,3 +18,11 @@ describe('money', () => {
     expect(parseVnd('abc')).toBeNull()
   })
 })
+
+// [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: định dạng số lượng tới 3 chữ số lẻ (đóng góp)
+describe('formatQty', () => {
+  it('vi-VN, tối đa 3 chữ số lẻ, bỏ số 0 thừa', async () => {
+    const { formatQty } = await import('./money')
+    expect([formatQty(2), formatQty(0.3), formatQty(1.25), formatQty(0.155), formatQty(1234.5), formatQty(0.1 + 0.2)]).toEqual(['2', '0,3', '1,25', '0,155', '1.234,5', '0,3'])
+  })
+})

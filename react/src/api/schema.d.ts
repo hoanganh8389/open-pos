@@ -6404,6 +6404,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/online-orders/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark customer feedback on an online order as seen */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Sinh mới cho mỗi lần người dùng bấm; giữ nguyên khi tự gửi lại do lỗi mạng. */
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            responses: {
+                /** @description Successful POS response envelope */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @constant */
+                            ok: true;
+                            data: {
+                                /** @description false = đã xem từ trước */
+                                changed: boolean;
+                            };
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pos/online-orders/bom": {
         parameters: {
             query?: never;
@@ -6719,6 +6772,8 @@ export interface components {
                 invoiceHold?: boolean;
                 /** @description NT-BH-111: tiền ship thu hộ — ô Tiền ship (Khách trả / Shop trả) ở máy bán; OrderDraft.shipCollect */
                 shipCollect?: boolean;
+                /** @description NT-DM-033: BH17 ⑦ Bán số lượng lẻ — ĐVT có SaleUnit.allowDecimal gõ được tới 3 chữ số lẻ; tắt / không có = chỉ số nguyên */
+                decimalQty?: boolean;
             };
             /** @description NT-BH-113: in trên bill, chung cả công ty (khai ở BH17). Trống = không in logo / bill giữ website mặc định của máy bán (main TGS) */
             receipt?: {
@@ -6775,6 +6830,8 @@ export interface components {
             price: components["schemas"]["Vnd"] | null;
             /** @description ĐVT bán chính (quản trị chốt); POS chọn sẵn khi thêm vào giỏ */
             isDefault: boolean;
+            /** @description NT-DM-033: cờ "Cho bán số lẻ" của ĐVT ở DM15; chỉ dùng khi bootstrap features.decimalQty bật. Không có = false */
+            allowDecimal?: boolean;
         };
         CatalogSnapshot: {
             items: components["schemas"]["Product"][];
@@ -7035,6 +7092,8 @@ export interface components {
             promoLots?: components["schemas"]["LotPart"][];
             /** @description NT-BH-064: lô dự kiến xuất của cả dòng (hạn gần trước) — đúng discounts[].plan Core trả. */
             lotPlan?: components["schemas"]["LotPart"][];
+            /** @description NT-BH-144: dòng thuộc bộ nào của chương trình Combo giá cố định (sale.promo.combo@2) — chép detail.bundles Core trả. Chỉ để in bill "Combo <tên> × n" và truy vết; tiền giảm vẫn ở promoDiscount. Đơn cũ không có. */
+            combo?: components["schemas"]["LineCombo"][];
         };
         PromoLimit: {
             /** @description Mã chương trình bán (BH18) */
@@ -7047,6 +7106,21 @@ export interface components {
                 /** @description SL hàng còn được giảm (đơn vị gốc); null = không giới hạn */
                 remaining: number | null;
             };
+        };
+        /** @description NT-BH-144: một bộ combo giá cố định mà dòng góp hàng vào (định danh = mã chương trình + mã bộ, R-COMBO-2) */
+        LineCombo: {
+            /** @description Mã chương trình bán (BH18) */
+            key: string;
+            /** @description Mã bộ trong chương trình */
+            code: string;
+            /** @description Tên bộ in trên bill */
+            name: string;
+            /** @description Số bộ của cả đơn */
+            times: number;
+            /** @description SL đơn vị nhỏ nhất của dòng thuộc bộ (phần dư bán giá thường) */
+            qty?: number;
+            /** @description NT-BH-144 (26/12): tiền giảm Core chia vào dòng cho bộ này, cả các lần bộ (detail.bundles[].lines[].amount) — chỉ để bill gom bộ thành một dòng giá bộ; không đổi tiền. Đơn cũ không có. */
+            amount?: number;
         };
         LotPart: {
             /** @description Số lô; trống = phần thiếu tồn lô */

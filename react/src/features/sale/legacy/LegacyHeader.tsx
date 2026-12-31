@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/shared/overlay/ConfirmDialog'
 import { PosButton, PosIconButton } from '@/shared/ui/pos'
 import { SALES_TAB, pageTabs, usePageTabs, type PageTab } from './pageTabs'
 import { transferFocus } from '@/features/khoChuyen/transferFocus'
+import { alertOnlineFeedback } from './onlineAlert'
 
 // Khối đầu trang (logo, menu, thẻ nhân viên) nay là component React: features/sale/header/PosHeader.tsx (25/11/2026).
 
@@ -23,7 +24,9 @@ export function LegacyPageTabs() {
   // Công tắc BH17 "Đơn online" tắt (đơn vị không dùng) → không ghim, không hỏi số.
   const { onlineOrders } = useFeatures()
   useEffect(() => (onlineOrders ? pageTabs.pinRoute('Đơn online', 'online-orders') : pageTabs.unpinRoute('online-orders')), [onlineOrders])
-  const online = useOnlineBadge(onlineOrders)
+  const online = useOnlineBadge(onlineOrders, alertOnlineFeedback)
+  // [2026-12-24 Võ Hoàng] Góp ý 24/12: tab ghim "Chính sách bán hàng" — thu ngân xem chương trình đang chạy không phải mở menu (đóng góp)
+  useEffect(() => pageTabs.pinRoute('Chính sách bán hàng', 'selling-policies'), [])
   // [2026-12-17 Võ Hoàng] Bấm tab "Phiếu chuyển kho" đang nháy số → màn lọc đúng các phiếu / đề nghị gây nháy (mọi ngày) (đóng góp)
   const openTab = (t: PageTab) => {
     if (t.pinned && t.route === 'internal-transfers' && badge.total > 0) transferFocus.set()

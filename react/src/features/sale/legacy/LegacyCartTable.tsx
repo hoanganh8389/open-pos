@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { formatVnd, lineAmounts } from '@tgs/pos-core'
+import { findSaleUnit, formatQty, formatVnd, lineAmounts, qtyDecimalsOf } from '@tgs/pos-core'
 import { useStock } from '@/api/hooks'
 import { useFeatures, useManualPromo } from '@/application/useBootstrap'
 import { StockOthersDialog, type StockOthersTarget } from '@/features/stock/StockOthersDialog'
@@ -8,7 +8,7 @@ import type { ManualDiscount } from '@/api/types'
 import { NumberCell } from '@/shared/ui/NumberCell'
 import { PosIconButton, PosSelect, PosTable, PosTableEmptyCell, PosTableWrap } from '@/shared/ui/pos'
 import { isManualGiftKey, type PricedTab } from '@/features/promotions/pricing'
-import { heldQtyBySku, isLocked, type CartLine } from '@/features/cart/cartLogic'
+import { heldQtyBySku, isLocked, qtyForUnit, type CartLine } from '@/features/cart/cartLogic'
 import { useActiveTab, useCart } from '@/features/cart/store'
 import { STOCK_HINT, zSuffix, zUnits } from '@/features/cart/stockZ'
 import { ReasonDialog } from './ReasonDialog'
@@ -33,7 +33,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
   const { setQty, setUnit, removeLine, setGiftQty, setDiscount, setManualGiftQty, removeManualGift } = useCart()
   const manualPromo = useManualPromo()
   // NT-BH-106: BH17 bật "Xem tồn cửa hàng cùng chi nhánh / vùng" → bấm SL tồn mở hộp tồn các cửa hàng cùng vùng.
-  const { stockOthers } = useFeatures()
+  const { stockOthers, decimalQty } = useFeatures()
   const [othersOf, setOthersOf] = useState<StockOthersTarget | null>(null)
   const [pendingDiscount, setPendingDiscount] = useState<PendingDiscount | null>(null)
   const [pendingGift, setPendingGift] = useState<PendingGift | null>(null)
@@ -105,19 +105,21 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             >
               −
             </PosIconButton>
+            {/* [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: ĐVT cho bán số lẻ (BH17 ⑦ bật + tích ở DM15) gõ tới 3 chữ số lẻ; còn lại số nguyên như cũ (đóng góp) */}
             <NumberCell
               plain
               className="pos-compact-qty-display"
               disabled={locked}
               aria-label={`Số lượng ${l.product.sku}`}
               value={l.qty}
+              decimals={qtyDecimalsOf(findSaleUnit(l.product.units, l.unit, l.ratio), decimalQty)}
               onCommit={(v) => v !== undefined && setQty(l.lineId, v)}
             />
             <PosIconButton
               variant="qty-step"
               aria-label={`Thêm 1 · ${l.product.sku}`}
               disabled={locked}
-              onClick={() => setQty(l.lineId, l.qty + 1)}
+              onClick={() => setQty(l.lineId, Math.round((l.qty + 1) * 1000) / 1000)}
             >
               +
             </PosIconButton>
@@ -130,7 +132,13 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
               aria-label={`ĐVT ${l.product.sku}`}
               disabled={locked || l.product.units.length <= 1}
               value={l.unit}
-              onChange={(e) => setUnit(l.lineId, e.target.value)}
+              onChange={(e) => {
+                // NT-DM-033: đổi sang ĐVT không bán số lẻ mà số lượng đang lẻ → báo số lượng mới
+                const next = findSaleUnit(l.product.units, e.target.value)
+                const q = next ? qtyForUnit(l.qty, next) : l.qty
+                if (next && q !== l.qty) toast.info(`Đổi sang ${next.unit}: số lượng ${formatQty(l.qty)} → ${formatQty(q)}`)
+                setUnit(l.lineId, e.target.value)
+              }}
             >
               {(l.product.units.length ? l.product.units : [{ unit: l.unit, ratio: 1 }]).map((u) => (
                 <option key={u.unit} value={u.unit}>
@@ -166,8 +174,8 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
         {/* [2026-11-28 09:20 PM Võ Hoàng] Hiện thuế suất đã khai (giá đã gồm thuế) — thử giao diện 28/11 thấy cột trống khó đối chiếu (đóng góp) */}
         <td data-cell-key="tax">
           {l.product.taxRate === null ? (
-            <span className="pos-cart-tax-missing" title="Mã hàng này chưa khai thuế suất trong danh mục — không ra đơn được">
-              chưa khai
+            <span className="pos-cart-tax-missing" title="Chưa khai thuế suất trong danh mục — không ra đơn được">
+              Thiếu
             </span>
           ) : (
             <span title="Thuế suất GTGT — giá bán đã gồm thuế">{l.product.taxRate}%</span>
@@ -401,7 +409,7 @@ export function LegacyCartTable({ priced }: { priced?: PricedTab }) {
             <tr>
               {/* [2026-12-17 Võ Hoàng] "SL tồn" → "Tồn kho bán": màn bán chỉ trừ / hiện tồn kho bán; Sổ kho, Báo cáo tồn kho hiện
                   từng kho (kho bán + kho khuyến mại) nên tổng ở đó có thể lớn hơn — ghi rõ để thu ngân khỏi tưởng lệch (đóng góp) */}
-              {['STT', 'Mã hàng', 'Tên hàng', 'SL', 'ĐVT', 'Đơn giá', 'Tồn kho bán', 'Thuế(%)', 'CK(%)', 'CK(VNĐ)', 'Thành tiền', 'HSD', 'Ghi chú'].map((h, i) => (
+              {['STT', 'Mã hàng', 'Tên hàng', 'SL', 'ĐVT', 'Đơn giá', 'Tồn kho bán', 'VAT', 'CK(%)', 'CK(VNĐ)', 'Thành tiền', 'HSD', 'Ghi chú'].map((h, i) => (
                 <th key={h} data-column-key={COLS[i]} title={COLS[i] === 'stock' ? STOCK_HINT : undefined}>
                   {h}
                 </th>

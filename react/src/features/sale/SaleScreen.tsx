@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { LOCAL_SOURCE, api } from '@/api/client'
-import { einvoiceLookupUrl, hasEinvoice } from '@/api/einvoice'
+import { hasEinvoice } from '@/api/einvoice'
 import { useBootstrap, useFeatures } from '@/application/useBootstrap'
 import type { Order, Product, StockLevel } from '@/api/types'
 import { BOOT } from '@/infrastructure/posBoot'
@@ -34,6 +34,7 @@ import { LegacyPageTabs } from './legacy/LegacyHeader'
 import { headerData } from '@/infrastructure/posHeader'
 import { withoutTaxMenu } from './header/headerData'
 import { PosHeader } from './header/PosHeader'
+import { ShiftDialog } from '@/features/shift/ShiftDialog'
 import { LegacyInvoiceTabs } from './legacy/LegacyInvoiceTabs'
 import { DipLeHieuUng } from './DipLeHieuUng'
 import { mauHieuUng, useHieuUng } from './hieuUng'
@@ -42,7 +43,7 @@ import { ExchangeBanner, PendingOrderBanner } from './parts/SaleBanners'
 import { SaleCustomerBlock } from './parts/SaleCustomerBlock'
 import { CheckoutDialogs, NoteDialog, PromoQuickDialog } from './parts/SaleDialogs'
 import { SalePaymentSummary } from './parts/SalePaymentSummary'
-import { ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
+import { ClockSkewWarning, ConnectionWarning, SaleToolbar } from './parts/SaleToolbar'
 import { localBusinessDate, missingReason } from '@/features/checkout/checkout'
 import { useCodePoolKeeper } from '@/features/fallback/codePool'
 import { khachThieuCtkm, khachThieuMessage } from '@/features/promotions/khachBatBuoc'
@@ -319,7 +320,6 @@ export default function SaleScreen() {
     cashier: boot.data.user.name,
     test: ORDERS_ARE_FAKE,
     methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
-    einvoiceLookupUrl: einvoiceLookupUrl(),
   }
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).
@@ -357,7 +357,7 @@ export default function SaleScreen() {
           <section className="pos-compact-panel pos-compact-panel--header">
             {header ? (
               <>
-                <PosHeader data={header} />
+                <PosHeader data={header} shiftOpen={boot.data ? !!boot.data.openShift : undefined} />
                 <LegacyPageTabs />
               </>
             ) : (
@@ -394,6 +394,7 @@ export default function SaleScreen() {
                 onSaleSourceChange={(code) => setSaleSource(tab.id, code)}
               />
               <ConnectionWarning bootError={boot.isError} catalog={catalog.data} />
+              <ClockSkewWarning />
             </div>
           </section>
 
@@ -519,6 +520,8 @@ export default function SaleScreen() {
         onPrint={printBill}
         onResultClosed={() => searchRef.current?.focus()}
       />
+      {/* [2026-12-23 10:58 PM Võ Hoàng] NGHIEM-THU — chốt 23/12 mục 6: hộp Mở ca / Chốt ca (nút dưới thẻ nhân viên, ô Chưa mở ca, nhắc lúc vào POS) (đóng góp) */}
+      <ShiftDialog />
     </div>
   )
 }

@@ -35,6 +35,8 @@ export function buildLocalOrder(draft: OrderDraft, priced: PricedTab, now = new 
         ...(d.manualDiscount ? { manualDiscount: d.manualDiscount } : {}),
         ...(gift ? { isGift: true, ...(d.giftKey ? { giftKey: d.giftKey } : {}), ...(d.promotionId ? { promotionId: d.promotionId } : {}) } : {}),
         ...(d.policyRef ? { policyRef: d.policyRef } : {}),
+        // NT-BH-144: bộ combo giá cố định của dòng — bill đơn dự phòng in "Combo <tên> × n" như đơn máy chủ trả.
+        ...(d.combo?.length ? { combo: d.combo } : {}),
         name: m?.name ?? d.sku,
         unitRatio: (d as { unitRatio?: number }).unitRatio ?? m?.unitRatio ?? 1,
         unitPrice: gift ? 0 : d.clientUnitPrice,

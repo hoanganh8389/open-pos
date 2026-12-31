@@ -3,7 +3,7 @@ import type { ManualDiscount, OrderLineDraft, Product, PromotionSelection } from
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { promoId } from './promoLookups'
 import { sendsTax } from '@/features/catalog/productUnits'
-import type { CoreRefs, LotPart } from './corePromotions'
+import type { CoreRefs, LotPart, PricedCombo } from './corePromotions'
 
 // Hoá đơn sau khuyến mãi: dòng bán (tiền giảm KM, phần quà "món rẻ nhất" tách ra) + dòng quà giá 0. Màn hình, kiểm
 // trước khi thanh toán và dựng đơn gửi server đọc từ đây, để tổng máy thấy = tổng gửi = tổng server tính lại.
@@ -34,6 +34,8 @@ export type PricedLine = {
   policyRef?: LinePolicyRef
   /** NT-BH-064: lô được giảm + lô dự kiến cả dòng (Core) — máy chủ ghi lô lên phiếu bán. */
   lots?: { promoLots: LotPart[]; lotPlan: LotPart[] }
+  /** [2026-12-25 Võ Hoàng] NT-BH-144: bộ combo giá cố định dòng góp hàng vào (Core) — gửi `combo`, bill in "Combo <tên> × n"; không đổi tiền (đóng góp). */
+  combo?: PricedCombo[]
   /** Tiền giảm của voucher đổi điểm chia vào dòng (gồm thuế, máy nối kế toán — NT-BH-020). Không gửi lên: máy chủ tự chia theo mã voucher. */
   voucherDiscount?: Vnd
   /** promotionId = 0: quà đổi điểm (giftKey lp:…). */
@@ -118,6 +120,10 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
       promoDiscount: l.manualDiscount ? 0 : (outcome?.lineDiscounts[l.lineId] ?? 0),
       ...(!l.manualDiscount && core?.lines[l.lineId] ? { policyRef: core.lines[l.lineId] } : {}),
       ...(!l.manualDiscount && core?.lots?.[l.lineId] ? { lots: core.lots[l.lineId] } : {}),
+      ...(!l.manualDiscount && core?.combos?.[l.lineId]?.length ? { combo: core.combos[l.lineId] } : {}),
+      // [2026-12-25 Võ Hoàng] NT-BH-144 chốt 25/12 B2: dòng combo chỉ phần thuộc bộ được giảm — promoQty = Σ SL thuộc bộ của chính chương trình
+      //   (Core trả, đơn vị gốc) khi ít hơn cả dòng; máy chủ đếm hạn mức "SL hàng được giảm" theo số này (đóng góp).
+      ...(!l.manualDiscount ? comboPromoQty(core?.combos?.[l.lineId], core?.lines[l.lineId]?.key, l.qty * l.ratio) : {}),
     })
   }
   for (const g of gifts) {
@@ -170,6 +176,14 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
   }
   const totals = pricedTotals(lines)
   return { lines, totals, promoDiscount: lines.reduce((t, l) => t + l.promoDiscount, 0), ...(core?.policyRefs.length ? { policyRefs: core.policyRefs } : {}) }
+}
+
+/** SL thuộc bộ combo của chương trình trên dòng (đơn vị gốc), chỉ khi ít hơn cả dòng. */
+function comboPromoQty(combos: readonly PricedCombo[] | undefined, key: string | undefined, base: number): { promoQty?: number } {
+  const own = (combos ?? []).filter((c) => c.key === key && c.qty !== undefined)
+  if (!key || !own.length) return {}
+  const q = Math.round(own.reduce((t, c) => t + c.qty!, 0) * 10_000) / 10_000
+  return q < base - 1e-9 ? { promoQty: q } : {}
 }
 
 /** Tổng hoá đơn từ các dòng đã tính khuyến mãi. [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088: tách ra để tính lại sau khi kẹp hạn mức (đóng góp). */
@@ -257,10 +271,13 @@ export function draftLines(priced: PricedTab, giftWarehouse?: string | null): Or
     // Khuyến mại do Core tính: dòng mang chương trình + tiền giảm (module pos ghi đúng số này, cửa nạp kiểm lại).
     ...(l.policyRef ? { policyRef: l.policyRef } : {}),
     ...(l.policyRef && l.promoDiscount > 0 ? { promoDiscount: l.promoDiscount } : {}),
-    // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): hết hạn mức SL hàng được giảm — chỉ `promoQty` đơn vị gốc được giảm (chỉ gửi khi bị kẹp) (đóng góp).
+    // [2026-12-04 02:51 PM Võ Hoàng] NT-BH-088 (D6): hết hạn mức SL hàng được giảm — chỉ `promoQty` đơn vị gốc được giảm (gửi khi bị kẹp, hoặc dòng
+    //   combo chỉ một phần thuộc bộ — NT-BH-144 B2) (đóng góp).
     ...(l.policyRef && l.promoDiscount > 0 && l.promoQty !== undefined ? { promoQty: l.promoQty } : {}),
     // [2026-11-29 02:30 AM Võ Hoàng] NGHIEM-THU — NT-BH-064: dòng giảm theo lô gửi kèm lô Core đã tính (thu ngân không chọn lô) (đóng góp)
     ...(l.policyRef && l.promoDiscount > 0 && l.lots ? { promoLots: l.lots.promoLots, lotPlan: l.lots.lotPlan } : {}),
+    // [2026-12-25 Võ Hoàng] NGHIEM-THU — NT-BH-144: dòng thuộc bộ combo giá cố định — chỉ để in bill / truy vết (R-COMBO-4), tiền vẫn ở promoDiscount (đóng góp)
+    ...(l.policyRef && l.promoDiscount > 0 && l.combo?.length ? { combo: l.combo.map((c) => ({ key: c.key, code: c.code, name: c.name, times: c.times, ...(c.qty !== undefined ? { qty: c.qty } : {}), ...(c.amount !== undefined ? { amount: c.amount } : {}) })) } : {}),
     ...(l.gift
       ? {
           isGift: true,

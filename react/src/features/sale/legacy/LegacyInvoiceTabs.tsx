@@ -8,7 +8,7 @@ import { PosButton } from '@/shared/ui/pos'
 import { mauHieuUng, useHieuUng } from '../hieuUng'
 import { ManualGiftDialog } from './ManualGiftDialog'
 
-// Thanh tab hoá đơn giống màn POS cũ (.pos-compact-tabs): Hóa đơn 1, 2… · "+" · bên phải: Toàn cảnh, Thêm quà ngoài CTKM, Xóa giỏ.
+// Thanh tab hoá đơn giống màn POS cũ (.pos-compact-tabs): Hóa đơn 1, 2… · "+" · bên phải: Mở rộng / Hiện đầy đủ, Thêm quà ngoài CTKM, Xóa giỏ.
 // Đóng tab / xoá giỏ còn hàng thì hỏi lại (như màn mới).
 
 type Pending = { kind: 'close' | 'clear'; tab: InvoiceTab } | null
@@ -78,7 +78,7 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
           <PosButton
             variant="focus"
             active={focus}
-            title={focus ? 'Thoát toàn cảnh' : 'Toàn cảnh: thu gọn phần đầu và giữ khu vực thanh toán'}
+            title={focus ? 'Hiện đầy đủ: mở lại phần đầu màn bán' : 'Mở rộng: thu gọn phần đầu, bảng hàng rộng hơn, giữ khu vực thanh toán'}
             onClick={onToggleFocus}
           >
             {focus ? (
@@ -90,8 +90,7 @@ export function LegacyInvoiceTabs({ focus, onToggleFocus }: { focus: boolean; on
                 <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" />
               </svg>
             )}
-            <span>{focus ? 'Thoát toàn cảnh' : 'Toàn cảnh'}</span>
-            {!focus && <span className="pos-compact-focus-btn__tag">Mới</span>}
+            <span>{focus ? 'Hiện đầy đủ' : 'Mở rộng'}</span>
           </PosButton>
           {coHieuUng && (
             <PosButton

@@ -76,9 +76,12 @@ test.describe('màn sau bán', () => {
 
     await nav(page, 'Chốt ca')
     await expect(page.getByText('Két phải có').locator('..')).toContainText('14.000')
-    const counted = page.getByRole('textbox', { name: 'Tiền mặt đếm được' })
-    await counted.fill('13000')
-    await counted.press('Enter')
+    // [2026-12-23 Võ Hoàng] Chốt 23/12 mục 6: đếm két theo mệnh giá (13.000 = 1×10.000 + 1×2.000 + 1×1.000).
+    for (const d of ['10.000', '2.000', '1.000']) {
+      const cell = page.getByRole('textbox', { name: `Số tờ ${d}` })
+      await cell.fill('1')
+      await cell.press('Enter')
+    }
     await expect(page.getByText('Thiếu 1.000')).toBeVisible()
     await page.getByRole('button', { name: 'Chốt ca', exact: true }).evaluate(button => {
       button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
@@ -88,18 +91,19 @@ test.describe('màn sau bán', () => {
 
     await nav(page, 'Bán hàng')
     await expect(page.getByRole('link', { name: /Chưa mở ca/ })).toBeVisible()
+    // Mở ca bằng hộp thoại ngay trên màn bán.
     await page.getByRole('link', { name: /Chưa mở ca/ }).click()
-    const cash = page.getByRole('textbox', { name: 'Tiền đầu ca' })
+    const dialog = page.getByRole('dialog')
+    const cash = dialog.getByRole('textbox', { name: 'Tiền đầu ca' })
     await cash.fill('500000')
     await cash.press('Enter')
-    await page.getByRole('button', { name: 'Mở ca', exact: true }).evaluate(button => {
+    await dialog.getByRole('button', { name: 'Mở ca', exact: true }).evaluate(button => {
       button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
-    await expect(page.getByText('Két phải có').locator('..')).toContainText('500.000')
+    await expect(dialog).toBeHidden()
     expect(submits).toEqual(['close', 'open'])
 
-    await nav(page, 'Bán hàng')
     await scan(page, SKU.kun)
     await expect(await payCash(page)).toContainText('Đã chốt đơn')
   })

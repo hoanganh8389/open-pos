@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { HandCoins, Printer, QrCode, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatVnd, uuidv7 } from '@tgs/pos-core'
+import { formatQty, formatVnd, uuidv7 } from '@tgs/pos-core'
 import { ApiError, request } from '@/api/client'
-import { einvoiceLookupUrl } from '@/api/einvoice'
 import { useBootstrap, useFeatures } from '@/application/useBootstrap'
 import { useOrder } from '@/api/hooks/backoffice'
 import type { Order, OrderLine } from '@/api/types'
@@ -54,7 +53,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
 
   function print() {
     if (!o || !boot.data) return
-    const ctx = { store: receiptStore(boot.data), cashier: boot.data.user.name, test: ORDERS_ARE_FAKE, methodName, einvoiceLookupUrl: einvoiceLookupUrl() }
+    const ctx = { store: receiptStore(boot.data), cashier: boot.data.user.name, test: ORDERS_ARE_FAKE, methodName }
     const z = buildZReceipt(o, ctx)
     void printReceipt(z ? [buildReceipt(o, ctx), z] : buildReceipt(o, ctx))
   }
@@ -89,7 +88,7 @@ export function OrderDetailDialog({ orderId, preset, onClose }: { orderId: strin
             </div>
           ))}
         </TableCell>
-        <TableCell className="text-right">{l.unitQty}</TableCell>
+        <TableCell className="text-right">{formatQty(l.unitQty)}</TableCell>
         <TableCell className="text-right">{formatVnd(l.unitPrice)}</TableCell>
         <TableCell className="text-right">{formatVnd(l.unitPrice * l.unitQty - l.amount - l.taxAmount)}</TableCell>
         <TableCell className="text-right">{formatVnd(l.amount + l.taxAmount)}</TableCell>

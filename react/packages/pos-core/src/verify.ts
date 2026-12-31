@@ -1,5 +1,5 @@
-import { formatVnd, type Vnd } from './money'
-import { findSaleUnit, maxSaleQty, pickSellableUnit, preferredSaleUnit, sameUnit, toBaseQty, type SaleUnit } from './units'
+import { formatQty, formatVnd, type Vnd } from './money'
+import { QTY_DECIMALS, findSaleUnit, maxSaleQty, pickSellableUnit, preferredSaleUnit, sameUnit, toBaseQty, type SaleUnit } from './units'
 
 // Cổng kiểm giỏ trước khi ra đơn: đối chiếu từng dòng với tồn + ĐVT + giá + thuế suất mới nhất.
 // Port assets/js/pos-cart-verify.js (_verifyLine, _verifySkuTotals) của POS cũ, docs GIA_VA_DON_VI_TINH.md §10.
@@ -95,7 +95,8 @@ export function verifyLine(input: VerifyLine, fresh: FreshInfo | undefined, held
   if (unit.price === null || unit.price <= 0) notes.push(`ĐVT "${unit.unit}" chưa khai giá — đang bán giá 0`)
 
   // ĐVT lớn hơn tồn (không đủ 1 thùng) → hạ về ĐVT lớn nhất còn bán được.
-  if (line.ratio > available) {
+  // NT-DM-033: dòng đang số lẻ (0,3 Kg) không hạ ĐVT — kẹp số lẻ ở dưới (0,25 Kg)
+  if (line.ratio > available && Number.isInteger(line.qty)) {
     const better = pickSellableUnit(fresh.units, available)
     if (better && better.ratio !== line.ratio) {
       const before = line.unit
@@ -106,9 +107,10 @@ export function verifyLine(input: VerifyLine, fresh: FreshInfo | undefined, held
 
   // Kẹp số lượng theo tồn thật (hàng theo lô không tự đổi).
   if (toBaseQty(line.qty, line.ratio) > available && !line.isTracking) {
-    const max = maxSaleQty(available, line.ratio)
+    // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: dòng đang số lẻ (chỉ có khi ĐVT cho bán số lẻ) kẹp tới 3 chữ số lẻ, câu báo in đúng số lẻ (đóng góp)
+    const max = maxSaleQty(available, line.ratio, Number.isInteger(line.qty) ? 0 : QTY_DECIMALS)
     if (max <= 0) return done(`Tồn còn ${available}, không đủ 1 "${line.unit}"`)
-    changes.push({ type: 'qty_clamped', message: `Số lượng ${Math.floor(line.qty)} → ${max} ${line.unit} (tồn chỉ còn ${available})` })
+    changes.push({ type: 'qty_clamped', message: `Số lượng ${formatQty(line.qty)} → ${formatQty(max)} ${line.unit} (tồn chỉ còn ${available})` })
     line.qty = max
   }
 
