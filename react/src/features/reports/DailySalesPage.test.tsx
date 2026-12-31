@@ -69,8 +69,8 @@ describe('DailySalesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hôm nay' }))
     await waitFor(() => expect(within(screen.getByRole('table')).getByText('1 ngày')).toBeInTheDocument())
     expect(screen.getByLabelText('Từ ngày')).toHaveValue(dmyOf(today))
-    // Hôm nay: bán 3 trả 1 → 200.000.
-    expect(screen.getByTestId('tong-revenue')).toHaveTextContent('200.000')
+    // Hôm nay: bán 3 trả 1 → 200.000. Ngày 1 của tháng thì đơn o2 (đầu tháng) cũng là hôm nay → 300.000.
+    expect(screen.getByTestId('tong-revenue')).toHaveTextContent(dayOfMonth > 1 ? '200.000' : '300.000')
     fireEvent.click(screen.getByRole('button', { name: 'Tháng trước' }))
     await waitFor(() => expect(within(screen.getByRole('table')).getByText(`${days} ngày`)).toBeInTheDocument())
     expect(screen.getByLabelText('Từ ngày')).toHaveValue(dmyOf(`${prev.year}-${String(prev.month).padStart(2, '0')}-01`))
