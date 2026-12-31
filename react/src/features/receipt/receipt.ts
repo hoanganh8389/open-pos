@@ -1,4 +1,4 @@
-import { formatQty, formatVnd } from '@tgs/pos-core'
+import { formatQty, formatVnd, roundQty, toVnd } from '@tgs/pos-core'
 import type { Order } from '@/api/types'
 import { issuedVoucherLines, type IssuedVoucher, type VoucherUse } from '@/features/voucher/shopVoucher'
 
@@ -65,7 +65,7 @@ export type LineShare = { line: number; qty: number; gross: number; total: numbe
 /** Một bộ đã áp: định vị ở dòng đầu tiên có bộ; `shares` theo thứ tự dòng. */
 export type ComboGroup = { at: number; name: string; times: number; shares: LineShare[] }
 
-const r4 = (n: number) => Math.round(n * 10_000) / 10_000
+const r4 = (n: number) => roundQty(n)
 
 /**
  * Chia dòng đơn theo bộ combo (`lines[].combo`, cần `qty` + `amount` — đơn từ 26/12). Phần của bộ: giá lẻ = đơn giá × SL thuộc bộ (làm tròn đồng), giảm =
@@ -87,14 +87,14 @@ export function comboGroups(lines: readonly ComboLine[]): { groups: ComboGroup[]
       const id = `${c.key}\u0000${c.code}`
       const g = groups.get(id) ?? { at: i, name: c.name, times: c.times, shares: [] }
       const q = r4(c.qty! / ratio)
-      const gross = Math.round(l.unitPrice * q)
+      const gross = toVnd(l.unitPrice * q)
       last = { line: i, qty: q, gross, total: gross - c.amount! }
       g.shares.push(last)
       groups.set(id, g)
       qty = r4(qty - q)
       used += last.total
     }
-    if (qty > 1e-9) left.set(i, { line: i, qty, gross: Math.round(l.unitPrice * qty), total: lineTotal - used })
+    if (qty > 1e-9) left.set(i, { line: i, qty, gross: toVnd(l.unitPrice * qty), total: lineTotal - used })
     else last!.total += lineTotal - used // làm tròn thuế / giảm khác của dòng dồn vào phần cuối
   }
   return groups.size ? { groups: [...groups.values()], left } : null
@@ -128,7 +128,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
   const items: Item[] = []
   for (const [i, l] of order.lines.entries()) {
     // [2026-12-24 Võ Hoàng] NGHIEM-THU — NT-DM-033: số lượng lẻ in đúng (0,3 không còn thành "0"), tiền dòng làm tròn đồng — mọi shop (đóng góp)
-    const lineGross = Math.round(l.unitPrice * l.unitQty)
+    const lineGross = toVnd(l.unitPrice * l.unitQty)
     const lineTotal = l.amount + l.taxAmount
     totalQty += l.unitQty
     gross += lineGross

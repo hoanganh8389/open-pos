@@ -1,4 +1,4 @@
-import { applyLoyaltyVoucher, cartTotals, type CartTotals, type LoyaltyVoucher, type LinePolicyRef, type PolicyRef, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd } from '@tgs/pos-core'
+import { applyLoyaltyVoucher, cartTotals, type CartTotals, type LoyaltyVoucher, type LinePolicyRef, type PolicyRef, type PromoCartLine, type PromoGift, type PromoOutcome, type Vnd, roundQty } from '@tgs/pos-core'
 import type { ManualDiscount, OrderLineDraft, Product, PromotionSelection } from '@/api/types'
 import type { InvoiceTab } from '@/features/cart/cartLogic'
 import { promoId } from './promoLookups'
@@ -182,7 +182,7 @@ export function priceTab(tab: InvoiceTab, outcome: PromoOutcome | null, productB
 function comboPromoQty(combos: readonly PricedCombo[] | undefined, key: string | undefined, base: number): { promoQty?: number } {
   const own = (combos ?? []).filter((c) => c.key === key && c.qty !== undefined)
   if (!key || !own.length) return {}
-  const q = Math.round(own.reduce((t, c) => t + c.qty!, 0) * 10_000) / 10_000
+  const q = roundQty(own.reduce((t, c) => t + c.qty!, 0))
   return q < base - 1e-9 ? { promoQty: q } : {}
 }
 
