@@ -18,9 +18,16 @@ Each website is one store; on multisite the whole chain shares one installation.
 
 ## How is it different from a regular POS?
 
-Many chains sell in one program and type everything into the accounting software again at the end of the day: the numbers drift and the work is done twice.
+<!-- [2027-01-01 12:16 AM Johnny Chu - Chu Hoàng Anh] README-OWNER-FIRST — comparison section from the owner text -->
 
-Open POS gets sign-in, stock and order posting from Open Kế toán, so selling and bookkeeping use one set of numbers. The code is GPL-2.0-or-later, runs on your server and can be changed to match how you sell.
+Open POS aims to fully replace, and go far beyond, traditional SaaS point-of-sale software, so that a business no longer depends on its software vendor.
+
+- Own 100% of the source code, data and technology infrastructure.
+- Use AI on your own terms to adapt features, screens and processes to your business.
+- Run it on its own or connect it seamlessly to the open-source ecosystem: [Open Kế toán](https://github.com/hoanganh8389/open-ketoan) (accounting), [Open Cake (CRM)](https://github.com/hoanganh8389/open-cake), stock management, automatic collection of input invoices, e-invoice issuing and accounting automation.
+- Grow from one store to hundreds on the same system, in sync from end to end.
+
+More than point-of-sale software, Open POS aims to be part of an open, automated business management system that the business itself owns.
 
 ## Ways to use it
 
@@ -51,6 +58,18 @@ This lists what has code; there are no acceptance records per feature yet ([docs
 ## Learn more and join
 
 - [Repository rules](LUAT-TOI-THUONG.md) · [Cross-app canon](docs/canon/README.md) · [AGENTS.md](AGENTS.md)
-- [Open Kiot](https://github.com/hoanganh8389/open-kiot) · [Open Cake](https://github.com/hoanganh8389/open-cake) · [Open Backend](https://github.com/hoanganh8389/open-backend)
+- [Open Kế toán](https://github.com/hoanganh8389/open-ketoan) · [open-ketoan-bridge](https://github.com/hoanganh8389/open-ketoan-bridge) · [Open Cake](https://github.com/hoanganh8389/open-cake) · [Open CRM](https://github.com/hoanganh8389/open-crm) · [Open Kiot](https://github.com/hoanganh8389/open-kiot) · [Open Backend](https://github.com/hoanganh8389/open-backend)
 - Feedback and bugs: [Issues](https://github.com/hoanganh8389/open-pos/issues)
 - [License GPL-2.0-or-later](LICENSE) ([NOTICE](NOTICE.md)): no license fee.
+
+### Try the demo
+
+A shared system: do not enter real data; data may be reset; the demo may run an older version than the repository.
+
+| Accounting | Sign in |
+|---|---|
+| <https://ketoan.bizcity.vn/> | Tenant code: otchuong / Email: admin@otchuongmart.local  / Password: Otcfa8719fd1c0b! |
+
+| Stock and POS administration | Sign in |
+|---|---|
+| <https://quantri.bizcity.vn/> | Admin: admin / Otc-464cb5973c |
