@@ -1,68 +1,56 @@
-# open-pos
+# Open POS
 
-<!-- opensilk:campaign:start -->
-<p align="center"><a href="https://github.com/hoanganh8389/awesome-kill-saas"><img src="https://raw.githubusercontent.com/hoanganh8389/opensilk-growth/main/brand/kill-saas-now.svg" alt="KILL SAAS NOW. 10 minutes. 90% done. If you want." width="720"></a></p>
+<!-- [2026-12-31 11:58 PM Johnny Chu - Chu Hoàng Anh] README-OWNER-FIRST — khuôn chung cho chủ doanh nghiệp (opensilk-growth docs/README-STANDARD.vi.md) -->
 
-**KILL SAAS NOW. 10 minutes. 90% done. If you want.**
+**Tiếng Việt** · [English](README.en.md)
 
-**Kill one SaaS. Own your business.**
+_Hệ sinh thái giúp nhiều doanh nghiệp Việt Nam nhất có khả năng tự làm chủ công nghệ._
 
-- **Own your customers** — [Open Cake](https://github.com/hoanganh8389/open-cake).
-- **Own your sales** — [Open-Kiot](https://github.com/hoanganh8389/open-kiot) & [Open POS](https://github.com/hoanganh8389/open-pos).
-- **Own your numbers** — [Open-Kế toán](https://github.com/hoanganh8389/open-ketoan).
-- **Own your technology** — [Open Backend](https://github.com/hoanganh8389/open-backend).
+**Liên hệ:** Johnny Chu (Chu Hoàng Anh) · 📞 0931576886 · ✉️ [hoanganh.itm@gmail.com](mailto:hoanganh.itm@gmail.com)
 
-**This repo: Kill POS SaaS. Own Your Stores.**
+**Plugin bán hàng tại quầy mã nguồn mở trên WordPress cho cửa hàng và chuỗi bán lẻ, đi cùng Open Kế Toán để bán hàng, kho và sổ sách khớp nhau.**
 
-<sub>Kill means ending a subscription by choice, after you migrate, back up and accept the result. Keep your SaaS if it is the right choice.</sub>
-<!-- opensilk:campaign:end -->
+Mỗi website là một cửa hàng; trên multisite, cả chuỗi dùng chung một bản cài.
 
-open-pos (trước là tgs_pos): POS WordPress multisite, mỗi blog một shop = một tenant open-ketoan; bắt buộc đi cùng open-ketoan qua open-ketoan-bridge
+**[Xem Open POS trên Bizcity.vn](https://bizcity.vn/san-pham/open-pos/)** · **[Bắt đầu sử dụng](#bắt-đầu-sử-dụng)**
 
-<!-- opensilk:footer:start -->
----
+> **Hiện trạng (31/12/2026):** bán hàng thật cần nối [Open Kế Toán](https://github.com/hoanganh8389/open-ketoan) qua [cầu nối](https://github.com/hoanganh8389/open-ketoan-bridge); cửa hàng chưa nối thì chưa mở được màn bán. Chưa có hướng dẫn cài trên WordPress trắng và chưa có bản phát hành. Muốn đưa vào cửa hàng, liên hệ hỗ trợ trước.
 
-## [KILL SAAS NOW](https://github.com/hoanganh8389/awesome-kill-saas)
+## Khác gì một phần mềm bán hàng thông thường?
 
-**10 minutes. 90% done. If you want.**
+Nhiều chuỗi bán ở một phần mềm rồi cuối ngày nhập lại vào phần mềm kế toán: số liệu lệch, công nhập hai lần.
 
-Kill one SaaS. Own your business.
+Open POS lấy đăng nhập, tồn kho và ghi đơn qua Open Kế Toán, nên bán hàng và sổ sách dùng một bộ số. Mã nguồn theo GPL-2.0-or-later, chạy trên máy chủ của bạn, sửa được theo cách bạn bán.
 
-- **Own your customers** — [Open Cake](https://github.com/hoanganh8389/open-cake).
-- **Own your sales** — [Open-Kiot](https://github.com/hoanganh8389/open-kiot) & [Open POS](https://github.com/hoanganh8389/open-pos).
-- **Own your numbers** — [Open-Kế toán](https://github.com/hoanganh8389/open-ketoan).
-- **Own your technology** — [Open Backend](https://github.com/hoanganh8389/open-backend).
+## Chọn cách sử dụng
 
-Start with 90% done. Aim for up to 90% fewer AI tokens.
+| Cách | Bạn được gì | Trạng thái |
+|---|---|---|
+| **Open POS + Open Kế Toán** | Bán hàng tại quầy, ghi đơn, tồn kho, hoá đơn, sổ kế toán | Cách dùng cho bán thật |
+| **Dùng thử giao diện (dành cho dev)** | Màn bán chạy với dữ liệu giả | Không dùng để bán |
+| **Thêm open-pos-backend (quản trị danh mục, giá)** | Dữ liệu đệm cho danh mục, giá, thuế | Kho riêng tư, liên hệ; tắt đi POS vẫn chạy |
 
-Tools of the campaign: [Clone Everything](https://github.com/hoanganh8389/clone-everything) · [Excel to Anything](https://github.com/hoanganh8389/excel-to-anything) · [Screenshot to Anything](https://github.com/hoanganh8389/screenshot-to-anything) · [HTML to Anything](https://github.com/hoanganh8389/html-to-anything) · [AgentLess](https://github.com/hoanganh8389/agentless-skill).
+## Bắt đầu sử dụng
 
-**[Powered by Open Backend](https://github.com/hoanganh8389/open-backend).**
+Cần WordPress 5.1+, PHP 7.4+, một Open Kế Toán đang chạy (có module `pos`) và plugin [open-ketoan-bridge](https://github.com/hoanganh8389/open-ketoan-bridge).
 
-⭐ [Star Open Backend on GitHub](https://github.com/hoanganh8389/open-backend) · [Report an issue](https://github.com/hoanganh8389/open-pos/issues) — Built in the open by the Open Backend maintainers.
+```bash
+git clone https://github.com/hoanganh8389/open-pos.git wp-content/plugins/open-pos
+```
 
-## [Bỏ SaaS chỉ trong 10 phút](https://github.com/hoanganh8389/awesome-kill-saas)
+Bản build màn bán đã có trong `react/dist`. Kích hoạt plugin, tạo trang có đường dẫn `pos`, khai địa chỉ và khoá API của Open Kế Toán ở **Cổng kế toán → Cài đặt**, đặt `TGS_POS_API_BASE` và `TGS_POS_SSO_SECRET` trong `wp-config.php`, rồi mở `/pos/`. Chi tiết cấu hình: [react/README.md](react/README.md).
 
-**90% đã xong, nếu bạn muốn.**
+## Tính năng và tiến độ
 
-Bỏ một SaaS. Làm chủ doanh nghiệp của bạn.
+- **Tại quầy:** giỏ hàng và thanh toán, ca bán, trả hàng, khách hàng, tích điểm, voucher, khuyến mại.
+- **Quản lý:** tồn kho, chuyển kho, quỹ tiền, báo cáo, hoá đơn điện tử, cấu hình QR.
+- **Khi kế toán tạm gián đoạn** (đã nối từ trước), màn bán có chế độ dự phòng.
 
-- **Sở hữu khách hàng** — [Open Cake](https://github.com/hoanganh8389/open-cake).
-- **Sở hữu bán hàng** — [Open-Kiot](https://github.com/hoanganh8389/open-kiot) & [Open POS](https://github.com/hoanganh8389/open-pos).
-- **Sở hữu số liệu** — [Open-Kế toán](https://github.com/hoanganh8389/open-ketoan).
-- **Sở hữu công nghệ** — [Open Backend](https://github.com/hoanganh8389/open-backend).
+Đây là danh sách phần đã có mã; phiếu nghiệm thu cho từng tính năng ([docs/nghiem-thu](docs/nghiem-thu/README.md)) chưa có.
 
-Bắt đầu với 90% đã làm sẵn. Hướng tới giảm đến 90% token AI.
+## Tìm hiểu thêm và tham gia
 
-Công cụ của chiến dịch: [Clone Everything](https://github.com/hoanganh8389/clone-everything) · [Excel to Anything](https://github.com/hoanganh8389/excel-to-anything) · [Screenshot to Anything](https://github.com/hoanganh8389/screenshot-to-anything) · [HTML to Anything](https://github.com/hoanganh8389/html-to-anything) · [AgentLess](https://github.com/hoanganh8389/agentless-skill).
-
-**[Powered by Open Backend](https://github.com/hoanganh8389/open-backend).**
-
-⭐ [Star Open Backend trên GitHub](https://github.com/hoanganh8389/open-backend) · [Báo lỗi](https://github.com/hoanganh8389/open-pos/issues) — Được xây dựng công khai bởi nhóm Open Backend.
-<!-- opensilk:footer:end -->
-
-<!-- opensilk:contact:start -->
-**Contact · Liên hệ:** Johnny Chu (Chu Hoàng Anh)
-
-📞 0931576886 · ✉️ [hoanganh.itm@gmail.com](mailto:hoanganh.itm@gmail.com) · [x.com/hlvchu](https://x.com/hlvchu) · [x.com/johnnychubiz](https://x.com/johnnychubiz) · [bizcity.vn](https://bizcity.vn)
-<!-- opensilk:contact:end -->
+- [Luật của repo](LUAT-TOI-THUONG.md) · [Canon xuyên app](docs/canon/README.md) · [AGENTS.md](AGENTS.md)
+- [Open Kiot](https://github.com/hoanganh8389/open-kiot) · [Open Cake](https://github.com/hoanganh8389/open-cake) · [Open Backend](https://github.com/hoanganh8389/open-backend)
+- Góp ý, báo lỗi: [Issues](https://github.com/hoanganh8389/open-pos/issues)
+- [Giấy phép GPL-2.0-or-later](LICENSE) ([NOTICE](NOTICE.md)): không phí bản quyền.
