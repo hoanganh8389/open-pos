@@ -31,7 +31,7 @@ Các bài `wp eval-file` và các bài chạy bằng PHP CLI không gửi yêu c
 | `test-cache-gia-theo-blog-wp.php` | chạy bằng `php` nên `ABSPATH` chưa có, thoát 1 mà không in gì; chỉ nhận multisite `.local` | bài `wp eval-file`, multisite `.local` có site `shop-b.<miền>` và `shop-c.<miền>` | `wp --url=okt.local eval-file wp-content/plugins/tgs_pos/tests/test-cache-gia-theo-blog-wp.php` | 9/9 |
 | `test-catalog-table-wp.php` | như trên | `wp eval-file`, host `.local` (hoặc WP một site `localhost`) | `wp --url=shop-b.okt.local eval-file …/test-catalog-table-wp.php` (chạy cả ở `--url=okt.local`) | 13/13 |
 | `test-d002-7-ten-bang-wp.php` | như trên | như trên | `wp --url=shop-b.okt.local eval-file …/test-d002-7-ten-bang-wp.php` | 10/10 |
-| `test-tat-tsm-wp.php` | như trên | như trên; lúc chạy, tsm đang bật | `wp --url=shop-b.okt.local eval-file …/test-tat-tsm-wp.php` | 8/8 (tsm bật). Chế độ tsm tắt: xem "Còn mở" |
+| `test-tat-tsm-wp.php` | như trên | như trên. Chế độ tsm tắt và `SALE=1` cần thêm: mã `900000001` đã nạp bằng `lat-doc-seed.php` và chạy trong khung giờ bán của shop (đặt `timezone_string` của site tạm) | tsm bật: `wp --url=shop-b.okt.local eval-file …/test-tat-tsm-wp.php` (thêm `SALE=1` để bán). tsm tắt: `wp --url=shop-b.okt.local --skip-plugins=tgs_shop_management eval-file …/test-tat-tsm-wp.php` | 8/8; `SALE=1` 9/9; tsm tắt 6/6 |
 | `test-plugin-lifecycle.php` | thiếu tham số: thoát 2 và in "Dùng: snapshot \| compare \| cycle" | `POS_SECURITY_DISPOSABLE=1`, có tham số; chỉ chạy trên WP tạm (bài này tắt rồi bật plugin toàn mạng) | `POS_SECURITY_DISPOSABLE=1 WP_HOST=localhost php …/test-plugin-lifecycle.php snapshot <tệp.json>`, rồi `… compare <tệp.json>`, rồi `… cycle` | compare 7/7, cycle 17/17 |
 | `test-pos-login-wp.php` | chỉ nhận host `.local` | host `.local` của một shop | `WP_HOST=shop-b.okt.local php …/test-pos-login-wp.php` | đạt hết |
 | `test-qr-gateway.php` | thiếu plugin `thanh-toan-chuyen-khoan` (bài tự nạp `ttck.php`); thiếu thì WP báo lỗi nghiêm trọng | chép thư mục plugin `thanh-toan-chuyen-khoan`, không cần bật | `WP_HOST=localhost php …/test-qr-gateway.php` | 24/24 |
@@ -47,6 +47,15 @@ Phiếu bán mẫu cho hai bài cuối: CSDL tạm chuẩn chưa có phiếu bá
 
 Không làm việc này trên CSDL thật.
 
-## Còn mở (chưa sửa, chờ chốt)
+## Đã chốt: bài bán của `test-tat-tsm-wp`
 
-- `test-tat-tsm-wp.php` chế độ **tsm tắt**, và `SALE=1`: bài chốt một đơn tiền mặt qua AJAX của POS cũ (`TGS_POS_Ajax_Order::save_order`). Từ chốt 26/11 mọi shop đều là React (`TGS_POS_React_Shell::engine()` luôn trả `react`), nên hàng rào ghi chặn ghi `local_ledger` của đường này. Kiểm "có phiếu bán" vì thế đỏ ở mọi shop (5/6), kể cả khi đã nạp mã mẫu và chạy trong khung giờ bán. Cần chốt bài này nên kiểm gì thay: bán qua đường React / G5, hay bỏ chế độ tsm tắt của bài.
+Bài `test-tat-tsm-wp.php` có kiểm "có phiếu bán" ở hai chỗ: chế độ tsm tắt, và chế độ tsm bật khi đặt `SALE=1`. Trước đây kiểm này chốt đơn qua AJAX của POS cũ (`TGS_POS_Ajax_Order::save_order`). Từ chốt 26/11 mọi shop là React, nên hàng rào ghi chặn đường đó và kiểm đỏ ở mọi shop (5/6 khi tsm tắt, 8/9 khi `SALE=1`).
+
+Hoàng chốt ngày 01/01/2027: kiểm bán qua đường bán React / G5 hiện hành, tức REST `POST /tgs-pos/v1/pos/orders`, shop ở nguồn `local`. Ý nghĩa giữ nguyên: tắt tsm vẫn bán được và ra phiếu bán (10).
+
+Bài tự lo trạng thái shop:
+- Shop chưa ở nguồn `local` thì bài đặt tạm, bán xong trả lại như cũ.
+- Shop chưa có ca thì bài mở ca, bán xong chốt ca.
+- Phiếu bán được để lại, như trước.
+
+Các kiểm khác của bài không đổi. Không đổi mã đường bán.
