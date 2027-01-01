@@ -6,12 +6,12 @@
  *   tsm BẬT  → lớp TGS_Item_Variant thật là của tsm; bản dự phòng của POS (nạp dưới tên khác) cho KẾT QUẢ Y HỆT lớp thật
  *              trên mọi mã của bảng mặt hàng + các dòng thử phủ đủ nhánh (Nội bộ, không gửi thuế, đã xoá, biến thể trống, mã lạ).
  *   tsm TẮT  → TGS_Item_Variant là bản dự phòng; tgs_catalog_table = bảng mạng; danh sách hàng màn bán chạy; chốt một đơn
- *              tiền mặt (đúng đơn của ca L2 lát dọc) qua ĐÚNG hàm AJAX của POS → có phiếu bán.
+ *              tiền mặt (đúng đơn của ca L2 lát dọc) qua đường bán React / G5 hiện hành (REST POST /pos/orders) → có phiếu bán.
  *
  *   wp plugin deactivate tgs_shop_management && wp eval-file wp-content/plugins/tgs_pos/tests/test-tat-tsm-wp.php; wp plugin activate tgs_shop_management
  *   wp eval-file wp-content/plugins/tgs_pos/tests/test-tat-tsm-wp.php                       (tsm bật)
  *   SALE=1 → chế độ tsm bật cũng chốt đơn đó (để chụp sổ hai lần rồi so, I-0). SALE_SKU = mã bán (mặc định 900000001, seed bằng
- *   tgs_shop_management/tools/lat-doc-seed.php).
+ *   tgs_shop_management/tools/lat-doc-seed.php). Bán trong khung giờ bán của shop (06:30–22:15 theo giờ site).
  */
 // [2026-11-23 11:59 PM Johnny Chu - Chu Hoàng Anh] P-0 ý 4 — test tắt tsm thì POS vẫn bán.
 
@@ -30,49 +30,63 @@ $tsm_on = class_exists('TGS_Catalog_Store') || class_exists('TGS_Global_Product_
 $net = $wpdb->base_prefix . 'global_product_name';
 echo 'tsm: ' . ($tsm_on ? 'BẬT' : 'TẮT') . ", blog {$B}\n";
 
-/** Chốt một đơn tiền mặt 1 Cái × 11.000 — dữ liệu y như tools/lat-doc-docker/sale-l2.php (tsm), tìm mã không qua tsm. */
+/**
+ * Chốt một đơn tiền mặt 1 Cái × 11.000 (đơn của ca L2 lát dọc), tìm mã không qua tsm.
+ * [2027-01-01 Võ Hoàng] Hoàng đồng ý 01/01: bán qua ĐƯỜNG BÁN REACT / G5 hiện hành (REST tgs-pos/v1 POST /pos/orders, shop nguồn
+ * `local` — WP ghi gốc đơn, TGS_POS_Local_Orders) thay cho AJAX POS cũ TGS_POS_Ajax_Order::save_order: từ chốt 26/11 mọi shop là
+ * React, hàng rào ghi chặn ghi local_ledger của đường cũ nên kiểm "có phiếu bán" đỏ ở mọi shop. Ý nghĩa giữ nguyên: tắt tsm vẫn bán
+ * được và ra phiếu bán (10). Shop chưa ở nguồn `local` thì đặt tạm rồi trả lại; chưa có ca thì mở ca, bán xong chốt ca. Phiếu bán để lại
+ * (như trước — để chụp sổ hai lần rồi so, I-0).
+ */
 $sale_sku = (string) (getenv('SALE_SKU') ?: '900000001');
-$sale = function () use ($wpdb, $sale_sku) {
+$rest = function ($method, $route, $body = null, array $headers = []) {
+    $r = new WP_REST_Request($method, '/tgs-pos/v1' . $route);
+    $r->set_header('X-WP-Nonce', wp_create_nonce('wp_rest'));
+    foreach ($headers as $k => $v) { $r->set_header($k, $v); }
+    if ($body !== null) { $r->set_header('Content-Type', 'application/json'); $r->set_body(wp_json_encode($body, JSON_UNESCAPED_UNICODE)); }
+    $res = apply_filters('rest_post_dispatch', rest_ensure_response(rest_do_request($r)), rest_get_server(), $r);
+    $data = rest_get_server()->response_to_data($res, false);
+    return [$res->get_status(), is_array($data) ? $data : []];
+};
+$sale = function () use ($wpdb, $sale_sku, $rest, $B) {
     $t   = tgs_catalog_table('product');
     $pid = (int) $wpdb->get_var($wpdb->prepare("SELECT global_product_name_id FROM `{$t}` WHERE global_product_sku = %s AND (is_deleted = 0 OR is_deleted IS NULL)", $sale_sku));
     if (!$pid) { return ['err' => 'chưa seed mã ' . $sale_sku]; }
-    $name = (string) $wpdb->get_var($wpdb->prepare("SELECT global_product_name FROM `{$t}` WHERE global_product_name_id = %d", $pid));
+    if (!class_exists('TGS_POS_Local_Orders') || !class_exists('TGS_POS_Local_Api')) { return ['err' => 'thiếu đường bán G5 (TGS_POS_Local_Orders)']; }
     $before = (int) $wpdb->get_var("SELECT COALESCE(MAX(local_ledger_id), 0) FROM {$wpdb->prefix}local_ledger");
-    $_POST = $_REQUEST = [
-        'action' => 'tgs_pos_save_order',
-        'nonce' => wp_create_nonce('tmd_pos_nonce'),
-        'items' => wp_json_encode([['productId' => $pid, 'tgsProductId' => $pid, 'sku' => $sale_sku, 'name' => $name, 'qty' => 1, 'price' => 11000, 'tax' => 10, 'unit' => 'Cái']]),
-        'products' => wp_json_encode([[
-            'product_id' => $pid, 'quantity' => 1, 'price' => 10000, 'tax_percent' => 10, 'tax_amount' => 1000,
-            'subtotal_no_vat' => 10000, 'price_after_discount' => 10000, 'discount_type' => '', 'discount_value' => 0, 'discount_amount' => 0,
-            'lot_barcodes' => [], 'note' => 'Bán lẻ theo đơn POS', 'is_gift' => 0, 'is_under24_promo_danger' => 0, 'gift_scope' => 'order',
-            'gift_parent_cart_key' => '', 'gift_parent_product_id' => null, 'gift_parent_sku' => '', 'gift_parent_resolution' => 'order',
-            'promotion_id' => '', 'promotion_type' => '', 'is_manual_gift_pending' => 0, 'sku' => $sale_sku, 'unit' => 'Cái',
-            'unit_quantity' => 1, 'unit_ratio' => 1, 'unit_name' => 'Cái', 'promotion_discount_meta' => null, 'manual_promotion' => null,
-        ]]),
-        'total' => 11000, 'payment_method' => 'cash', 'credit_sale' => '0', 'cash' => 11000, 'change' => 0,
-        'customer_cash_given' => 11000, 'customer_cash_change' => 0, 'receipt_no' => '', 'order_note' => 'Ca L2 lát dọc',
-        'checkout_token' => 'okt-l2-' . wp_generate_password(10, false), 'delivery_method' => 'Tại chỗ',
-    ];
-    add_filter('wp_doing_ajax', '__return_true');
-    $die = function () { return function () { throw new RuntimeException('__ajax_done__'); }; };
-    add_filter('wp_die_ajax_handler', $die);
-    ob_start();
+    $mode_before = TGS_POS_Site::opt($B, 'tgs_pos_source_mode', null);
+    if ($mode_before !== 'local') { TGS_POS_Site::set($B, 'tgs_pos_source_mode', 'local'); }
+    $opened = '';
+    $out = ['success' => false, 'types' => []];
     try {
-        TGS_POS_Ajax_Order::save_order();
-    } catch (RuntimeException $e) {
-        if ($e->getMessage() !== '__ajax_done__') { ob_end_clean(); return ['err' => $e->getMessage()]; }
+        [$st, $d] = $rest('GET', '/pos/shifts/current');
+        $shift = $st === 200 ? (string) ($d['data']['id'] ?? '') : '';
+        if ($shift === '') {
+            [$st, $d] = $rest('POST', '/pos/shifts/open', ['openingCash' => 0]);
+            $shift = $opened = (string) ($d['data']['id'] ?? '');
+            if ($st !== 201 || $shift === '') { return ['err' => "mở ca {$st} " . substr(wp_json_encode($d), 0, 300)]; }
+        }
+        [, $d] = $rest('POST', '/pos/sequences/reserve', ['kind' => 'sale', 'deviceId' => 'TAT-TSM']);
+        $code = (string) (($d['data']['codes'] ?? [])[0] ?? '');
+        $id = wp_generate_uuid4();
+        $draft = [
+            'id' => $id, 'businessDate' => TGS_POS_Local_Api::today(), 'shiftId' => $shift, 'exportReasonCode' => 'XBA', 'customer' => ['retail' => true],
+            'lines' => [['lineId' => 'l1', 'productId' => $sale_sku, 'sku' => $sale_sku, 'unitName' => 'Cái', 'unitQty' => 1, 'clientUnitPrice' => 11000]],
+            'promotionSelections' => [], 'payment' => ['mode' => 'cash', 'cashGiven' => 11000], 'clientTotal' => 11000, 'coreVersion' => '', 'promotionsVersion' => '',
+        ] + ($code !== '' ? ['reservedCode' => $code] : []);
+        [$st, $d] = $rest('POST', '/pos/orders', $draft, ['X-Device-Id' => 'TAT-TSM', 'Idempotency-Key' => 'k-' . $id]);
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT local_ledger_id id, local_ledger_type type FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id > %d ORDER BY local_ledger_id", $before), ARRAY_A);
+        $out = ['success' => $st === 201 && ($d['ok'] ?? null) === true, 'out' => $st . ' ' . substr(wp_json_encode($d), 0, 300), 'types' => array_map('intval', array_column((array) $rows, 'type'))];
     } catch (Throwable $e) {
-        ob_end_clean();
-        return ['err' => get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine()];
+        $out = ['err' => get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine()];
     } finally {
-        remove_filter('wp_die_ajax_handler', $die);
-        remove_filter('wp_doing_ajax', '__return_true');
+        if ($opened !== '') {
+            [, $cur] = $rest('GET', '/pos/shifts/current');
+            $rest('POST', '/pos/shifts/close', ['shiftId' => $opened, 'countedCash' => (int) ($cur['data']['expectedCash'] ?? 11000)]);
+        }
+        if ($mode_before !== 'local') { $mode_before === null ? TGS_POS_Site::del($B, 'tgs_pos_source_mode') : TGS_POS_Site::set($B, 'tgs_pos_source_mode', $mode_before); }
     }
-    $out = (string) ob_get_clean();
-    $j = json_decode($out, true);
-    $rows = $wpdb->get_results($wpdb->prepare("SELECT local_ledger_id id, local_ledger_type type FROM {$wpdb->prefix}local_ledger WHERE local_ledger_id > %d ORDER BY local_ledger_id", $before), ARRAY_A);
-    return ['success' => !empty($j['success']), 'out' => substr($out, 0, 300), 'types' => array_map('intval', array_column((array) $rows, 'type'))];
+    return $out;
 };
 
 if ($tsm_on) {
@@ -126,7 +140,7 @@ if ($tsm_on) {
     $check('dọn dòng thử', !(int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM `{$net}` WHERE global_product_sku LIKE %s", $tag . '%')));
     if (getenv('SALE') === '1') {
         $r = $sale();
-        $check('tsm bật: chốt đơn ca L2 — có phiếu bán (10)' . (isset($r['err']) ? ' — ' . $r['err'] : ''), !empty($r['success']) && in_array(10, $r['types'] ?? [], true));
+        $check('tsm bật: chốt đơn ca L2 qua đường bán G5 (POST /pos/orders) — có phiếu bán (10)' . (isset($r['err']) ? ' — ' . $r['err'] : (empty($r['success']) ? ' — ' . ($r['out'] ?? '') : '')), !empty($r['success']) && in_array(10, $r['types'] ?? [], true));
     }
 } else {
     $check('tsm tắt: không có lớp của tsm', !class_exists('TGS_Catalog_Store') && !class_exists('TGS_Global_Product_Source'));
@@ -148,7 +162,7 @@ if ($tsm_on) {
     $check('danh sách hàng màn bán chạy, có hàng, có ô send_tax' . ($err ? ' — ' . $err : ''), !$err && $rows && array_key_exists('send_tax', $rows[0]));
 
     $r = $sale();
-    $check('chốt đơn tiền mặt ca L2 qua TGS_POS_Ajax_Order::save_order — có phiếu bán (10)' . (isset($r['err']) ? ' — ' . $r['err'] : (empty($r['success']) ? ' — ' . ($r['out'] ?? '') : '')), !empty($r['success']) && in_array(10, $r['types'] ?? [], true));
+    $check('chốt đơn tiền mặt ca L2 qua đường bán G5 (POST /pos/orders) — có phiếu bán (10)' . (isset($r['err']) ? ' — ' . $r['err'] : (empty($r['success']) ? ' — ' . ($r['out'] ?? '') : '')), !empty($r['success']) && in_array(10, $r['types'] ?? [], true));
 }
 
 echo ($fail ? 'KẾT QUẢ: SAI ' : 'KẾT QUẢ: ĐẠT ') . "{$ok}/" . ($ok + $fail) . "\n";
