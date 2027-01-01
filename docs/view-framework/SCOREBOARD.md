@@ -1,5 +1,5 @@
 # Scoreboard
-2026-12-23 · Phase 9 · 7c7996e2a172fc00929f62fc56f0692de47393e8 · hybrid · tích hợp đợt 3 (feat/pos-tich-hop-framework-dot3) · kiểm thử cục bộ
+2027-01-01 · Phase 9 · 2bebd213d507c921555124930c84cc395b220b3b · hybrid · origin/dev sau #333 (G7, G8, nhiều kho, G9a, G9b, sửa sau UAT #316–#333; cầu nối tới #80) · kiểm thử cục bộ
 Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. Mỗi dòng áp dụng có trọng số bằng nhau cho tiến độ. Điểm kiến trúc sơ bộ, mục tiêu ≥95. Vitest chỉ bao gồm bộ test React.
 - Triển khai · 48.6% · 35/72
 - Nghiệm thu · 11.1% · 8/72
@@ -13,7 +13,7 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 - Legacy đã bỏ · 90.1% · 82/91
 - Legacy còn lại · 9
 - API đã xác minh · Chưa đo
-- Vitest · 100.0% · 1623/1623
+- Vitest · 100.0% · 1922/1922
 - E2E React · 100.0% · 199/199
 - E2E WP giả lập · 100.0% · 3/3
 - REST multisite · 100.0% · 268/268
@@ -32,4 +32,4 @@ Triển khai tính IMPLEMENTED và VERIFIED. Nghiệm thu chỉ tính VERIFIED. 
 | 8 | ERROR REGISTRY, OBSERVABILITY AND REGRESSION MEMORY | 0.0% · 0/3 | 0.0% · 0/3 |
 | 9 | TESTING AND CI/CD | 40.7% · 11/27 | 18.5% · 5/27 |
 
-Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot3 (đã dựng vào thư mục tgs_pos của site local; gồm đợt 2 + test BRANCH_CHANGED + G1 kiểm phản hồi kế toán + bỏ MSW / SEC-09 / công tắc bắt buộc nối kế toán / dấu đã từng nối + kế hoạch độc lập kế toán); chưa đẩy main / dev, chờ báo rồi PR theo thứ tự; còn mở POS-TEST-05 (3), G4 biên độ giá, đường bán độc lập G3+G5.
+Việc còn chờ (xem KE-HOACH-DOC-LAP-KE-TOAN.md, mục Cập nhật 01/01/2027): G9c chờ kế toán trưởng chốt cách ghi ngày hoá đơn; G10 phải báo Khánh trước; G11 chờ chọn công nghệ app máy tính; chờ anh Hoàng chọn shop thử thật; lỗi replayEvents ở lõi Core chờ người làm lõi; gộp #316 sang ot-chuong để sau. UAT §9 chưa có biên bản chạy.

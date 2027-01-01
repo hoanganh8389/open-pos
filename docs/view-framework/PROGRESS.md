@@ -1,19 +1,19 @@
 # Theo dõi POS
 
-- Ngày: 2026-12-23
-- Mốc: 7c7996e2a172fc00929f62fc56f0692de47393e8
+- Ngày: 2027-01-01
+- Mốc: 2bebd213d507c921555124930c84cc395b220b3b
 - Pha: 9
-- Bản kiểm tra: hybrid · tích hợp đợt 3 (feat/pos-tich-hop-framework-dot3) · kiểm thử cục bộ
+- Bản kiểm tra: hybrid · origin/dev sau #333 (G7, G8, nhiều kho, G9a, G9b, sửa sau UAT #316–#333; cầu nối tới #80) · kiểm thử cục bộ
 - View dùng chung: 36/36
 - Bảng báo cáo dùng chung: 5/5
 - Legacy đã bỏ: 82/91
 - API đã xác minh: ?
-- Vitest: 1623/1623
+- Vitest: 1922/1922
 - REST multisite: 268/268
 - E2E React: 199/199
 - E2E WP giả lập: 3/3
 - CI/CD: Cục bộ đạt · GitHub Actions bị chặn do billing
-- Tiếp theo: Chủ thử local nhánh tích hợp feat/pos-tich-hop-framework-dot3 (đã dựng vào thư mục tgs_pos của site local; gồm đợt 2 + test BRANCH_CHANGED + G1 kiểm phản hồi kế toán + bỏ MSW / SEC-09 / công tắc bắt buộc nối kế toán / dấu đã từng nối + kế hoạch độc lập kế toán); chưa đẩy main / dev, chờ báo rồi PR theo thứ tự; còn mở POS-TEST-05 (3), G4 biên độ giá, đường bán độc lập G3+G5.
+- Tiếp theo: Việc còn chờ (xem KE-HOACH-DOC-LAP-KE-TOAN.md, mục Cập nhật 01/01/2027): G9c chờ kế toán trưởng chốt cách ghi ngày hoá đơn; G10 phải báo Khánh trước; G11 chờ chọn công nghệ app máy tính; chờ anh Hoàng chọn shop thử thật; lỗi replayEvents ở lõi Core chờ người làm lõi; gộp #316 sang ot-chuong để sau. UAT §9 chưa có biên bản chạy.
 
 Đầu phiên đọc docs/canon/README.md, AUDIT.md, PROGRESS.md, SCOREBOARD.md, ACCEPTANCE-CHECKLIST.md, FRAMEWORK.md, REGRESSIONS.md, VALIDATION.md và CHANGELOG.md. Kiểm tra git status -sb, git rev-parse HEAD và SHA main. Chạy lại ca bị ảnh hưởng trước khi tiếp tục.
 
