@@ -3,6 +3,9 @@
 /**
  * Chạy: php tests/test-real-target-sites.php (LocalWP). Tạm dựng cây kho → shop trong site option của tgs-multisite-hierarchy,
  * kiểm kết quả rồi trả option như cũ (kể cả khi lỗi).
+ *
+ * [2027-01-01 Võ Hoàng] Môi trường: Cần thư mục plugin tgs-multisite-hierarchy trong wp-content/plugins (TGS_Hierarchy_Data; thiếu thì cây kho rỗng).
+ * Cách dựng WP tạm + lệnh chạy: docs/view-framework/TEST-CAN-MOI-TRUONG.md.
  */
 if (php_sapi_name() !== 'cli') exit;
 $_SERVER['HTTP_HOST'] = getenv('WP_HOST') ?: 'thegioisua.local';

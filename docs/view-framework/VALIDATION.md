@@ -41,6 +41,8 @@ Giải nén ZIP hybrid vào bản thử. Chạy từ thư mục plugin bằng ph
 
 Không còn FAIL hoặc SKIP trong chín bản ghi cuối. Đã gọi deactivate_plugins và activate_plugin toàn mạng trên ZIP. Xác nhận is_plugin_active_for_network, mã TEST02 và TEST03, số dòng tồn tương ứng 1 và 0. Chỉ thử 401 và 503 khi thiếu Viettel, chưa phát hành hóa đơn thật. Môi trường WP tối giản có notice thiếu theme khi cài. Lần dựng mạng đầu thiếu khởi tạo ms_global. Sau khi khởi tạo theo wp-admin/network.php đã kiểm tra đủ ba site.
 
+Bài kiểm PHP cần host `.local`, plugin bên cạnh, tham số, hằng wp-config hoặc phiếu mẫu (11 bài ghi "đỏ có từ trước" ở #332): điều kiện và lệnh ở [TEST-CAN-MOI-TRUONG.md](TEST-CAN-MOI-TRUONG.md).
+
 ## Giới hạn tích hợp
 
 GET http://127.0.0.1:8088/api/v1/system/health và /health/ready cùng trả HTTP 200 với ok=true. Đối chiếu ../bizcity-open-ketoan tại f8705405f, modules/pos/api/actions/order-create.ts khai báo quyền pos:sell, POST /orders, idempotency required, documents và ledger. domain/order.ts giữ draft.id. Chưa ghi giao dịch vào hệ thống đó. Các test WordPress dùng DB thử và phản hồi kế toán mô phỏng. Không suy ra tỷ lệ tương thích từ trạng thái health.
