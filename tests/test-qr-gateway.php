@@ -5,6 +5,9 @@
  * file JSON tạm (ttck_account_file_path). Dữ liệu tạm: ttck_payments source = pos_react, source_ref test-qr-*; dọn sau khi chạy.
  *
  * LocalWP: php.exe -c %APPDATA%/Local/run/<site>/conf/php/php.ini wp-content/plugins/tgs_pos/tests/test-qr-gateway.php
+ *
+ * [2027-01-01 Võ Hoàng] Môi trường: Cần thư mục plugin thanh-toan-chuyen-khoan trong wp-content/plugins (bài tự nạp ttck.php, không cần bật).
+ * Cách dựng WP tạm + lệnh chạy: docs/view-framework/TEST-CAN-MOI-TRUONG.md.
  */
 if (php_sapi_name() !== 'cli') exit;
 $_SERVER['HTTP_HOST'] = getenv('WP_HOST') ?: 'thegioisua.local';

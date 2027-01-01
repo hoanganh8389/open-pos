@@ -24,6 +24,9 @@
  * Biến môi trường: VIETTEL_PLUGIN = đường dẫn (tính từ wp-content/plugins) tới tgs-viettel-invoice.php bản "sau"
  *   (mặc định tgs_pos/.claude/worktrees/viettel-plugin/tgs-viettel-invoice.php nếu có). Không có bản "sau" mà plugin đang bật đã có
  *   hàm dịch vụ → chỉ chạy 2 + 3 trên bản đang bật.
+ *
+ * [2027-01-01 Võ Hoàng] Môi trường: Cần: plugin Viettel bật toàn mạng, cài đặt Viettel (giả) của blog 2, blog 2 có ≥ 2 phiếu bán có dòng hàng.
+ * Cách dựng WP tạm + lệnh chạy: docs/view-framework/TEST-CAN-MOI-TRUONG.md.
  */
 if (php_sapi_name() !== 'cli') exit;
 

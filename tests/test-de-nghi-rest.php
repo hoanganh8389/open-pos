@@ -25,6 +25,9 @@
  * LocalWP: php.exe -c %APPDATA%/Local/run/<site>/conf/php/php.ini <thư mục plugin>/tests/test-de-nghi-rest.php
  * Chạy được cả từ worktree (kể cả worktree ngoài thư mục plugins): bỏ bản tgs_pos đang bật, nạp bản của thư mục chứa tệp này
  * ở muplugins_loaded (trước các plugin khác).
+ *
+ * [2027-01-01 Võ Hoàng] Môi trường: Cần hằng TGS_POS_API_BASE dạng …/api/v1/m (địa chỉ giả được — HTTP bị chặn bằng pre_http_request), thiếu thì 11 kiểm "kế toán" báo 503.
+ * Cách dựng WP tạm + lệnh chạy: docs/view-framework/TEST-CAN-MOI-TRUONG.md.
  */
 if (php_sapi_name() !== 'cli') exit;
 $_SERVER['HTTP_HOST'] = getenv('WP_HOST') ?: 'thegioisua.local';
