@@ -52,6 +52,18 @@ final class TGS_POS_React_Shell
     const CLEAR_LINKED_ACTION = 'tgs_pos_ketoan_linked_clear';
     /** [2026-12-24] G5: quản trị mạng đổi nguồn chứng từ bán (tgs_pos_source_mode) của từng shop ở màn mạng "POS React". */
     const SOURCE_MODE_ACTION = 'tgs_pos_source_mode_save';
+    /**
+     * [2027-01-01] Cột "Kế toán" ở màn mạng "POS React": kết quả kiểm nối thật (filter tgs_pos_ketoan_site_linked của cầu nối) LƯU LẠI theo site,
+     * để mở màn không bắt tay đồng bộ cho mọi site. Tuỳ chọn mạng: [blog_id => ['linked' => bool, 'reason' => string, 'at' => unix]].
+     * Chỉ để hiển thị — cổng bán (sale_gate) không đọc tuỳ chọn này.
+     */
+    const LINK_CHECKS_OPTION = 'tgs_pos_ketoan_link_checks';
+    const RECHECK_LINK_ACTION = 'tgs_pos_ketoan_link_recheck';
+    /** Ba trạng thái hiển thị + mã lý do chưa nối thật (lý do do cầu nối trả qua filter tgs_pos_ketoan_site_link_reason). */
+    const LINK_UNCONFIGURED = 'unconfigured';
+    const LINK_CONFIGURED = 'configured';
+    const LINK_LINKED = 'linked';
+    const LINK_REASONS = ['no_branch', 'not_pulled', 'handshake_failed', 'unchecked', 'unknown'];
 
     public static function init()
     {
@@ -69,6 +81,7 @@ final class TGS_POS_React_Shell
         add_action('admin_post_tgs_pos_require_accounting_save', [__CLASS__, 'handle_require_accounting_save']); // = REQUIRE_ACCOUNTING_ACTION; không có bản nopriv
         add_action('admin_post_tgs_pos_ketoan_linked_clear', [__CLASS__, 'handle_clear_linked']); // = CLEAR_LINKED_ACTION; chỉ quản trị mạng, không nopriv
         add_action('admin_post_tgs_pos_source_mode_save', [__CLASS__, 'handle_source_mode_save']); // = SOURCE_MODE_ACTION; chỉ quản trị mạng, không nopriv
+        add_action('admin_post_tgs_pos_ketoan_link_recheck', [__CLASS__, 'handle_recheck_link']); // = RECHECK_LINK_ACTION; chỉ quản trị mạng, không nopriv
     }
 
     public static function is_react($blog_id = null)
@@ -265,6 +278,110 @@ final class TGS_POS_React_Shell
         if ($switched) {
             restore_current_blog();
         }
+    }
+
+    /**
+     * [2027-01-01] Kiểm nối thật cho một site NGAY BÂY GIỜ (gọi cầu nối — có thể bắt tay kế toán, đệm 60 giây ở cầu nối) rồi lưu kết quả để
+     * màn mạng hiển thị. Chỉ dùng cho nút "Kiểm lại" của quản trị mạng; không ghi dấu "đã từng nối", không đổi chặn bán.
+     *
+     * @param int $blog_id Site cần kiểm.
+     * @return array{state: string, reason: string, at: int} Trạng thái theo link_status().
+     */
+    public static function recheck_link($blog_id)
+    {
+        $blog_id = (int) $blog_id;
+        if (!self::accounting_connected($blog_id)) {
+            self::save_link_check($blog_id, null);
+            return self::link_status($blog_id);
+        }
+        $linked = self::site_linked($blog_id);
+        $reason = '';
+        if (!$linked) {
+            try {
+                $reason = (string) apply_filters('tgs_pos_ketoan_site_link_reason', '', $blog_id);
+            } catch (Throwable $e) {
+                $reason = '';
+            }
+            // Cầu nối bản cũ (không trả lý do) hoặc hai filter trả lời lệch nhau → "không rõ", không đoán.
+            if (!in_array($reason, ['no_branch', 'not_pulled', 'handshake_failed'], true)) {
+                $reason = 'unknown';
+            }
+        }
+        self::save_link_check($blog_id, ['linked' => $linked, 'reason' => $reason, 'at' => time()]);
+        return self::link_status($blog_id);
+    }
+
+    /** Ghi / xoá kết quả kiểm đã lưu của một site (null = xoá). */
+    private static function save_link_check($blog_id, $row)
+    {
+        $all = get_site_option(self::LINK_CHECKS_OPTION, []);
+        $all = is_array($all) ? $all : [];
+        if ($row === null) {
+            unset($all[(int) $blog_id]);
+        } else {
+            $all[(int) $blog_id] = $row;
+        }
+        update_site_option(self::LINK_CHECKS_OPTION, $all);
+    }
+
+    /**
+     * [2027-01-01] Trạng thái nối kế toán để HIỂN THỊ ở màn mạng — KHÔNG gọi mạng (chỉ đọc cấu hình + kết quả lưu của lần "Kiểm lại" gần nhất):
+     *   unconfigured — chưa có địa chỉ + khoá kế toán cho site (accounting_connected sai);
+     *   configured   — đã cấu hình nhưng chưa nối thật: reason = no_branch | not_pulled | handshake_failed | unknown, hoặc unchecked (chưa kiểm);
+     *   linked       — lần kiểm gần nhất filter tgs_pos_ketoan_site_linked trả true.
+     *
+     * @param int $blog_id Site.
+     * @return array{state: string, reason: string, at: int}
+     */
+    public static function link_status($blog_id)
+    {
+        $blog_id = (int) $blog_id;
+        if (!self::accounting_connected($blog_id)) {
+            return ['state' => self::LINK_UNCONFIGURED, 'reason' => '', 'at' => 0];
+        }
+        $all = get_site_option(self::LINK_CHECKS_OPTION, []);
+        $row = (is_array($all) && isset($all[$blog_id]) && is_array($all[$blog_id])) ? $all[$blog_id] : null;
+        if ($row === null) {
+            return ['state' => self::LINK_CONFIGURED, 'reason' => 'unchecked', 'at' => 0];
+        }
+        $at = (int) ($row['at'] ?? 0);
+        if (!empty($row['linked'])) {
+            return ['state' => self::LINK_LINKED, 'reason' => '', 'at' => $at];
+        }
+        $reason = (string) ($row['reason'] ?? '');
+        return ['state' => self::LINK_CONFIGURED, 'reason' => in_array($reason, self::LINK_REASONS, true) ? $reason : 'unknown', 'at' => $at];
+    }
+
+    /** Chữ hiển thị cho link_status() (cột "Kế toán" ở màn mạng). */
+    public static function link_status_text(array $status)
+    {
+        if ($status['state'] === self::LINK_LINKED) {
+            return 'đã nối';
+        }
+        if ($status['state'] === self::LINK_UNCONFIGURED) {
+            return 'chưa cấu hình (thiếu địa chỉ / khoá kế toán)';
+        }
+        $why = [
+            'no_branch' => 'thiếu mã chi nhánh',
+            'not_pulled' => 'chưa kéo danh mục thấy chi nhánh của shop',
+            'handshake_failed' => 'bắt tay kế toán lỗi',
+            'unchecked' => 'chưa kiểm — bấm "Kiểm lại"',
+            'unknown' => 'không rõ lý do (cầu nối chưa trả lý do)',
+        ];
+        return 'đã cấu hình, chưa nối thật — ' . ($why[$status['reason']] ?? $why['unknown']);
+    }
+
+    /** admin-post: quản trị mạng bấm "Kiểm lại" nối kế toán cho một shop. */
+    public static function handle_recheck_link()
+    {
+        $blog_id = isset($_POST['blog_id']) ? absint(wp_unslash($_POST['blog_id'])) : 0;
+        if (!is_user_logged_in() || !is_super_admin() || $blog_id <= 0 || (is_multisite() && !get_site($blog_id))) {
+            wp_die('Chỉ quản trị mạng được kiểm lại nối kế toán.', 403);
+        }
+        check_admin_referer(self::RECHECK_LINK_ACTION . '_' . $blog_id);
+        self::recheck_link($blog_id);
+        wp_safe_redirect(add_query_arg('tgs_checked', (string) $blog_id, network_admin_url('settings.php?page=tgs-pos-engine')));
+        exit;
     }
 
     /** admin-post: quản trị mạng xoá tay dấu "đã từng nối" của một shop (nối nhầm). */
@@ -1205,7 +1322,12 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
        Ở chế độ local đã bán được: tiền mặt, chuyển khoản QR, nhiều hình thức trong một đơn, khách hàng, hoàn / đổi hàng, khuyến mãi.
        <b>Voucher và đổi điểm bị chặn tới G10</b>; hàng chờ hoá đơn (G9c) chưa làm. Chỉ đổi được khi cửa hàng không có ca đang mở;
        mỗi lần đổi ghi nhật ký. Quản lý xem hộp thư và đối soát ở màn bán → Thiết lập → Hộp thư và đối soát.</p>
+    <p>[01/01/2027] Cột <b>Kế toán</b> có ba trạng thái: <b>chưa cấu hình</b> (thiếu địa chỉ / khoá) · <b>đã cấu hình, chưa nối thật</b> (kèm lý do:
+       thiếu mã chi nhánh, chưa kéo danh mục, bắt tay lỗi) · <b>đã nối</b> (cầu nối xác nhận: có mã chi nhánh, đã kéo danh mục thấy chi nhánh,
+       bắt tay được bằng khoá của shop). Mở màn này không gọi kế toán — hiện kết quả lần <b>Kiểm lại</b> gần nhất. Cột này chỉ để xem,
+       không đổi việc chặn / mở màn bán.</p>
     <?php if (isset($_GET['tgs_saved'])) : ?><div class="notice notice-success"><p>Đã lưu.</p></div><?php endif; ?>
+    <?php if (isset($_GET['tgs_checked'])) : ?><div class="notice notice-success"><p>Đã kiểm lại nối kế toán.</p></div><?php endif; ?>
     <?php $source_error = isset($_GET['tgs_source_error']) ? sanitize_key(wp_unslash($_GET['tgs_source_error'])) : ''; ?>
     <?php if ($source_error !== '') : ?><div class="notice notice-error"><p><?php echo esc_html(self::source_mode_error_text($source_error)); ?></p></div><?php endif; ?>
     <table class="widefat striped" style="max-width:1200px">
@@ -1215,7 +1337,16 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
             <tr>
                 <td><?php echo esc_html(TGS_POS_Site::opt($id, 'blogname')); ?></td>
                 <td><a href="<?php echo esc_url(get_home_url($id, '/pos/')); ?>" target="_blank"><?php echo esc_html($site->domain . $site->path); ?></a></td>
-                <td><?php echo esc_html(self::accounting_connected($id) ? 'đã nối' : (self::require_accounting($id) ? 'chưa nối — /pos/ báo cách nối' : 'chưa nối — /pos/ báo bán độc lập chưa sẵn sàng')); ?></td>
+                <td><?php $link = self::link_status($id); echo esc_html(self::link_status_text($link)); ?>
+                    <?php if ($link['at'] > 0) : ?><br><small>kiểm lúc <?php echo esc_html(wp_date('d/m/Y H:i', $link['at'])); ?></small><?php endif; ?>
+                    <?php if ($link['state'] !== self::LINK_UNCONFIGURED) : ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline">
+                        <input type="hidden" name="action" value="<?php echo esc_attr(self::RECHECK_LINK_ACTION); ?>">
+                        <input type="hidden" name="blog_id" value="<?php echo esc_attr($id); ?>">
+                        <?php wp_nonce_field(self::RECHECK_LINK_ACTION . '_' . $id); ?>
+                        <button type="submit" class="button button-small">Kiểm lại</button>
+                    </form>
+                    <?php endif; ?></td>
                 <td><?php self::require_accounting_form($id, 'network'); ?></td>
                 <td><?php self::source_mode_form($id); ?></td>
                 <td><?php $linked = self::linked_at($id); if ($linked > 0) : ?>
