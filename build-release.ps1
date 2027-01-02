@@ -15,6 +15,8 @@ $excludeDirs = @(
     # [2026-12-22] Bỏ cả docs/ khỏi gói phát hành: tài liệu dev (có docs/tailieuviettel.text chứa JWT mẫu Viettel đã ký).
     # Mã chạy không đọc tệp nào trong docs/ (đã rà PHP / JS / React). Đường dẫn đầy đủ: chỉ docs/ ở gốc plugin.
     (Join-Path $pluginRoot 'docs'),
+    # [2027-01-02 Võ Hoàng] G11 — app máy tính (Electron) ở desktop/ là sản phẩm riêng, không vào gói plugin WP (đóng góp)
+    (Join-Path $pluginRoot 'desktop'),
     '.agents'
 )
 
