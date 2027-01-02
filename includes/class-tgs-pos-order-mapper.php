@@ -279,12 +279,22 @@ final class TGS_POS_Order_Mapper
         $p = (array) ($order['payment'] ?? []);
         $mode = (string) ($p['mode'] ?? 'cash');
         $parts = [];
+        // [2027-01-02 Võ Hoàng] G10: voucher hãng (order.voucherUses kind payment, kế toán đã trừ) = phiếu thu theo hình thức của đợt phát;
+        // khách trả phần còn lại (như kế toán planPayments: payments = voucher hãng + phần khách trả) (đóng góp)
+        $brand_parts = [];
+        $brand = 0.0;
+        foreach ((array) ($order['voucherUses'] ?? []) as $u) {
+            if (!is_array($u) || ($u['kind'] ?? '') !== 'payment' || (string) ($u['methodCode'] ?? '') === '' || (float) ($u['amount'] ?? 0) <= 0) continue;
+            $brand_parts[] = ['method' => (string) $u['methodCode'], 'amount' => (float) $u['amount']];
+            $brand += (float) $u['amount'];
+        }
         if ($mode === 'split') {
             foreach ((array) ($p['parts'] ?? []) as $x) $parts[] = ['method' => (string) $x['method'], 'amount' => (float) $x['amount']];
         } elseif ($mode !== 'credit') {
             // [2026-12-25 Võ Hoàng] G8: phần ghi nợ (order.debt.amount, như kế toán) không có phiếu thu — còn là công nợ khách (đóng góp)
-            $parts[] = ['method' => $mode, 'amount' => (float) $order['total'] - (float) ($order['debt']['amount'] ?? 0)];
+            $parts[] = ['method' => $mode, 'amount' => (float) $order['total'] - (float) ($order['debt']['amount'] ?? 0) - $brand];
         }
+        $parts = array_merge($parts, $brand_parts);
         // [2026-12-25 Võ Hoàng] G8: đơn chờ trả tiền QR (đơn gốc WP của shop local) — phần QR chưa về không ghi phiếu thu; xác nhận đã nhận
         // tiền thì đơn ghi lại (phiên bản sau) có phiếu thu QR. Như kế toán NT-BH-057: thu tiền QR ghi lúc xác nhận (đóng góp)
         if (($order['status'] ?? '') === 'awaiting_payment') {
