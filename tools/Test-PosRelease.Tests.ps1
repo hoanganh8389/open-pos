@@ -34,10 +34,12 @@ try {
     New-TestArchive $missingAsset 'missing.js' 'index.html'
     New-TestArchive $missingChunk 'entry.js' 'missing.js'
     $withDocs = Join-Path $scratch 'with-docs.zip'
+    $withDesktop = Join-Path $scratch 'with-desktop.zip'
     $withJwt = Join-Path $scratch 'with-jwt.zip'
     $withDevPage = Join-Path $scratch 'with-dev-page.zip'
     $jwt = 'eyJhbGciOiJIUzI1NiJ9' + '.eyJzdWIiOiJ0ZXN0LXVzZXIifQ' + '.c2lnbmF0dXJlLXNpZ25hdHVyZS1zaWc'
     New-TestArchive $withDocs 'entry.js' 'index.html' @{ 'tgs_pos/docs/notes.md' = 'dev notes' }
+    New-TestArchive $withDesktop 'entry.js' 'index.html' @{ 'tgs_pos/desktop/package.json' = '{}' }
     New-TestArchive $withJwt 'entry.js' 'index.html' @{ 'tgs_pos/includes/sample.txt' = "token=$jwt" }
     New-TestArchive $withDevPage 'entry.js' 'index.html' @{} @('src/features/dev/ApiCheckPage.tsx')
     & $verifier -Archive $valid -PreviousArchive $valid
@@ -47,6 +49,7 @@ try {
         @{ Path = $missingAsset; Message = 'Missing Vite asset: missing.js' }
         @{ Path = $missingChunk; Message = 'Missing Vite chunk: missing.js' }
         @{ Path = $withDocs; Message = 'Development files in archive: tgs_pos/docs/notes.md' }
+        @{ Path = $withDesktop; Message = 'Development files in archive: tgs_pos/desktop/package.json' }
         @{ Path = $withJwt; Message = 'Signed token in archive: tgs_pos/includes/sample.txt' }
         @{ Path = $withDevPage; Message = 'Developer page in release bundle: src/features/dev/ApiCheckPage.tsx' }
     )) {
@@ -57,7 +60,7 @@ try {
             if ($_.Exception.Message -ne $failure.Message) { throw }
         }
     }
-    Write-Output '7 release verifier cases passed'
+    Write-Output '8 release verifier cases passed'
 } finally {
     $resolvedScratch = (Resolve-Path -LiteralPath $scratch).Path
     if ($resolvedScratch -eq [IO.Path]::GetFullPath($scratch) -and (Split-Path -Leaf $resolvedScratch) -match '^pos-package-test-[a-f0-9]{32}$') {
