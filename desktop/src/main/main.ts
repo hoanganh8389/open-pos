@@ -5,12 +5,15 @@
  *  2. chạy POS Local API trên 127.0.0.1 (server/app.ts) + vòng đồng bộ WP khi có khai WP (biến môi trường TGS_WP_*);
  *  3. mở cửa sổ tới http://127.0.0.1:<cổng>/pos/ — bản React hybrid có sẵn (react/dist), không sửa mã React.
  * Cửa sổ không bật nodeIntegration, có contextIsolation + sandbox; chỉ cho điều hướng trong gốc của máy.
- * Chưa làm (README): ghép máy, PIN thu ngân, tự cập nhật, in ra máy in thật.
+ * [2027-01-02 Võ Hoàng] G11 bước 2: token thiết bị niêm phong bằng safeStorage (DPAPI); cửa sổ mở '/' — server đưa về trang ghép máy / mở
+ * khoá PIN / máy bán tuỳ trạng thái.
+ * Chưa làm (README): tự cập nhật, in ra máy in thật.
  */
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, safeStorage, shell } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configFromEnv, startRuntime, type Runtime } from '../server/runtime'
+import { cipherBox, plainBox } from '../server/secrets'
 
 let runtime: Runtime | null = null
 
@@ -24,6 +27,10 @@ async function boot(): Promise<void> {
     dataDir: join(app.getPath('userData'), 'pos-data'),
     reactDist: app.isPackaged ? resource('react-dist') : join(__dirname, '..', '..', 'react', 'dist'),
     seedCatalog: app.isPackaged ? resource('catalog-mau.json') : join(__dirname, 'catalog-mau.json'),
+    // safeStorage chỉ dùng được sau app ready; máy không có kho khoá (Linux thiếu libsecret) → hộp thường, ghi cảnh báo.
+    box: (await safeStorage.isAsyncEncryptionAvailable())
+      ? cipherBox('safe', (s) => safeStorage.encryptStringAsync(s), async (b) => (await safeStorage.decryptStringAsync(b)).result)
+      : (console.warn('safeStorage không dùng được: token lưu không mã hoá'), plainBox),
   })
   runtime = await startRuntime(cfg)
   const origin = runtime.server.origin
@@ -42,7 +49,7 @@ async function boot(): Promise<void> {
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith(origin)) e.preventDefault()
   })
-  await win.loadURL(`${origin}/pos/`)
+  await win.loadURL(`${origin}/`)
   if (process.env.TGS_DESKTOP_SMOKE) {
     // Kiểm khói: chờ React dựng xong màn rồi ghi kết quả, thoát.
     setTimeout(async () => {
@@ -51,7 +58,8 @@ async function boot(): Promise<void> {
       const text = String(await win.webContents.executeJavaScript('document.body.innerText.slice(0, 300)'))
       const shot = process.env.TGS_DESKTOP_SMOKE_SHOT
       if (shot) writeFileSync(shot, (await win.webContents.capturePage()).toPNG())
-      console.log(JSON.stringify({ smoke: true, rootHtmlLength: Number(html), title, origin, text }))
+      const sqlite = (runtime!.db.prepare('SELECT sqlite_version() AS v').get() as { v: string }).v
+      console.log(JSON.stringify({ smoke: true, rootHtmlLength: Number(html), title, origin, url: win.webContents.getURL(), text, electron: process.versions.electron, sqlite }))
       app.quit()
     }, Number(process.env.TGS_DESKTOP_SMOKE) || 8000)
   }

@@ -10,7 +10,7 @@ const cfg = configFromEnv({
 
 startRuntime(cfg).then((rt) => {
   // Dòng đầu là JSON để công cụ khác đọc cổng / mã máy.
-  console.log(JSON.stringify({ ready: true, origin: rt.server.origin, port: rt.server.port, deviceId: rt.deviceId, pid: process.pid }))
+  console.log(JSON.stringify({ ready: true, origin: rt.server.origin, port: rt.server.port, deviceId: rt.deviceId, paired: !!rt.wp(), pid: process.pid }))
   const stop = () => {
     void rt.stop().then(() => process.exit(0))
   }
