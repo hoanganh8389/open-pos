@@ -898,6 +898,8 @@ ol { padding-left: 20px; line-height: 1.6; }
         // [2026-12-26 Võ Hoàng] G9a — mất mạng ở máy: chỉ shop nguồn `local` nhận service worker giữ vỏ + danh sách tệp bản dựng để tải sẵn.
         // Shop nguồn ketoan không có hai khoá này → React không đăng ký (gỡ nếu còn sót) (đóng góp)
         if ($boot['sourceMode'] === 'local') {
+            // [2027-01-02 Võ Hoàng] G10 — voucher / điểm ở shop local dùng được khi kế toán trả lời (công tắc TGS_POS_Local_Voucher, mặc định bật) (đóng góp)
+            $boot['localVoucher'] = class_exists('TGS_POS_Local_Voucher') && TGS_POS_Local_Voucher::enabled();
             $boot['offlineWorker'] = $pos_path . '/' . self::OFFLINE_WORKER_PATH;
             $boot['offlineAssets'] = self::offline_assets();
         }

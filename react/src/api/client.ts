@@ -24,6 +24,10 @@ export const CORE_BASE: string = API_BASE.replace(/\/m\/?$/, '')
 /** Shop ở nguồn `local` (trang vỏ báo BOOT.sourceMode; mặc định ketoan). */
 export const LOCAL_SOURCE: boolean = BOOT?.sourceMode === 'local'
 
+// [2027-01-02 Võ Hoàng] G10 — shop `local`: voucher / điểm dùng được khi gọi được kế toán (đọc thẳng kế toán bằng phiên máy; lúc bán WP gửi ngay đơn lên kế toán) (đóng góp)
+/** Shop nguồn `local` có bật G10 (BOOT.localVoucher). Tắt → voucher / điểm chặn như trước G10. */
+export const LOCAL_VOUCHER: boolean = LOCAL_SOURCE && BOOT?.localVoucher === true
+
 /** Gốc REST WP của các đường bán khi nguồn `local` (…/wp-json/tgs-pos/v1). */
 export const WP_POS_BASE: string = `${(BOOT?.wpRest ?? '/wp-json/').replace(/\/?$/, '/')}tgs-pos/v1`
 
@@ -55,12 +59,28 @@ export function localFallsBack(path: string, err: unknown, enabled = LOCAL_SOURC
   return enabled && err instanceof ApiError && err.status === 404 && err.code === LOCAL_ORDER_NOT_FOUND && (LOCAL_FALLBACK.has(path) || LOCAL_GET_PATTERNS.some((re) => re.test(path)))
 }
 
-/** Voucher / điểm thành viên (module loyalty / voucher của kế toán): chặn khi nguồn `local` (chốt 24/12 ý 8 — Khánh phụ trách). */
-export function localBlocked(path: string, enabled = LOCAL_SOURCE): boolean {
-  return enabled && (path.startsWith('/pos/loyalty/') || path === '/pos/vouchers/customer' || /^\/pos\/customers\/[^/]+\/loyalty$/.test(path))
+/** Đường đọc voucher / điểm thành viên (module loyalty / voucher của kế toán). */
+export function loyaltyPath(path: string): boolean {
+  return path.startsWith('/pos/loyalty/') || path === '/pos/vouchers/customer' || /^\/pos\/customers\/[^/]+\/loyalty$/.test(path)
+}
+
+/**
+ * Voucher / điểm thành viên: chặn khi nguồn `local` (chốt 24/12 ý 8 — Khánh phụ trách) — trừ khi G10 bật (BOOT.localVoucher): khi đó
+ * đọc thẳng kế toán như shop nguồn ketoan, kế toán không trả lời thì báo LOCAL_VOUCHER_DOWN_MESSAGE (localVoucherDown).
+ */
+export function localBlocked(path: string, enabled = LOCAL_SOURCE && !LOCAL_VOUCHER): boolean {
+  return enabled && loyaltyPath(path)
 }
 
 export const LOCAL_VOUCHER_MESSAGE = 'Voucher / điểm thành viên tạm chưa dùng được khi cửa hàng bán độc lập (đơn ghi ở website). Bán không voucher / điểm.'
+/** G10: câu khi kế toán không trả lời (cùng câu TGS_POS_Local_Voucher::MSG_DOWN của website). */
+export const LOCAL_VOUCHER_DOWN_MESSAGE = 'Voucher / điểm cần kết nối kế toán: kế toán đang không trả lời. Bỏ voucher / điểm để bán, hoặc thử lại sau.'
+
+/** G10: đọc voucher / điểm của shop `local` mà kế toán không trả lời (mất mạng / quá giờ / lỗi máy chủ) → lỗi 409 câu rõ, như lúc bán. */
+export function localVoucherDown(path: string, err: unknown, enabled = LOCAL_VOUCHER): ApiError | null {
+  if (!enabled || !loyaltyPath(path) || !(err instanceof ApiError) || !err.retryable) return null
+  return new ApiError(409, { code: 'VOUCHER_NOT_AVAILABLE', message: LOCAL_VOUCHER_DOWN_MESSAGE }, err.requestId)
+}
 
 export function validRequestId(value: string | null | undefined): string | undefined {
   return value && /^[A-Za-z0-9._:-]{1,96}$/.test(value) ? value : undefined
@@ -111,7 +131,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     return await requestOnce<T>(path, opts)
   } catch (err) {
     if (!opts.base && localFallsBack(path, err)) return requestOnce<T>(path, { ...opts, base: API_BASE })
-    throw err
+    throw localVoucherDown(path, err) ?? err
   }
 }
 

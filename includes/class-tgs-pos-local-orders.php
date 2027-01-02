@@ -68,8 +68,11 @@ final class TGS_POS_Local_Orders
         foreach ((array) ($order['qr']['parts'] ?? []) as $x) $qr[(string) $x['methodCode']] = true;
         $out = [];
         $mode = (string) ($p['mode'] ?? 'cash');
+        // [2027-01-02 Võ Hoàng] G10: voucher hãng kế toán đã trừ là một phần thu theo hình thức của đợt phát (không phải tiền mặt) (đóng góp)
+        $brand = class_exists('TGS_POS_Local_Voucher') ? TGS_POS_Local_Voucher::brand_parts($order) : [];
+        foreach ($brand as $m => $a) $out[$m] = $a;
         if ($mode === 'cash') {
-            $out[$cash_code] = (int) $order['total'] - (int) ($order['debt']['amount'] ?? 0); // G8: phần ghi nợ không thu
+            $out[$cash_code] = ($out[$cash_code] ?? 0) + (int) $order['total'] - (int) ($order['debt']['amount'] ?? 0) - array_sum($brand); // G8: phần ghi nợ không thu
         } elseif ($mode === 'split') {
             foreach ((array) ($p['parts'] ?? []) as $x) {
                 if (isset($qr[(string) $x['method']]) && !$qr_paid) continue;
@@ -490,6 +493,21 @@ final class TGS_POS_Local_Orders
                 $offline = '';
             }
         }
+        // [2027-01-02 Võ Hoàng] G10 — đơn có voucher / đổi điểm: kế toán kiểm + trừ lúc bán (TGS_POS_Local_Voucher). Phần tiền do voucher /
+        // điểm quyết định kế toán tính; mất mạng / đổi hàng / công tắc tắt → chặn như trước G10 (đóng góp)
+        $g10 = class_exists('TGS_POS_Local_Voucher') && TGS_POS_Local_Voucher::need($draft, $date);
+        if ($g10) {
+            $V = 'TGS_POS_Local_Voucher';
+            // Máy báo bán lúc mất mạng (offlineCreatedAt) — kể cả khi nhịp máy cho thấy máy có mạng — vẫn chặn (G9a: kế toán phải kiểm mã).
+            $na = static function ($msg) { return TGS_POS_Local_Api::fail('VOUCHER_NOT_AVAILABLE', $msg, 422, ['reason' => 'POS_VOUCHER_NOT_AVAILABLE', 'items' => []]); };
+            if ($offline !== '' || trim((string) ($draft['offlineCreatedAt'] ?? '')) !== '') return $na($V::MSG_OFFLINE);
+            if ($exchange) return $na($V::MSG_EXCHANGE);
+            if (!$V::enabled()) return $na($V::MSG_OFF);
+            // Không có cầu nối / chưa nối kế toán / shop tạm dừng gửi: chặn ngay, không giữ số phiếu.
+            if (!$V::ready()) return $na($V::MSG_DOWN);
+            $res = $V::relax($res, $draft);
+            if ($res['ok'] && ($why = $V::payment_block($draft, $res)) !== '') return TGS_POS_Local_Api::fail('VOUCHER_PAYMENT', $why, 422, ['reason' => 'POS_VOUCHER_PAYMENT']);
+        }
         $review = [];
         if (!$res['ok'] && $offline !== '') {
             $again = self::offline_rules($rule_draft, $ctx, $res);
@@ -619,25 +637,27 @@ final class TGS_POS_Local_Orders
                 return TGS_POS_Local_Api::fail('OUT_OF_STOCK', 'Không đủ tồn: ' . implode(', ', array_column($short, 'sku')) . '.', 409, ['reason' => 'POS_STOCK_SHORT', 'items' => $short]);
             }
             $off = $offline === '' ? [] : ['at' => $offline, 'reasons' => $review, 'oversold' => (bool) $short, 'overQuota' => $over_quota];
-            return self::write($draft, $id, $date, $device, $key, $res, $products, $shift_id, $branch, $cash, $source_name, $exchange, $off);
+            return self::write($draft, $id, $date, $device, $key, $res, $products, $shift_id, $branch, $cash, $source_name, $exchange, $off, $g10);
         } finally {
             foreach ($held as $name) $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $name));
         }
     }
 
-    private static function write(array $draft, $id, $date, $device, $key, array $res, array $products, $shift_id, $branch, array $cash, $source_name, ?array $exchange = null, array $off = [])
+    private static function write(array $draft, $id, $date, $device, $key, array $res, array $products, $shift_id, $branch, array $cash, $source_name, ?array $exchange = null, array $off = [], $g10 = false)
     {
         global $wpdb;
         $offline = (string) ($off['at'] ?? '');
         $review = (array) ($off['reasons'] ?? []);
         // Số phiếu (giao dịch ngắn riêng: số đã ghi cho đơn thì lần gửi lại dùng đúng số đó).
         $code = TGS_POS_Local_Sequence::code_of_order($id);
+        $fresh = false; // G10: số máy vừa giữ cho đơn trong lần gọi này (kế toán từ chối hẳn → trả số lại cho máy)
         if ($code === null) {
             $wpdb->query('START TRANSACTION');
             // G9a: đơn mất mạng — số đã in trên bill thuộc dải của máy còn hạn LÚC BÁN thì giữ, kể cả dải hết hạn trước khi gửi bù.
             $sold = $offline === '' ? '' : gmdate('Y-m-d H:i:s', (int) strtotime($offline));
             $claim = TGS_POS_Local_Sequence::claim((string) ($draft['reservedCode'] ?? ''), $device, $id, $sold);
             $code = $claim['ok'] ? strtoupper(trim((string) $draft['reservedCode'])) : TGS_POS_Local_Sequence::issue_one($id, $device, $date);
+            $fresh = $claim['ok'] && empty($claim['again']);
             if (!$claim['ok'] && $offline !== '' && trim((string) ($draft['reservedCode'] ?? '')) !== '' && !is_wp_error($code)) {
                 $review[] = self::why('CODE_REISSUED', 'Số trên bill ' . strtoupper(trim((string) $draft['reservedCode'])) . ' không giữ được (' . (string) ($claim['reason'] ?? '') . '), website cấp số ' . $code . '.',
                     ['printed' => strtoupper(trim((string) $draft['reservedCode'])), 'code' => $code, 'why' => (string) ($claim['reason'] ?? '')]);
@@ -668,6 +688,38 @@ final class TGS_POS_Local_Orders
             $order['flags'] = ['oversold' => !empty($off['oversold']), 'promoMismatch' => $promo_drift];
             $order['offlineReview'] = ['outcome' => $review ? 'pending_approval' : 'posted', 'reasons' => array_values($review), 'offlineCreatedAt' => $offline];
         }
+        // Gửi kế toán ở G6: thân như máy gửi kế toán khi offline (offlineCreatedAt), mang số WP đã cấp.
+        $outbound = $draft;
+        $outbound['reservedCode'] = $code;
+        $outbound['branchCode'] = $branch;
+        $outbound['shiftId'] = $shift_id;
+        $outbound['offlineCreatedAt'] = $offline !== '' ? $offline : $order['createdAt']; // G9a: giờ bán trên máy
+        // Số do WP cấp (ADR G0): kế toán giữ đúng số này khi nháp mang codeSource "wp" (open-ketoan NT-BH-140).
+        $outbound['codeSource'] = 'wp';
+        // [2027-01-02 Võ Hoàng] G10 — đơn voucher / đổi điểm: gửi NGAY kế toán (cùng thân + khoá hộp thư đi) để kế toán kiểm + trừ trong giao dịch
+        // ghi đơn; nhận → ghi theo tiền kế toán tính, dòng hộp thư đã sent; từ chối / không trả lời → không ghi gì (số đã giữ cho id đơn) (đóng góp)
+        $kt_receipt = null;
+        if ($g10) {
+            $kt = TGS_POS_Local_Voucher::send($outbound, (int) $u->ID);
+            if (!$kt['ok'] && $kt['unreachable']) {
+                return TGS_POS_Local_Api::fail('VOUCHER_NOT_AVAILABLE', TGS_POS_Local_Voucher::MSG_DOWN, 409, ['reason' => 'POS_VOUCHER_KETOAN_DOWN', 'ketoan' => $kt['code']]);
+            }
+            // Kế toán trả lời rõ là không nhận (4xx) → đơn không có ở kế toán: trả số vừa giữ lại cho máy (không tốn số). Không trả lời /
+            // quá giờ → giữ số cho id đơn (kế toán có thể đã ghi; gửi lại cùng id dùng đúng số đó).
+            if (!$kt['ok'] && $fresh) TGS_POS_Local_Sequence::release($code, $id);
+            if (!$kt['ok'] && in_array($kt['status'], [401, 403], true)) {
+                return TGS_POS_Local_Api::fail('VOUCHER_NOT_AVAILABLE', TGS_POS_Local_Voucher::MSG_FORBIDDEN, 409, ['reason' => 'POS_VOUCHER_FORBIDDEN']);
+            }
+            if (!$kt['ok']) {
+                // Câu của kế toán (voucher đã dùng, hết hạn, không đủ điểm…); lý do VOUCHER_* / POS_* của kế toán giữ nguyên để máy bán báo đúng.
+                $msg = TGS_POS_Local_Voucher::message($kt['message']);
+                $det = is_array($kt['details']) ? $kt['details'] : [];
+                if ($kt['reason'] !== '' && !isset($det['reason'])) $det['reason'] = $kt['reason'];
+                return TGS_POS_Local_Api::fail('VOUCHER_REJECTED', 'Kế toán không nhận đơn: ' . ($msg !== '' ? $msg : $kt['code']), $kt['status'] === 409 ? 409 : 422, $det ?: null);
+            }
+            $order = TGS_POS_Local_Voucher::merge($order, $kt['order']);
+            $kt_receipt = $kt['receipt'];
+        }
         $next = array_values(array_diff(TGS_POS_Local_Sequence::unused_for_device($device), [$code]));
         $response = ['order' => $order, 'nextReservedCodes' => $next, 'einvoiceReview' => ['required' => false, 'lines' => [], 'warnings' => []]];
 
@@ -684,14 +736,6 @@ final class TGS_POS_Local_Orders
             $d = $doc->get_error_data();
             return TGS_POS_Local_Api::fail($doc->get_error_code(), $doc->get_error_message(), is_array($d) && isset($d['status']) ? (int) $d['status'] : 422);
         }
-        // Gửi kế toán ở G6: thân như máy gửi kế toán khi offline (offlineCreatedAt), mang số WP đã cấp.
-        $outbound = $draft;
-        $outbound['reservedCode'] = $code;
-        $outbound['branchCode'] = $branch;
-        $outbound['shiftId'] = $shift_id;
-        $outbound['offlineCreatedAt'] = $offline !== '' ? $offline : $order['createdAt']; // G9a: giờ bán trên máy
-        // Số do WP cấp (ADR G0): kế toán giữ đúng số này khi nháp mang codeSource "wp" (open-ketoan NT-BH-140).
-        $outbound['codeSource'] = 'wp';
         $hash = hash('sha256', (string) wp_json_encode($draft));
         $received = self::received($order, $cash['code']);
         $promo_lines = self::promo_lines($draft, $res);
@@ -707,7 +751,7 @@ final class TGS_POS_Local_Orders
         $offset_in = self::offset_of($order);
         $over_quota = !empty($off['overQuota']);
         $offline_row = $offline === '' ? [] : ['offline_at' => gmdate('Y-m-d H:i:s', (int) strtotime($offline)), 'review' => (string) $order['offlineReview']['outcome']];
-        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $box, $topic, $now, $received, $cash, $promo_lines, $quota_keys, $branch, $exchange, $offset_in, $over_quota, $offline_row, $cust_phone) {
+        $doc['on_write'] = static function ($result) use ($wpdb, $id, $key, $hash, $code, $device, $shift_id, $date, $order, $response, $box, $topic, $now, $received, $cash, $promo_lines, $quota_keys, $branch, $exchange, $offset_in, $over_quota, $offline_row, $cust_phone, $kt_receipt) {
             $sale_id = (int) ($result['ledger_ids']['sale'] ?? 0);
             $ok = $wpdb->insert(TGS_POS_Local_Api::table('local_orders'), [
                 'order_id' => $id, 'idem_key' => $key, 'request_hash' => $hash, 'code' => $code, 'device_id' => $device,
@@ -716,7 +760,9 @@ final class TGS_POS_Local_Orders
                 'ledger_sale_id' => $sale_id, 'response' => (string) wp_json_encode($response), 'created_at' => $now,
             ] + $offline_row);
             if (!$ok) return new WP_Error('POS_LOCAL_ORDER_DB', 'Không ghi được đơn: ' . $wpdb->last_error, ['status' => 500]);
-            $ok = $wpdb->insert(TGS_POS_Local_Api::table('outbox'), [
+            // G10: đơn đã tới kế toán lúc bán → dòng hộp thư ghi luôn `sent` + biên nhận (bộ gửi không gửi lần hai).
+            $ok = $wpdb->insert(TGS_POS_Local_Api::table('outbox'), ($kt_receipt !== null
+                ? ['status' => 'sent', 'attempts' => 1, 'sent_at' => $now, 'receipt' => (string) wp_json_encode($kt_receipt ?: new stdClass(), JSON_UNESCAPED_UNICODE)] : []) + [
                 'topic' => $topic, 'ref_id' => $id, 'ref_code' => $code,
                 'payload' => (string) wp_json_encode($box + ['ledgerIds' => $result['ledger_ids']]),
                 'status' => 'pending', 'attempts' => 0, 'next_at' => $now, 'created_at' => $now,

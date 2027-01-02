@@ -1,5 +1,5 @@
 import { CORE_VERSION, checkOrderDraft, formatVnd, ruleMessage, type RuleDraft, type RuleItem, type Vnd } from '@tgs/pos-core'
-import { ApiError, LOCAL_VOUCHER_MESSAGE } from '@/api/client'
+import { ApiError, LOCAL_VOUCHER, LOCAL_VOUCHER_MESSAGE } from '@/api/client'
 import type { OrderDraft, PaymentDraft, Product } from '@/api/types'
 import { cleanInvoiceDraft, cleanReason, MANUAL_REASON_MAX, shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
 import { draftLines, isManualGiftKey, selectionsOf, type PricedLine, type PricedTab } from '@/features/promotions/pricing'
@@ -35,15 +35,33 @@ export { localBusinessDate } from '@/core/businessDate'
  * ý 8 voucher / điểm chặn kèm câu cho thu ngân; TGS không nợ (pos-khong-no-khong-du). Máy chủ WP kiểm lại đúng các luật này.
  */
 // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 4): ghi nợ theo công tắc BH17 đã kéo về (`allowDebt` = bootstrap features.sellOnCredit; TGS tắt) (đóng góp)
-export function localPayBlock(tab: InvoiceTab, payment: PaymentDraft, vouchers: readonly string[] = [], allowDebt = false): string | null {
+// [2027-01-02 Võ Hoàng] G10: `voucher` = G10 bật (BOOT.localVoucher) — voucher / điểm được, WP gửi ngay đơn lên kế toán kiểm + trừ; đơn voucher
+// không QR chờ tiền / ghi nợ / đổi hàng (cùng câu TGS_POS_Local_Voucher::MSG_PAYMENT / MSG_EXCHANGE); `qrMethods` = mã hình thức QR (đóng góp)
+export function localPayBlock(tab: InvoiceTab, payment: PaymentDraft, vouchers: readonly string[] = [], allowDebt = false,
+  g10: { voucher?: boolean; qrMethods?: readonly string[] } = { voucher: LOCAL_VOUCHER }): string | null {
   // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 3): đổi hàng đi WP (POST /pos/exchanges) — phần chênh không QR (exchangePayment), WP kiểm lại (đóng góp)
-  if (vouchers.length || tab.loyaltyRedeem?.length || tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code))) return LOCAL_VOUCHER_MESSAGE
+  if (usesVoucherOrPoints(tab, vouchers)) {
+    if (!g10.voucher) return LOCAL_VOUCHER_MESSAGE
+    if (tab.exchange) return LOCAL_VOUCHER_EXCHANGE
+    const qr = new Set(g10.qrMethods ?? [])
+    const parts = payment.mode === 'split' && 'parts' in payment ? ((payment as { parts?: { method: string; amount: number }[] }).parts ?? []) : []
+    if (payment.mode === 'qr' || parts.some((p) => qr.has(p.method) && p.amount > 0) || ('debt' in payment ? (payment.debt ?? 0) : 0) > 0) return LOCAL_VOUCHER_PAYMENT
+  }
   // [2026-12-25 Võ Hoàng] G8 (chốt 25/12 ý 2): QR / chuyển khoản / nhiều hình thức đi WP — WP tự xác nhận QR khi khớp sao kê (đóng góp)
   if (payment.mode !== 'cash' && payment.mode !== 'qr' && payment.mode !== 'split') return 'Cửa hàng đang bán độc lập (đơn ghi ở website): hình thức thu này chưa dùng được.'
   if (!allowDebt && ('debt' in payment ? (payment.debt ?? 0) : 0) > 0) return 'Cửa hàng đang bán độc lập: không ghi nợ — khách trả đủ tiền mặt.'
   if (shipCollectAmount(tab, false) > 0) return 'Cửa hàng đang bán độc lập: không thu tiền ship thu hộ — chọn "Shop trả ship".'
   return null
 }
+
+/** Đơn có voucher / đổi điểm / voucher đổi điểm (mã giảm giá của chương trình điểm). */
+export function usesVoucherOrPoints(tab: InvoiceTab, vouchers: readonly string[] = []): boolean {
+  return vouchers.length > 0 || !!tab.loyaltyRedeem?.length || !!tab.promo?.vouchers?.some((v) => tab.promo?.coupons.includes(v.code))
+}
+export const LOCAL_VOUCHER_PAYMENT = 'Đơn dùng voucher / điểm ở chế độ bán độc lập: thu tiền mặt, chuyển khoản hoặc thẻ (không QR chờ tiền, không ghi nợ).'
+export const LOCAL_VOUCHER_EXCHANGE = 'Đổi hàng ở chế độ bán độc lập chưa dùng voucher / điểm — bỏ voucher / điểm khỏi đơn đổi.'
+/** G10: lỗi luật WP mà phần tiền do kế toán tính (voucher / điểm) — bỏ qua như TGS_POS_Local_Voucher::relax (quà `lp:` đổi điểm cũng vậy). */
+const KETOAN_PRICED = new Set(['TOTAL_MISMATCH', 'CASH_INSUFFICIENT', 'PAYMENT_MISMATCH', 'VOUCHER_NOT_AVAILABLE'])
 
 // [2026-12-24 Võ Hoàng] G5 — kiểm trước bằng CÙNG luật máy chủ WP (pos-core orderRules == TGS_POS_Order_Rules, giỏ mẫu TS == PHP) (đóng góp)
 /** Product của danh mục máy bán → RuleItem (cùng cách TGS_POS_Local_Orders::rule_item). */
@@ -61,7 +79,7 @@ export function ruleItemOf(p: Product): RuleItem {
 export function localRuleBlock(
   draft: OrderDraft,
   items: readonly Product[] | undefined,
-  opts: { allowManual: boolean; cashMethods: readonly string[]; payMethods?: readonly string[]; qrMethods?: readonly string[]; minTotal: Vnd; allowDebt?: boolean; debtorReady?: boolean },
+  opts: { allowManual: boolean; cashMethods: readonly string[]; payMethods?: readonly string[]; qrMethods?: readonly string[]; minTotal: Vnd; allowDebt?: boolean; debtorReady?: boolean; ketoanPriced?: boolean },
 ): string | null {
   if (!items) return null
   const bySku = new Map(items.map((p) => [p.sku, p]))
@@ -77,7 +95,10 @@ export function localRuleBlock(
   for (const k of ['reservedCode', 'shipCollect', 'loyalty', 'giftEntitlements']) if (src[k] !== undefined && src[k] !== null) ruleDraft[k] = src[k]
   if (opts.debtorReady) ruleDraft.debtorReady = true // G8: khách đủ tên + SĐT để ghi nợ
   const res = checkOrderDraft(ruleDraft as unknown as RuleDraft, { catalog, allowManual: opts.allowManual, cashMethods: opts.cashMethods, payMethods: opts.payMethods ?? [], qrMethods: opts.qrMethods ?? [], minTotal: opts.minTotal, allowDebt: opts.allowDebt === true })
-  const first = res.issues[0]
+  // G10: đơn voucher / điểm — tổng / tiền khách trả / quà đổi điểm do kế toán tính lúc nhận đơn (WP cũng bỏ qua các lỗi này).
+  const lpGift = new Set(draft.lines.filter((l) => (l as { giftKey?: string }).giftKey?.startsWith('lp:')).map((l) => l.lineId))
+  const issues = opts.ketoanPriced ? res.issues.filter((i) => !KETOAN_PRICED.has(i.code) && !(i.code === 'GIFT_WITHOUT_POLICY' && lpGift.has(i.lineId ?? ''))) : res.issues
+  const first = issues[0]
   return res.ok || !first ? null : ruleMessage(first.code, first.sku ?? '')
 }
 

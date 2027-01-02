@@ -58,6 +58,11 @@ export type PosBoot = {
    * đơn: các đường /pos/{bootstrap, catalog, stock, customers, orders, sequences/reserve, shifts} đi REST WP (api/client.ts localRoute).
    */
   sourceMode?: 'ketoan' | 'local'
+  /**
+   * [2027-01-02 Võ Hoàng] G10: shop nguồn `local` dùng voucher / đổi điểm khi gọi được kế toán (TGS_POS_Local_Voucher::enabled — mặc định bật;
+   * tắt riêng shop: wp tgs-pos local-voucher disable, tắt cả mạng: TGS_POS_LOCAL_VOUCHER = false). Không có / false = chặn như trước G10.
+   */
+  localVoucher?: boolean
   /** [2026-12-26 Võ Hoàng] G9a: service worker giữ vỏ máy bán khi mất mạng (/pos/offline-sw.js) — chỉ shop nguồn `local` có. */
   offlineWorker?: string
   /** G9a: mọi tệp của bản dựng (manifest Vite) để service worker tải sẵn. */
