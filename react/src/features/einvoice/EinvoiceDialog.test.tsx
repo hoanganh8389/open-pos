@@ -14,6 +14,7 @@ import { server } from '@/mocks/node'
 import { setLatency, setScenarios } from '@/mocks/scenarios'
 import { afterPayEinvoiceOrder } from './autoOpen'
 import { EinvoiceDialog } from './EinvoiceDialog'
+import { deviceInvoices } from './deviceQueue'
 import { sendTaxInBackground } from './sendInBackground'
 
 // NT-BH-034: màn "Khách xuất hoá đơn" làm y POS cũ — tự mở sau thanh toán, điền sẵn khách, tra MST, luật bắt buộc, in bill
@@ -212,6 +213,41 @@ describe('Gửi thuế & in bill — in trước, phát hành ngầm', () => {
     expect(db.zaloNotifies).toEqual([])
   })
 
+  // [2027-01-02 Võ Hoàng] G9c: mất mạng tới website + shop bật hàng chờ → vẫn điền người mua, Enter in bill, hoá đơn xếp hàng chờ trên máy (đóng góp)
+  it('G9c mất mạng: hàng chờ bật → form người mua, Enter in bill + xếp hàng chờ trên máy; tắt → như cũ (nút lỗi kỹ thuật)', async () => {
+    const o = await sell()
+    server.use(http.get(einvoiceSaleUrl(), () => HttpResponse.error()))
+    const w = window as unknown as { __POS_BOOT__?: Record<string, unknown> }
+    const before = w.__POS_BOOT__
+    localStorage.clear()
+    try {
+      w.__POS_BOOT__ = { ...before, einvoiceQueue: true }
+      const onPrint = vi.fn()
+      const onClose = vi.fn()
+      const v = open(o, { onPrint, onClose })
+      await screen.findByText(/hoá đơn điện tử sẽ được phát hành sau/i)
+      expect(screen.queryByRole('button', { name: /lỗi kỹ thuật/ })).toBeNull()
+      type('Mã số thuế / CCCD', '079123456789')
+      type('Tên khách hàng (người mua)', 'Nguyễn An')
+      type('Địa chỉ', '1 Phố')
+      fireEvent.click(screen.getByRole('button', { name: /In bill \(Enter\)/ }))
+      expect(onPrint).not.toHaveBeenCalled() // CCCD thiếu email → luật người mua chặn như khi có mạng
+      type('Email nhận hoá đơn', 'a@b.vn')
+      fireEvent.click(screen.getByRole('button', { name: /In bill \(Enter\)/ }))
+      expect(onPrint).toHaveBeenCalledTimes(1)
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(deviceInvoices()).toMatchObject([{ orderId: o.id, code: o.code, customer: { customer_tax_code: '079123456789', customer_email: 'a@b.vn' } }])
+      v.unmount()
+
+      w.__POS_BOOT__ = { ...before, einvoiceQueue: false }
+      open(o, { onPrint: vi.fn() })
+      expect(await screen.findByRole('button', { name: /In bill & đóng \(lỗi kỹ thuật\)/ })).toBeTruthy()
+    } finally {
+      w.__POS_BOOT__ = before
+      localStorage.clear()
+    }
+  })
+
   it('"Tổng thanh toán (gồm VAT)" = tiền hàng chưa VAT + thuế GTGT = số khách trả', async () => {
     const o = await sell()
     open(o, { onPrint: () => {} })
@@ -233,6 +269,31 @@ describe('Gửi thuế & in bill — in trước, phát hành ngầm', () => {
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
     expect(db.einvoiceRetries).toEqual([{ saleLedgerId: id, excluded: [90001, 90002] }])
     expect(db.einvoices.get(id)).toMatchObject({ state: 'done', excluded: [90001, 90002], buyer: { customer_name: 'An' } })
+  })
+
+  // [2027-01-02 Võ Hoàng] G9c: phát hành ngầm gặp mất mạng tới website + shop bật hàng chờ → xếp hàng chờ trên máy kèm dòng bỏ, không báo lỗi gửi thuế (đóng góp)
+  it('G9c phát hành ngầm mất mạng: hàng chờ bật → hàng chờ trên máy; website trả queued → báo phát hành sau', async () => {
+    const o = await sell()
+    const id = (await einvoice.sale(o.id)).saleLedgerId!
+    const w = window as unknown as { __POS_BOOT__?: Record<string, unknown> }
+    const before = w.__POS_BOOT__
+    localStorage.clear()
+    try {
+      w.__POS_BOOT__ = { ...before, einvoiceQueue: true }
+      server.use(http.post(/\/einvoice\/\d+\/issue/, () => HttpResponse.error()))
+      const r = await sendTaxInBackground({ order: o, saleLedgerId: id, buyer: { excludedSkus: ['X1'] }, customer: { customer_name: 'An' }, excludedItemIds: [90001] })
+      expect(r).toMatchObject({ ok: true, queued: true })
+      expect(deviceInvoices()).toMatchObject([{ orderId: o.id, excludedItemIds: [90001], excludedSkus: ['X1'], customer: { customer_name: 'An' } }])
+      expect(db.zaloNotifies).toEqual([])
+
+      server.use(http.post(/\/einvoice\/\d+\/issue/, () => HttpResponse.json({ queued: true, status: 'auto', queue_id: 1, message: 'Chưa kết nối được nhà cung cấp hoá đơn — hoá đơn vào hàng chờ.' })))
+      const q = await sendTaxInBackground({ order: o, saleLedgerId: id, buyer: {}, customer: {}, excludedItemIds: [] })
+      expect(q).toMatchObject({ ok: true, queued: true })
+      expect(db.einvoices.get(id)?.state).not.toBe('done')
+    } finally {
+      w.__POS_BOOT__ = before
+      localStorage.clear()
+    }
   })
 
   // [2026-12-16 02:50 PM Võ Hoàng] NGHIEM-THU — NT-BH-129: đơn chờ kế toán phát hành — cùng màn, In bill → lưu ngầm người mua, KHÔNG phát hành (đóng góp)

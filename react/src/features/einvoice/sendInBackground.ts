@@ -1,8 +1,9 @@
 import { toast } from 'sonner'
 import { isBuyerError, uuidv7 } from '@tgs/pos-core'
 import { api, ApiError } from '@/api/client'
-import { einvoice, notifySaleBillZalo, sendInvoiceEmail, type EinvoiceCustomerOverride, type EinvoiceIssueResult } from '@/api/einvoice'
+import { einvoice, einvoiceQueueOn, notifySaleBillZalo, sendInvoiceEmail, type EinvoiceCustomerOverride, type EinvoiceIssueResult } from '@/api/einvoice'
 import type { InvoiceBuyer, Order } from '@/api/types'
+import { queueOnDevice } from './deviceQueue'
 
 // NT-BH-034 — "Gửi thuế & in bill" như POS cũ (_sendTaxAndPrintBills / _sendTaxInBackground): bill đã in, màn đã đóng; phần
 // này chạy ngầm, không chặn thu ngân bán đơn kế: lưu người mua ở đơn PG → phát hành Viettel + gửi CQT (lần trước dở dang thì
@@ -49,7 +50,20 @@ export async function sendTaxInBackground(s: BackgroundSend): Promise<EinvoiceIs
     // [2026-12-05 08:40 AM Võ Hoàng] Gửi lại kèm dòng đã bỏ chọn — hoá đơn chỉ gồm đúng các dòng thu ngân tích (lỗi 1, kiểm 04/12) (đóng góp)
     if (!r.ok && r.requiresRetry) r = await einvoice.retry(s.saleLedgerId, s.customer, s.excludedItemIds)
   } catch (e) {
+    // [2027-01-02 Võ Hoàng] G9c: máy mất kết nối tới website giữa chừng + shop bật hàng chờ → xếp hàng chờ trên máy (kèm dòng đã bỏ), có mạng
+    //   lại tự gửi về website; không báo lỗi gửi thuế, không báo Zalo (đóng góp)
+    if (e instanceof ApiError && e.status === 0 && einvoiceQueueOn()) {
+      queueOnDevice({ orderId: s.order.id, code: s.order.code, customer: s.customer, excludedItemIds: s.excludedItemIds, excludedSkus: s.buyer.excludedSkus ?? [] })
+      const message = 'hoá đơn điện tử sẽ được phát hành sau (mất kết nối — máy tự gửi khi có mạng).'
+      toast.info(`${label}: ${message}`)
+      return { ok: true, message, queued: true }
+    }
     r = { ok: false, message: e instanceof ApiError ? e.message : 'Không thể gửi dữ liệu lên cục thuế.' }
+  }
+  // G9c: website không tới được Viettel → hoá đơn đã vào hàng chờ của website (tự phát hành trong ngày bán, quá mốc → kế toán).
+  if (r.ok && r.queued) {
+    toast.info(`${label}: ${r.message}`)
+    return r
   }
   if (r.ok) {
     toast.success(r.nothingToSend ? `${label}: ${r.message}` : `${label}: đã phát hành hoá đơn & gửi CQT thành công${r.invoiceNo ? ` (số ${r.invoiceNo})` : ''}.`)

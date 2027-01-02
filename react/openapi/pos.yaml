@@ -1569,6 +1569,20 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceIssueResult' } } } }
         default: { $ref: '#/components/responses/WpError' }
 
+  /tgs-pos/v1/einvoice/queue:
+    servers: [{ url: /wp-json }]
+    post:
+      tags: [WP — hóa đơn]
+      summary: G9c — máy bán gửi hoá đơn ở hàng chờ trên máy về website khi có mạng lại (shop nguồn local bật hàng chờ)
+      security: [{ wpCookie: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WpEinvoiceQueueInput' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WpEinvoiceIssueResult' } } } }
+        default: { $ref: '#/components/responses/WpError' }
+
   /tgs-pos/v1/einvoice/{saleLedgerId}/retry:
     servers: [{ url: /wp-json }]
     post:
@@ -4833,6 +4847,14 @@ components:
         customer: { $ref: '#/components/schemas/WpEinvoiceCustomerOverride' }
         excludedItemIds: { type: array, items: { type: integer } }
         forceUnder24: { type: boolean }
+    WpEinvoiceQueueInput:
+      type: object
+      required: [orderId]
+      properties:
+        orderId: { type: string }
+        customer: { $ref: '#/components/schemas/WpEinvoiceCustomerOverride' }
+        excludedItemIds: { type: array, items: { type: integer }, description: "Có = dòng thu ngân đã bỏ; không có = website tính mặc định lúc phát hành" }
+        excludedSkus: { type: array, items: { type: string } }
     WpEinvoiceIssueResult:
       type: object
       properties:
@@ -4841,6 +4863,9 @@ components:
         transaction_uuid: { type: string }
         already_sent: { type: boolean }
         nothing_to_send: { type: boolean }
+        queued: { type: boolean, description: "G9c — shop nguồn local bật hàng chờ hoá đơn, không tới được nhà cung cấp: hoá đơn nằm ở hàng chờ (không phải lỗi)" }
+        status: { type: string, enum: [auto, ketoan, issued], description: "G9c — trạng thái hàng chờ khi queued" }
+        queue_id: { type: integer }
     WpEinvoiceReviewItem:
       type: object
       required: [item_id, name, sku, unit_name, quantity, price, discount_amount, tax_percent, is_kct, tax_amount, is_gift, is_under24_promo_danger, is_no_tax]

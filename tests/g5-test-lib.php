@@ -13,7 +13,7 @@ if (getenv('POS_SECURITY_DISPOSABLE') !== '1') {
     exit(2);
 }
 $_SERVER['HTTP_HOST'] = getenv('WP_HOST') ?: 'localhost';
-$_SERVER['REQUEST_URI'] = '/';
+$_SERVER['REQUEST_URI'] = getenv('WP_PATH') ?: '/'; // [2027-01-02 Võ Hoàng] G9c: WP_PATH=/shop2/ nạp WP thẳng ở shop (multisite đường dẫn con) (đóng góp)
 $G5_DROP = array_filter([getenv('G5_BRIDGE_OFF') === '1' ? 'open-ketoan-bridge/' : null, getenv('G5_TSM_OFF') === '1' ? 'tgs_shop_management/' : null]);
 if ($G5_DROP) {
     $drop = static function ($list) use ($G5_DROP) {
