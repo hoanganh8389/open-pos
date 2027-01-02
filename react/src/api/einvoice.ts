@@ -39,7 +39,7 @@ export type EinvoiceReview = WpInvoiceSchema['WpEinvoiceReview']
 
 /** Kết quả gửi. `step`: under24_warning (cần xác nhận) · already_processing · requires_retry · issue · send_cqt … */
 export type EinvoiceIssueResult =
-  | { ok: true; message: string; invoiceNo?: string; transactionUuid?: string; alreadySent?: boolean; nothingToSend?: boolean }
+  | { ok: true; message: string; invoiceNo?: string; transactionUuid?: string; alreadySent?: boolean; nothingToSend?: boolean; queued?: boolean }
   | { ok: false; message: string; step?: string; needConfirm?: boolean; under24Skus?: string[]; requiresRetry?: boolean }
 
 export type EinvoiceCustomerOverride = WpInvoiceSchema['WpEinvoiceCustomerOverride']
@@ -62,6 +62,13 @@ type WpAjax<T> = { success: true; data: T } | { success: false; data?: FailData 
 export function hasEinvoice(): boolean {
   return typeof window !== 'undefined' && window.__POS_BOOT__?.einvoice === true
 }
+
+/** [2027-01-02 Võ Hoàng] G9c: shop nguồn `local` bật hàng chờ hoá đơn (trang vỏ WP báo `einvoiceQueue`) (đóng góp) */
+export function einvoiceQueueOn(): boolean {
+  return typeof window !== 'undefined' && window.__POS_BOOT__?.einvoiceQueue === true
+}
+
+export type EinvoiceQueueInput = WpInvoiceSchema['WpEinvoiceQueueInput']
 
 /** Nonce `tmd_pos_nonce` (AJAX tra MST, Zalo của tgs_pos); thiếu thì dùng nonce POS. */
 const tmdNonce = (): string => BOOT?.tmdNonce ?? BOOT?.posNonce ?? ''
@@ -94,6 +101,8 @@ function toResult(r: WpAjax<IssueData>): EinvoiceIssueResult {
       ...(d.transaction_uuid ? { transactionUuid: d.transaction_uuid } : {}),
       ...(d.already_sent ? { alreadySent: true } : {}),
       ...(d.nothing_to_send ? { nothingToSend: true } : {}),
+      // [2027-01-02 Võ Hoàng] G9c — website không tới được nhà cung cấp: hoá đơn ở hàng chờ của website, tự phát hành khi có mạng (đóng góp)
+      ...(d.queued ? { queued: true } : {}),
     }
   }
   const d = r.data ?? {}
@@ -176,6 +185,14 @@ export const einvoice = {
   // lần tự gửi lại đưa cả quà đã bỏ lên hoá đơn / bị chặn cả đơn (kiểm 04/12, lỗi 1) (đóng góp)
   async retry(saleLedgerId: number, customer: EinvoiceCustomerOverride, excludedItemIds: number[]): Promise<EinvoiceIssueResult> {
     return toResult(await viaRest<IssueData>(`/einvoice/${saleLedgerId}/retry`, { customer, excludedItemIds }))
+  },
+
+  /**
+   * [2027-01-02 Võ Hoàng] G9c — gửi hoá đơn ở hàng chờ trên máy về hàng chờ của website (POST /einvoice/queue). Lỗi ném ApiError (mất mạng:
+   * status 0; 409 EINVOICE_NOT_MIRRORED = đơn chưa về website; 409 EINVOICE_QUEUE_OFF = shop đã tắt hàng chờ) (đóng góp)
+   */
+  queue(body: EinvoiceQueueInput): Promise<IssueData> {
+    return wpRest<IssueData>('/einvoice/queue', { method: 'POST', body })
   },
 }
 

@@ -38,6 +38,8 @@
  *    gắn cờ và thêm dòng "chờ xem" ở {prefix}tgs_pos_stock_review (open-ketoan-bridge TGS_Acc_Bh10_Oversold). Đối soát liệt kê MỌI dòng còn chờ
  *    xem (không theo ngày) của phiếu chưa huỷ: mã hàng, kho, số bán, số còn. Quản lý bấm "đã xem" (REST bên dưới) thì thôi báo. Chỉ đọc bảng —
  *    cầu nối tắt / chưa có bảng → không có mục.
+ *  - einvoice_queue_period / einvoice_date_rejected : (G9c, 02/01/2027) hàng chờ hoá đơn khi mất mạng (TGS_POS_Einvoice_Queue) — hoá đơn còn chờ
+ *    mà ngày bán đã qua mốc cuối tháng / quý; nhà cung cấp từ chối vì ngày lập sớm hơn hoá đơn trước. Chỉ báo, không tự xử lý.
  * run($date) bắn `tgs_pos_local_reconcile_bh10_sweep` TRƯỚC (G6b: cầu nối quét phiếu BH10 kế toán lập cho shop — việc của repo cầu nối; từ 31/12
  * quét trước để phiếu BH10 quá tồn của lần quét này vào ngay báo cáo), rồi chạy check, lưu báo cáo (tuỳ chọn tgs_pos_local_reconcile, giữ 30
  * lần), bắn `tgs_pos_local_reconcile_done`.
@@ -195,6 +197,12 @@ final class TGS_POS_Local_Reconcile
         // [2026-12-25 Võ Hoàng] G8 — đơn QR còn chờ tiền / xác nhận tay mà không khớp sao kê (chốt anh Hoàng 25/12 ý 2) (đóng góp)
         if (class_exists('TGS_POS_Local_Qr') && $has_orders) {
             foreach (TGS_POS_Local_Qr::reconcile($date) as $kind => $list) {
+                foreach ($list as $row) $add($kind, $row);
+            }
+        }
+        // [2027-01-02 Võ Hoàng] G9c — hàng chờ hoá đơn: còn chờ qua mốc cuối tháng / quý; nhà cung cấp từ chối vì ngày lập (chỉ báo) (đóng góp)
+        if (class_exists('TGS_POS_Einvoice_Queue')) {
+            foreach (TGS_POS_Einvoice_Queue::reconcile($date) as $kind => $list) {
                 foreach ($list as $row) $add($kind, $row);
             }
         }

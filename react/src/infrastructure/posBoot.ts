@@ -67,6 +67,11 @@ export type PosBoot = {
   offlineWorker?: string
   /** G9a: mọi tệp của bản dựng (manifest Vite) để service worker tải sẵn. */
   offlineAssets?: string[]
+  /**
+   * [2027-01-02 Võ Hoàng] G9c: shop nguồn `local` bật hàng chờ hoá đơn (TGS_POS_Einvoice_Queue). Máy không tới được website lúc phát
+   * hành → giữ hoá đơn ở hàng chờ trên máy, có mạng lại gửi POST /einvoice/queue; bill in dòng "phát hành sau". Không có = như hôm nay.
+   */
+  einvoiceQueue?: boolean
 }
 
 /** Số cuối bộ đếm 'bt' của shop ở website (trang vỏ WP đưa). */
