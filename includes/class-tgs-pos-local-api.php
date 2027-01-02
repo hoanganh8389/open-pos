@@ -39,7 +39,10 @@ final class TGS_POS_Local_Api
             return new WP_Error('rest_forbidden', 'Chưa đăng nhập.', ['status' => 401]);
         }
         $nonce = is_object($req) && method_exists($req, 'get_header') ? (string) $req->get_header('x_wp_nonce') : '';
-        if ($nonce === '' || !wp_verify_nonce($nonce, 'wp_rest')) {
+        // [2027-01-02 Võ Hoàng] G11 bước 2: app máy tính xác thực bằng token thiết bị (header riêng, không CSRF được) thay cookie + nonce.
+        // Không có token → kiểm nonce như cũ (web POS không đổi).
+        $device = class_exists('TGS_POS_Device_Token') && TGS_POS_Device_Token::authenticated();
+        if (!$device && ($nonce === '' || !wp_verify_nonce($nonce, 'wp_rest'))) {
             return new WP_Error('rest_cookie_invalid_nonce', 'Thiếu hoặc sai nonce.', ['status' => 403]);
         }
         if (class_exists('TGS_POS_Rest_Guard')) {

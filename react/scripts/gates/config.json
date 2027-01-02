@@ -46,7 +46,9 @@
     "wp_verify_nonce",
     "check_admin_referer"
   ],
-  "publicRoutes": {},
+  "publicRoutes": {
+    "self::NS'/desktop/pair'": "G11 ghép máy tính POS: máy mới chưa có tài khoản nên phải công khai; đổi mã ghép một lần (chỉ quản trị shop cấp, hạn 10 phút, WP giữ băm) lấy token, sai 10 lần / 15 phút theo IP thì khoá; tắt ghép bằng TGS_POS_DEVICE_PAIRING=false (includes/class-tgs-pos-device-token.php)."
+  },
   "publicAjax": {
     "tgs_pos_check_session": "Session probe used by logged-out tabs to detect expiry; returns login state only (include/class-tmdpos-init.php).",
     "tgs_pos_vtb_list_transactions": "Handler verifies the nonce and rejects anonymous users with 403 before any work; nopriv hook is redundant (finding GATE-4-F5)."
