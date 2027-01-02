@@ -1,4 +1,5 @@
 // [2027-01-02 Võ Hoàng] G11 — server tại máy trên 127.0.0.1: tập con POS Local API (cùng đường dẫn / khuôn WP) + phục vụ bản React (đóng góp)
+// [2027-01-02 Võ Hoàng] G11 bước 2 — ghép máy bằng mã một lần (token thiết bị), máy bị thu hồi chặn bán mới, PIN khoá máy, chọn bảng mã in (đóng góp)
 /**
  * SERVER TẠI MÁY (§4.5 "Phục vụ đúng hợp đồng POS Local API trên 127.0.0.1; React dùng lại nguyên").
  *
@@ -7,7 +8,11 @@
  *   GET  /pos/bootstrap · /pos/catalog/snapshot · /pos/catalog/search · /pos/stock · /pos/shifts/current · /pos/promotions · /pos/promo/limits
  *        /pos/customers (rỗng) · /pos/customers/lookup (null)
  *   POST /pos/orders · /pos/sequences/reserve · /pos/shifts/open · /pos/shifts/close
- * Riêng máy: POST /api/v1/auth/wp-sso (phiên tại máy cho React, chưa có PIN), GET /desktop/status, POST /desktop/sync, POST /desktop/print/<id>.
+ * Riêng máy: POST /api/v1/auth/wp-sso (phiên tại máy cho React), GET /desktop/status, POST /desktop/sync, POST /desktop/print/<id>,
+ *   POST /desktop/pair (ghép máy), /desktop/unlock · /desktop/lock · /desktop/pin (PIN), /desktop/printer · /desktop/print-test (in),
+ *   trang /desktop/ui/{pair,unlock,settings} (ui.ts). GET / đưa về trang đúng: chưa ghép → ghép; khoá → mở khoá; còn lại → /pos/.
+ * Máy bị thu hồi (WP 401 POS_DEVICE_REVOKED): ngừng gọi WP, ghi đơn / xin số trả 409 POS_DEVICE_REVOKED, hộp thư đi giữ nguyên.
+ * Máy có PIN và đang khoá: API bán trả 423 POS_LOCKED, trang /pos/ chuyển về trang mở khoá.
  * Bản React: /pos/* lấy từ react/dist (bản dựng hybrid), trang vào được chèn window.__POS_BOOT__ (sourceMode `local`, gốc API = máy).
  *
  * An toàn: chỉ nghe 127.0.0.1; từ chối Host lạ (chống DNS rebinding) và Origin khác chính máy (trang web khác không gửi lệnh được).
@@ -17,15 +22,19 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net'
 import { extname, join, normalize, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { type Db, isoUtc } from './db'
+import { type Db, getSetting, isoUtc, setSetting } from './db'
 import { type ApiReq, type ApiRes, bodyObject, fail, ok, sha256 } from './http'
 import { allProducts, cashier, catalogVersion, promoDefs, promotionsVersion, searchProducts, shopSettings, stockRows } from './master'
+import { loadLink, markRevoked, pairAndSave } from './device'
 import { createOrder } from './orders'
-import type { Printer } from './printer'
+import { checkPin, clearPin, hasPin, LOCK_MS, setPin, validPin } from './pin'
+import { PRINT_ENCODINGS, type Printer, type PrintEncoding, type PrintOptions } from './printer'
+import { plainBox, type SecretBox } from './secrets'
 import { POOL_LOW, earliestExpiry, unusedCodes } from './sequence'
 import { currentShift, restClose, restCurrent, restOpen, shiftRef } from './shift'
 import { outboxState, pullMaster, pushOutbox, refillCodes } from './sync'
 import type { WpClient } from './wp'
+import { pairPage, settingsPage, unlockPage } from './ui'
 
 export const API_PREFIXES = ['/wp-json/tgs-pos/v1', '/api/v1/m'] as const
 
@@ -35,6 +44,10 @@ export type AppOptions = {
   reactDist?: string
   wp?: WpClient | null
   printer?: Printer | null
+  /** Hộp niêm phong token thiết bị (Electron: safeStorage). Mặc định plainBox (chỉ cho máy dev / test). */
+  box?: SecretBox
+  /** Mã máy (WP cấp dải số theo mã này; token gắn mã này). */
+  deviceId?: string
   /** Lệch giờ cửa hàng so với UTC (phút), mặc định +07:00. */
   tzOffsetMin?: number
   now?: () => Date
@@ -47,7 +60,14 @@ export type LocalServer = {
   close: () => Promise<void>
   /** Một lượt đồng bộ (kéo dữ liệu chủ nếu cần, đẩy hộp thư đi, xin thêm số). */
   syncOnce: (opts?: { pull?: boolean }) => Promise<Record<string, unknown>>
-  state: { online: boolean; lastSync: string | null; lastError: string | null; lastPull?: unknown }
+  state: { online: boolean; lastSync: string | null; lastError: string | null; lastPull?: unknown; locked: boolean }
+  /** WP đang dùng (đổi sau khi ghép máy). */
+  wp: () => WpClient | null
+}
+
+/** Cấu hình in của máy (settings `printer`). */
+export function printOptions(db: Db): PrintOptions {
+  return getSetting<PrintOptions>(db, 'printer', {})
 }
 
 const MIME: Record<string, string> = {
@@ -67,7 +87,16 @@ export async function startLocalServer(opts: AppOptions & { port?: number; host?
   const { db } = opts
   const offset = opts.tzOffsetMin ?? 420
   const now = opts.now ?? (() => new Date())
-  const state: LocalServer['state'] = { online: false, lastSync: null, lastError: null }
+  const state: LocalServer['state'] = { online: false, lastSync: null, lastError: null, locked: hasPin(db) }
+  const box = opts.box ?? plainBox
+  const deviceId = opts.deviceId ?? getSetting<string>(db, 'deviceId', '')
+  let wpClient: WpClient | null = opts.wp ?? null
+  const watchRevoke = (wp: WpClient | null) => {
+    if (wp) wp.onRevoked = (code) => markRevoked(db, code)
+  }
+  watchRevoke(wpClient)
+  const revokedCode = () => wpClient?.revoked ?? loadLink(db)?.revoked?.code ?? null
+  const revokedFail = (code: string) => fail('POS_DEVICE_REVOKED', `Máy đã bị thu hồi quyền bán (${code}). Nhờ quản trị cửa hàng cấp mã ghép mới; đơn chưa gửi vẫn nằm ở máy.`, 409)
   let origin = ''
   const today = () => shopClock(now(), offset).date
 
@@ -125,14 +154,15 @@ export async function startLocalServer(opts: AppOptions & { port?: number; host?
     const codes = unusedCodes(db, now())
     if (!codes.length) return fail('POS_CODE_POOL_EMPTY', 'Máy chưa có số phiếu WP cấp — nối mạng để máy xin số.', 409)
     // Còn ít số mà đang có mạng → xin thêm ở nền (không chờ).
-    if (codes.length < POOL_LOW && opts.wp && state.online) void refillCodes(db, opts.wp, today()).catch(() => undefined)
+    if (codes.length < POOL_LOW && wpClient && !wpClient.revoked && state.online) void refillCodes(db, wpClient, today()).catch(() => undefined)
     return ok({ kind: 'sale', codes: codes.slice(0, 1000), expiresAt: earliestExpiry(db, now()) })
   }
 
   async function syncOnce(o: { pull?: boolean } = {}): Promise<Record<string, unknown>> {
-    const wp = opts.wp
-    if (!wp) return { ok: false, error: 'Chưa khai WP' }
+    const wp = wpClient
+    if (!wp) return { ok: false, error: 'Máy chưa ghép với cửa hàng' }
     const out: Record<string, unknown> = {}
+    if (wp.revoked) return { ok: false, revoked: wp.revoked }
     try {
       state.online = await wp.ping()
       if (!state.online) {
@@ -142,9 +172,10 @@ export async function startLocalServer(opts: AppOptions & { port?: number; host?
         // Kéo dữ liệu chủ khi được yêu cầu hoặc lần kéo trước chưa được (máy mới / WP vừa có lại).
         if (o.pull || (state.lastPull as { ok?: boolean } | undefined)?.ok !== true) state.lastPull = out.pull = await pullMaster(db, wp)
         // Đẩy đơn trước, rồi mới xin số (WP chỉ cấp dải mới khi số chưa dùng của máy ở WP còn ít).
-        out.push = await pushOutbox(db, wp, now)
-        out.codes = await refillCodes(db, wp, today())
-        state.lastError = null
+        if (!wp.revoked) out.push = await pushOutbox(db, wp, now)
+        if (!wp.revoked) out.codes = await refillCodes(db, wp, today())
+        state.lastError = wp.revoked ? `Máy đã bị thu hồi (${wp.revoked})` : null
+        if (wp.revoked) out.revoked = wp.revoked
       }
     } catch (e) {
       state.online = false
@@ -179,13 +210,15 @@ export async function startLocalServer(opts: AppOptions & { port?: number; host?
     }
     if (method === 'POST') {
       switch (path) {
-        case '/pos/orders': return createOrder(db, req, {
+        case '/pos/orders': if (revokedCode()) return revokedFail(revokedCode()!)
+          return createOrder(db, req, {
           online: () => state.online,
           clock: () => shopClock(now(), offset),
           now,
           afterWrite: (o) => opts.printer?.print(o as unknown as Parameters<Printer['print']>[0]),
         })
-        case '/pos/sequences/reserve': return idem('reserve', req, () => reserve(req))
+        case '/pos/sequences/reserve': if (revokedCode()) return revokedFail(revokedCode()!)
+          return idem('reserve', req, () => reserve(req))
         case '/pos/shifts/open': return idem('shift-open', req, () => restOpen(db, req, today(), now()))
         case '/pos/shifts/close': return idem('shift-close', req, () => restClose(db, req, now()))
         default: return null
@@ -277,7 +310,102 @@ export async function startLocalServer(opts: AppOptions & { port?: number; host?
     const headers = Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k.toLowerCase(), Array.isArray(v) ? v.join(',') : String(v ?? '')]))
     const p = url.pathname
 
-    // Phiên tại máy cho React (vé WP → phiên Core ở bản trình duyệt). Bản thử: một phiên cố định; PIN thu ngân là việc sau.
+    // Trang riêng của máy + điều hướng đầu vào.
+    const html = (h: string) => {
+      res.writeHead(200, { 'Content-Type': MIME['.html']!, 'Cache-Control': 'no-store' })
+      res.end(h)
+    }
+    const redirect = (to: string) => {
+      res.writeHead(302, { Location: to, 'Cache-Control': 'no-store' })
+      res.end()
+    }
+    if (method === 'GET') {
+      if (p === '/desktop/ui/pair') return html(pairPage())
+      if (p === '/desktop/ui/unlock') return html(unlockPage())
+      if (p === '/desktop/ui/settings') return state.locked ? redirect('/desktop/ui/unlock') : html(settingsPage())
+      if (p === '/') return redirect(state.locked ? '/desktop/ui/unlock' : !wpClient || revokedCode() ? (allProducts(db).length && !revokedCode() ? '/pos/' : '/desktop/ui/pair') : '/pos/')
+    }
+    if (p === '/desktop/status' && method === 'GET') {
+      const link = loadLink(db)
+      return send(res, ok({
+        ...state, outbox: outboxState(db), codesLeft: unusedCodes(db, now()).length, branch: shopSettings(db).branch.code, catalogVersion: catalogVersion(db),
+        deviceId, paired: !!wpClient, siteUrl: link?.siteUrl ?? null, revoked: revokedCode() ? { code: revokedCode() } : null, hasPin: hasPin(db),
+        hasCatalog: allProducts(db).length > 0, printer: printOptions(db),
+      }))
+    }
+    if (p === '/desktop/unlock' && method === 'POST') {
+      const c = checkPin(db, (body as { pin?: unknown } | null)?.pin, now().getTime())
+      if (c.ok) {
+        state.locked = false
+        return send(res, ok({ locked: false }))
+      }
+      if (c.code === 'PIN_NOT_SET') {
+        state.locked = false
+        return send(res, ok({ locked: false }))
+      }
+      if (c.code === 'PIN_LOCKED') return send(res, fail('POS_PIN_LOCKED', `Sai PIN quá nhiều lần. Thử lại sau ${Math.ceil((c.until - now().getTime()) / 60000)} phút.`, 423, { until: new Date(c.until).toISOString() }))
+      return send(res, fail('POS_PIN_WRONG', `Sai PIN. Còn ${c.left} lần thử trước khi khoá ${LOCK_MS / 60000} phút.`, 401, { left: c.left }))
+    }
+    // Từ đây trở xuống: máy có PIN mà đang khoá → chặn (API bán, in, ghép, cài đặt).
+    if (state.locked && (p.startsWith('/desktop/') || p.startsWith('/api/') || p.startsWith('/wp-json/') || p.startsWith('/wp-admin/'))) {
+      return send(res, fail('POS_LOCKED', 'Máy đang khoá — nhập PIN để mở.', 423))
+    }
+    if (p === '/desktop/lock' && method === 'POST') {
+      if (!hasPin(db)) return send(res, fail('POS_PIN_NOT_SET', 'Máy chưa đặt PIN.', 409))
+      state.locked = true
+      return send(res, ok({ locked: true }))
+    }
+    if (p === '/desktop/pin' && method === 'POST') {
+      const b = (body ?? {}) as { pin?: unknown; currentPin?: unknown; clear?: unknown }
+      if (hasPin(db)) {
+        const c = checkPin(db, b.currentPin, now().getTime())
+        if (!c.ok) return send(res, c.code === 'PIN_LOCKED' ? fail('POS_PIN_LOCKED', 'Sai PIN quá nhiều lần, máy khoá.', 423) : fail('POS_PIN_WRONG', 'PIN hiện tại không đúng.', 401))
+      }
+      if (b.clear === true) {
+        clearPin(db)
+        return send(res, ok({ hasPin: false }))
+      }
+      if (!validPin(b.pin)) return send(res, fail('VALIDATION_ERROR', 'PIN phải 4–8 chữ số.', 422, { field: 'pin' }))
+      setPin(db, b.pin)
+      return send(res, ok({ hasPin: true }))
+    }
+    if (p === '/desktop/pair' && method === 'POST') {
+      const b = (body ?? {}) as { siteUrl?: unknown; code?: unknown; deviceName?: unknown; pin?: unknown }
+      if (typeof b.siteUrl !== 'string' || typeof b.code !== 'string' || !b.code.trim()) return send(res, fail('VALIDATION_ERROR', 'Cần địa chỉ cửa hàng và mã ghép.', 422))
+      if (b.pin !== undefined && !validPin(b.pin)) return send(res, fail('VALIDATION_ERROR', 'PIN phải 4–8 chữ số.', 422, { field: 'pin' }))
+      if (!deviceId) return send(res, fail('POS_DESKTOP_ERROR', 'Máy chưa có mã máy.', 500))
+      let paired: Awaited<ReturnType<typeof pairAndSave>>
+      try {
+        paired = await pairAndSave(db, box, b.siteUrl, b.code, deviceId, typeof b.deviceName === 'string' ? b.deviceName.slice(0, 100) : '')
+      } catch (e) {
+        const err = e as Error & { code?: string; status?: number }
+        return send(res, fail(err.code ?? 'POS_PAIR_FAILED', err.message.replace(/^[A-Z_]+: /, '') || 'Không ghép được.', err.status && err.status >= 400 && err.status < 500 ? err.status : 502))
+      }
+      wpClient = paired.wp
+      watchRevoke(wpClient)
+      if (typeof b.pin === 'string') setPin(db, b.pin)
+      state.lastPull = undefined
+      const sync = await syncOnce({ pull: true })
+      return send(res, ok({ branch: paired.link.branch, cashier: paired.link.cashier, sync }))
+    }
+    if (p === '/desktop/printer' && method === 'POST') {
+      const b = (body ?? {}) as { encoding?: unknown; codePage?: unknown }
+      if (!PRINT_ENCODINGS.includes(b.encoding as PrintEncoding)) return send(res, fail('VALIDATION_ERROR', 'Cách in không hợp lệ.', 422, { field: 'encoding' }))
+      const cp = b.codePage === null || b.codePage === undefined || b.codePage === '' ? undefined : Number(b.codePage)
+      if (cp !== undefined && !(Number.isInteger(cp) && cp >= 0 && cp <= 255)) return send(res, fail('VALIDATION_ERROR', 'Số bảng mã 0–255.', 422, { field: 'codePage' }))
+      const v: PrintOptions = { encoding: b.encoding as PrintEncoding, ...(cp !== undefined ? { codePage: cp } : {}) }
+      setSetting(db, 'printer', v)
+      return send(res, ok(v))
+    }
+    if (p === '/desktop/print-test' && method === 'POST') {
+      if (!opts.printer) return send(res, fail('NO_PRINTER', 'Chưa khai máy in.', 409))
+      const s = shopSettings(db)
+      return send(res, ok({ file: opts.printer.print({
+        code: 'IN-THU', createdAt: isoUtc(now()), total: 0, subtotal: 0, taxTotal: 0, cashier: cashier(db).name, branch: { name: s.branch.name },
+        lines: [{ name: 'Dòng thử: Sữa bột Việt Nam ăn dặm — đủ dấu ắ ặ ổ ữ Đ', unitName: 'Hộp', unitQty: 1, unitPrice: 0, amount: 0, taxAmount: 0 }],
+      }) }))
+    }
+    // Phiên tại máy cho React (vé WP → phiên Core ở bản trình duyệt): một phiên cố định; khoá máy bằng PIN ở trên.
     if (method === 'POST' && p === '/api/v1/auth/wp-sso') {
       const u = cashier(db)
       return send(res, ok({ token: sessionToken, user: { id: u.id, email: '', fullName: u.name, role: 'cashier', permissions: ['pos:sell'] } }))
@@ -289,9 +417,6 @@ export async function startLocalServer(opts: AppOptions & { port?: number; host?
     if (method === 'GET' && p === '/wp-admin/admin-ajax.php' && url.searchParams.get('action') === 'rest-nonce') {
       res.writeHead(200, { 'Content-Type': 'text/plain' })
       return void res.end('a1b2c3d4')
-    }
-    if (p === '/desktop/status' && method === 'GET') {
-      return send(res, ok({ ...state, outbox: outboxState(db), codesLeft: unusedCodes(db, now()).length, branch: shopSettings(db).branch.code, catalogVersion: catalogVersion(db) }))
     }
     if (p === '/desktop/sync' && method === 'POST') return send(res, ok(await syncOnce({ pull: !!(body as { pull?: unknown } | null)?.pull })))
     const pm = /^\/desktop\/print\/([0-9a-f-]{8,64})$/i.exec(p)
@@ -318,11 +443,9 @@ export async function startLocalServer(opts: AppOptions & { port?: number; host?
         return send(res, r ?? fail('NOT_AVAILABLE_ON_DESKTOP', 'Chức năng này chưa có ở app máy tính (bản thử).', 404))
       }
     }
+    // Máy khoá: trang vào React (không phải tệp tĩnh) → trang mở khoá.
+    if (method === 'GET' && state.locked && p.startsWith('/pos') && !/\.[a-z0-9]+$/i.test(p)) return redirect('/desktop/ui/unlock')
     if (method === 'GET' && serveStatic(p, res)) return
-    if (method === 'GET' && p === '/') {
-      res.writeHead(302, { Location: '/pos/' })
-      return void res.end()
-    }
     send(res, fail('NOT_FOUND', 'Không có đường này.', 404))
   }
 
@@ -343,6 +466,7 @@ export async function startLocalServer(opts: AppOptions & { port?: number; host?
     origin,
     state,
     syncOnce,
+    wp: () => wpClient,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   }
 }

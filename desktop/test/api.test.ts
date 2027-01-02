@@ -145,6 +145,20 @@ describe('ghi đơn ở máy — luật như WP', () => {
     expect(Number((h.db.prepare('SELECT COUNT(*) AS n FROM local_orders').get() as { n: number }).n)).toBe(2)
   })
 
+  // [2027-01-02 Võ Hoàng] G11 bước 2 — Hoàng chốt 02/01/2027 ý 1: mất mạng mà hết dải số → CHẶN bán, không dùng số tạm (đóng góp)
+  it('mất mạng + hết dải số WP cấp → 409 POS_CODE_POOL_EMPTY, không số tạm, không ghi đơn / sổ / hộp thư đi', async () => {
+    h = await harness({ shop: { requireOpenShift: false }, pool: [] })
+    h.srv.state.online = false
+    const d = cashDraft([{ sku: 'SP2', unitName: 'Gói', unitQty: 1, clientUnitPrice: 22000 }], 22000, { reservedCode: 'TAM-0001' })
+    const r = await h.call('POST', '/pos/orders', d)
+    expect(r.status).toBe(409)
+    expect(r.body.error.code).toBe('POS_CODE_POOL_EMPTY')
+    const rs = await h.call('POST', '/pos/sequences/reserve', { kind: 'sale' })
+    expect(rs.status).toBe(409)
+    expect(rs.body.error.code).toBe('POS_CODE_POOL_EMPTY')
+    for (const t of ['local_orders', 'outbox', 'local_ledger']) expect(Number((h.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n)).toBe(0)
+  })
+
   it('đơn bán lúc WP không trả lời được đánh dấu để khi đẩy lên mang offlineCreatedAt', async () => {
     h = await harness({ shop: { requireOpenShift: false } })
     h.srv.state.online = false

@@ -1,8 +1,10 @@
-// [2027-01-02 Võ Hoàng] G11 — CSDL tại máy (SQLite của Node, không cần mô-đun gốc): cùng hình dạng bảng với WP nguồn `local` (đóng góp)
+// [2027-01-02 Võ Hoàng] G11 — CSDL tại máy: cùng hình dạng bảng với WP nguồn `local` (đóng góp)
+// [2027-01-02 Võ Hoàng] G11 bước 2 — đổi node:sqlite sang better-sqlite3 (Hoàng chốt 02/01/2027 ý 4) (đóng góp)
 /**
  * CSDL TẠI MÁY của app máy tính (kế hoạch KE-HOACH-DOC-LAP-KE-TOAN §4.5: "SQLite với cùng hình dạng bảng sổ").
  *
- * Dùng `node:sqlite` có sẵn trong Node 24 / Electron 45 — không phải dựng lại mô-đun gốc (better-sqlite3) cho từng bản Electron.
+ * Dùng better-sqlite3 13 (Hoàng chốt 02/01/2027 ý 4). Gói có sẵn bản dựng Node-API cho win32 / linux / darwin x64 + arm64: một tệp .node
+ * chạy cả Node 24 (test, server-cli) lẫn Electron 45 — không phải dựng lại theo từng bản Electron (README "better-sqlite3").
  * Bảng theo đúng tên / cột của WP (includes/class-tgs-pos-local-api.php ensure_schema), bỏ tiền tố blog:
  *  - shifts, local_orders, outbox: y như WP (cùng cột, cùng khoá).
  *  - code_pool: dải số máy nhận từ WP (POST /pos/sequences/reserve) — mỗi số một dòng; `order_id` khác NULL = đã dùng.
@@ -10,9 +12,9 @@
  *  - local_ledger / local_ledger_item / local_ledger_meta: phần cột chính của sổ WP (phiếu bán 10, phiếu thu 7) — bản thử, chưa đủ cột.
  *  - settings / catalog_items / stock / promo_defs: dữ liệu chủ kéo từ WP (hoặc nạp từ tệp JSON mẫu).
  */
-import { DatabaseSync } from 'node:sqlite'
+import Database from 'better-sqlite3'
 
-export type Db = DatabaseSync
+export type Db = Database.Database
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -64,9 +66,9 @@ const SCHEMA = [
 
 /** Mở (hoặc tạo) CSDL; ':memory:' cho test. Bật WAL + khoá ngoại nhẹ. */
 export function openDb(file: string): Db {
-  const db = new DatabaseSync(file)
-  if (file !== ':memory:') db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA busy_timeout = 5000')
+  const db = new Database(file)
+  if (file !== ':memory:') db.pragma('journal_mode = WAL')
+  db.pragma('busy_timeout = 5000')
   for (const q of SCHEMA) db.exec(q)
   return db
 }

@@ -1,4 +1,5 @@
 // [2027-01-02 Võ Hoàng] G11 — đồng bộ máy ↔ WP: kéo dữ liệu chủ, xin dải số, đẩy hộp thư đi lên POST /pos/orders không trùng (đóng góp)
+// [2027-01-02 Võ Hoàng] G11 bước 2 — máy bị thu hồi: dừng đẩy, đơn chờ giữ nguyên trạng thái (không tính lượt, không rejected) (đóng góp)
 /**
  * ĐỒNG BỘ KHI CÓ MẠNG.
  *  - pullMaster: bootstrap (cài đặt shop), danh mục, tồn, chương trình KM từ WP → SQLite. Lỗi → giữ bản cũ (máy vẫn bán).
@@ -8,7 +9,8 @@
  *    gửi lại (mất kết nối giữa chừng, máy tắt đột ngột) chỉ nhận lại phản hồi cũ (200 Idempotent-Replayed) — không ghi hai đơn, không
  *    trùng số. Đơn bán lúc WP không trả lời mang offlineCreatedAt (giờ bán) như máy bán trình duyệt (G9a).
  *    Kết quả: 2xx → sent (lưu biên nhận, số WP); lỗi mạng / 5xx / IN_PROGRESS → chờ gửi lại (lùi dần); lỗi nghiệp vụ 4xx → rejected
- *    (giữ nguyên ở máy, chờ xử lý tay — không tự sửa đơn).
+ *    (giữ nguyên ở máy, chờ xử lý tay — không tự sửa đơn). Máy bị thu hồi (401 POS_DEVICE_REVOKED) → dừng ngay, dòng đang gửi và các dòng
+ *    sau giữ `pending`, không tăng lượt thử: ghép lại là đẩy tiếp.
  */
 import { type Db, isoUtc, setSetting, tx } from './db'
 import { isRecord } from './http'
@@ -73,7 +75,7 @@ export async function refillCodes(db: Db, wp: WpClient, businessDate: string, fo
 
 type OutboxRow = { outbox_id: number; ref_id: string; ref_code: string; payload: string; attempts: number }
 
-export async function pushOutbox(db: Db, wp: WpClient, now = () => new Date()): Promise<{ sent: number; failed: number; rejected: number; left: number }> {
+export async function pushOutbox(db: Db, wp: WpClient, now = () => new Date()): Promise<{ sent: number; failed: number; rejected: number; left: number; revoked?: string }> {
   const rows = db.prepare("SELECT outbox_id, ref_id, ref_code, payload, attempts FROM outbox WHERE status = 'pending' AND next_at <= ? ORDER BY outbox_id LIMIT 50").all(isoUtc(now())) as OutboxRow[]
   let sent = 0
   let failed = 0
@@ -84,6 +86,7 @@ export async function pushOutbox(db: Db, wp: WpClient, now = () => new Date()): 
     delete body.branchCode
     if (box.soldOffline && box.soldAt) body.offlineCreatedAt = box.soldAt
     const r = await wp.rest('POST', '/pos/orders', body, { 'Idempotency-Key': row.ref_id })
+    if (wp.revoked) break
     const data = dataOf<{ order: { code: string } }>(r)
     if (data) {
       tx(db, () => {
@@ -107,7 +110,7 @@ export async function pushOutbox(db: Db, wp: WpClient, now = () => new Date()): 
     }
   }
   const left = (db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE status = 'pending'").get() as { n: number }).n
-  return { sent, failed, rejected, left: Number(left) }
+  return { sent, failed, rejected, left: Number(left), ...(wp.revoked ? { revoked: wp.revoked } : {}) }
 }
 
 /** Trạng thái hộp thư đi (màn / kịch bản kiểm). */

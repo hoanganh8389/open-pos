@@ -1,0 +1,54 @@
+# [2027-01-02 Võ Hoàng] G11 bước 2 — kiểm app máy tính (desktop/): typecheck + vitest, chỉ chạy khi desktop/ hoặc phần nó dùng chung đổi (Hoàng chốt 02/01/2027 ý 5)
+# Test của desktop/ dùng thẳng mã nguồn pos-core và lớp kiểm G1 của React (react/packages/pos-core, react/src/api/inbound) và so KM với
+# TGS_POS_Promo_Check PHP thật (includes/promo-core), chạy 839 giỏ mẫu (tests/golden-carts) — đổi các chỗ đó cũng chạy job này.
+name: Desktop
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - 'desktop/**'
+      - 'react/packages/pos-core/**'
+      - 'react/src/api/inbound/**'
+      - 'includes/promo-core/**'
+      - 'tests/golden-carts/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'react/packages/pos-core/**'
+      - 'react/src/api/inbound/**'
+      - 'includes/promo-core/**'
+      - 'tests/golden-carts/**'
+      - '.github/workflows/desktop.yml'
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      # Ca so KM với PHP cần php trên PATH (không có thì ca đó tự bỏ qua).
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+      # Bỏ script cài đặt: không tải nhân Electron (test không cần); better-sqlite3 dùng bản dựng Node-API có sẵn trong gói.
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
