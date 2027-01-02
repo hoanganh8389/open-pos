@@ -8,7 +8,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 # -Installed: the archive is the release already installed (rollback target). It was shipped under an older
 # content policy (e.g. it may still carry docs/), so only its structure is checked; the content policy
-# (no signed tokens, no docs/ or react/src, no developer page) applies to the candidate archive.
+# (no signed tokens, no docs/, desktop/ or react/src, no developer page) applies to the candidate archive.
 function Read-ReleaseManifest([string]$ZipPath, [switch]$Installed) {
     $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $ZipPath).Path)
     try {
@@ -25,7 +25,7 @@ function Read-ReleaseManifest([string]$ZipPath, [switch]$Installed) {
                 try { $text = $entryReader.ReadToEnd() } finally { $entryReader.Dispose() }
                 if ($text -match 'eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}') { throw "Signed token in archive: $name" }
             }
-            if ($name -match '(?:^|/)(?:\.git|node_modules)(?:/|$)' -or (-not $Installed -and $name -match '^tgs_pos/(?:docs|react/src)(?:/|$)')) {
+            if ($name -match '(?:^|/)(?:\.git|node_modules)(?:/|$)' -or (-not $Installed -and $name -match '^tgs_pos/(?:docs|desktop|react/src)(?:/|$)')) {
                 throw "Development files in archive: $name"
             }
         }

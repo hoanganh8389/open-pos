@@ -349,6 +349,18 @@ final class TGS_POS_Local_Sequence
         return $c === null ? null : (string) $c;
     }
 
+    /**
+     * [2027-01-02 Võ Hoàng] G10 — trả lại số máy vừa giữ cho đơn chưa ghi (kế toán từ chối hẳn đơn voucher / điểm): số lại là "chưa dùng"
+     * trong dải của máy, đơn sau dùng được. Chỉ xoá đúng cặp số + id đơn, và chỉ khi đơn chưa có dòng đơn WP (đóng góp)
+     */
+    public static function release($code, $order_id)
+    {
+        global $wpdb;
+        if (TGS_POS_Local_Api::has_table('local_orders')
+            && $wpdb->get_var($wpdb->prepare('SELECT 1 FROM ' . TGS_POS_Local_Api::table('local_orders') . ' WHERE order_id = %s', (string) $order_id))) return false;
+        return (bool) $wpdb->delete(TGS_POS_Local_Api::table('code_uses'), ['code' => (string) $code, 'order_id' => (string) $order_id]);
+    }
+
     /** Số chưa dùng trong các dải còn hạn của máy (bootstrap.reservedCodes, nextReservedCodes) — không cấp dải mới. */
     public static function unused_for_device($device)
     {

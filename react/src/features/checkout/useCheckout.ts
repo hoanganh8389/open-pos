@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { debtorReady, uuidv7 } from '@tgs/pos-core'
 import { bootstrapKey, useBootstrap } from '@/application/useBootstrap'
-import { ApiError, LOCAL_SOURCE, api } from '@/api/client'
+import { ApiError, LOCAL_SOURCE, LOCAL_VOUCHER, api } from '@/api/client'
 import { submitOrder, type SubmitOrderResult } from '@/api/orders'
 import type { Bootstrap, CatalogSnapshot, CreateOrderResult, Order, OrderDraft, PaymentDraft, ReturnOrder } from '@/api/types'
 import { shipCollectAmount, tabTotals, type InvoiceTab } from '@/features/cart/cartLogic'
@@ -18,7 +18,7 @@ import { canMirrorFallback, currentFallbackScope, saveToWp, useFallback } from '
 import { POOL_WARN, useCodePool } from '@/features/fallback/codePool'
 import { LOCAL_OFFLINE_NO_CODE, browserOffline, localOfflineCode, localOfflinePayBlock } from '@/features/fallback/offlineLocal'
 import { offlineExpiredMessage, useOfflineBoot } from '@/application/offlineBoot'
-import { buildDraft, classifyFailure, localBusinessDate, localPayBlock, localRuleBlock, precheck, type CheckoutFailure } from './checkout'
+import { buildDraft, classifyFailure, localBusinessDate, localPayBlock, localRuleBlock, precheck, usesVoucherOrPoints, type CheckoutFailure } from './checkout'
 
 // Điều phối chốt đơn trên màn bán hàng:
 //   pay()    : lần bấm mới → key mới, lưu key + đơn vào tab (khoá tab) rồi gửi.
@@ -135,7 +135,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (LOCAL_SOURCE && !useFallback.getState().active && browserOffline()) useFallback.getState().setActive(true)
     const fallback = useFallback.getState().active
     const localBlock = LOCAL_SOURCE
-      ? ((fallback ? localOfflinePayBlock(tab, rawPayment, vouchers, shipCollectAmount(tab, false)) : null) ?? localPayBlock(tab, rawPayment, vouchers, data.features?.sellOnCredit === true))
+      ? ((fallback ? localOfflinePayBlock(tab, rawPayment, vouchers, shipCollectAmount(tab, false)) : null)
+        ?? localPayBlock(tab, rawPayment, vouchers, data.features?.sellOnCredit === true, { voucher: LOCAL_VOUCHER, qrMethods: data.paymentMethods.filter((m) => m.kind === 'qr').map((m) => m.code) }))
       : null
     if (localBlock) return void toast.error(localBlock)
     if (fallback && tab.exchange) return void toast.error('Chế độ dự phòng: đổi / hoàn hàng chờ kế toán kết nối lại.')
@@ -186,6 +187,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
         minTotal: data.minTotal,
         allowDebt: data.features?.sellOnCredit === true, // G8: công tắc BH17 đã kéo về
         debtorReady: debtorReady(tab.customer?.name, tab.customer?.phone),
+        // [2027-01-02 Võ Hoàng] G10: đơn voucher / điểm — tổng / tiền khách trả do kế toán tính lúc WP gửi ngay đơn (đóng góp)
+        ketoanPriced: LOCAL_VOUCHER && usesVoucherOrPoints(tab, vouchers),
       })
       if (block) return void toast.error(block)
     }
@@ -231,7 +234,8 @@ export function useCheckout(nameOf: (sku: string) => string) {
     if (isPending()) return
     // [2026-12-26 Võ Hoàng] G9a — shop `local`: đơn đang treo chỉ chốt mất mạng khi có số bill thật + thu tiền mặt đủ (đóng góp)
     if (LOCAL_SOURCE) {
-      const block = localOfflinePayBlock(tab, attempt.draft.payment, [], shipCollectAmount(tab, false))
+      // G10: đơn voucher / điểm đang treo không chốt mất mạng (kế toán phải kiểm mã) — cùng luật lúc bấm thanh toán.
+      const block = localOfflinePayBlock(tab, attempt.draft.payment, ((attempt.draft as { vouchers?: string[] }).vouchers ?? []), shipCollectAmount(tab, false))
       if (block) return void toast.error(block)
       if (!attempt.draft.reservedCode) return void toast.error(LOCAL_OFFLINE_NO_CODE)
     }

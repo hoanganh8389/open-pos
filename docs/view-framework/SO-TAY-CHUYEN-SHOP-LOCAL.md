@@ -40,7 +40,10 @@ Làm hết các dòng dưới, dòng nào chưa đạt thì **chưa chuyển**.
 
 - Bán, in bill, khuyến mãi, quà bill Z, tạo khách, hoàn / đổi, QR: **như cũ**.
 - Ghi nợ: bị chặn (luật TGS: thu đủ, không nợ, không dư) — báo "không cho ghi nợ".
-- Voucher và điểm: **chưa dùng được** ở shop local (báo "voucher không dùng được"). Xem mục 7.
+- Voucher và điểm (G10, 02/01/2027): **dùng được khi website gọi được kế toán**. Lúc bấm thanh toán, website gửi ngay đơn sang kế toán
+  (phiên của thu ngân); kế toán kiểm + trừ voucher / điểm như hôm nay. Kế toán không trả lời / lỗi → báo "Voucher / điểm cần kết nối kế
+  toán…", bỏ voucher / điểm thì vẫn bán. Kế toán từ chối (voucher đã dùng, không đủ điểm…) → hiện đúng câu của kế toán. Đơn voucher / điểm
+  chỉ thu tiền mặt / chuyển khoản / thẻ (không QR chờ tiền, không ghi nợ), không kèm đổi hàng. Xem mục 5.6.
 - Máy mất mạng: hiện dải vàng **"Đang bán mất mạng"** và "Còn N số phiếu dự trữ". Chỉ thu **tiền mặt**. Có mạng lại máy tự gửi bù.
 - Hết số dự trữ khi đang mất mạng: báo "máy đã hết số bill website cấp sẵn: không bán tiếp được". Không in số giả.
 - Hoàn / đổi vượt quyền: chờ người duyệt ở màn **"Duyệt trả / đổi"** của shop.
@@ -154,6 +157,16 @@ Chốt anh Hoàng 31/12: **chấp nhận, quản lý duyệt tay**. Cách duyệ
 - Đang mất mạng mà hết số: **không bán tiếp được** (không in số giả). Nối mạng lại hoặc dùng máy khác còn số.
 - Báo cáo "Số bill bị thiếu" trong dãy là do số giữ cho máy chưa dùng hết (`unused_codes`), không phải mất đơn.
 
+### 5.6 Voucher / điểm (G10)
+- Kế toán sập hoặc máy mất mạng: voucher / đổi điểm **bị chặn** (có câu báo), đơn thường vẫn bán. Điểm của đơn bán lúc kế toán sập được
+  cộng khi đơn tới kế toán (gửi lại không cộng hai lần).
+- Đơn voucher / điểm kế toán đã nhận thì hộp thư ghi luôn `sent` (không gửi lại). Gửi lại cùng đơn không trừ voucher hai lần.
+- Đơn voucher đã tới kế toán mà website ghi lỗi (hiếm) hoặc kế toán nhận nhưng máy không nhận được trả lời (quá giờ): xem đối soát đêm —
+  đơn có ở kế toán mà không có ở website, hoặc hộp thư `dead` do trùng id. **Không tự hoàn voucher**; quản lý xử lý tay theo đối soát.
+- Tắt riêng một shop (về chặn như trước G10): `wp tgs-pos local-voucher disable --shop=<id blog>` (bật lại: `enable`; xem: `status`).
+  Tắt cả mạng: `define('TGS_POS_LOCAL_VOUCHER', false);` trong wp-config. Thu ngân F5 `/pos/` sau khi đổi.
+- Kế toán không tự phát voucher "lần mua sau" cho đơn của shop local (đơn mang `offlineCreatedAt`).
+
 ## 6. Quay về chế độ "ketoan"
 
 1. Chốt mọi ca của shop.
@@ -165,7 +178,7 @@ Chốt anh Hoàng 31/12: **chấp nhận, quản lý duyệt tay**. Cách duyệ
 
 ## 7. Giới hạn đã biết
 
-- **Voucher và điểm** bị chặn ở shop local tới khi làm xong G10.
+- **Voucher và điểm** (G10): chỉ dùng khi kế toán trả lời; không kèm QR chờ tiền / ghi nợ / đổi hàng (mục 5.6).
 - **Hàng chờ hoá đơn (G9c)** chưa làm.
 - **BH10 bán quá tồn**: quét vẫn ghi và tồn website ra âm (kế toán là gốc của BH10). Từ 31/12/2026 có cờ quá tồn trên phiếu + hàng chờ xem,
   đối soát báo `bh10_oversold` (diễn tập: bán 10 khi tồn 3 → tồn −7, một dòng chờ xem "bán 10 / còn 3"; quét lại không thêm dòng).

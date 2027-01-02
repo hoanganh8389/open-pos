@@ -1,0 +1,26 @@
+{
+  "name": "tgs-pos-desktop",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Bản thử G11: app máy tính (Electron) chạy POS Local API trên 127.0.0.1 + SQLite, mở lại máy bán React.",
+  "license": "GPL-2.0-or-later",
+  "main": "build/main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "server": "node scripts/build.mjs && node build/server-cli.cjs",
+    "start": "node scripts/build.mjs && electron .",
+    "scenario": "node scripts/build.mjs && node scripts/scenario.mjs",
+    "package": "node scripts/build.mjs && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@types/node": "^24.0.0",
+    "electron": "45.8.3",
+    "esbuild": "0.28.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

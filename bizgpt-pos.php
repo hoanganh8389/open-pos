@@ -340,6 +340,7 @@ if (file_exists($react_shell_file)) {
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-shift.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-orders.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-heartbeat.php'; // G9a: nhịp kết nối máy, chặn lạm dụng dấu bán mất mạng
+    require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-voucher.php'; // [2027-01-02 Võ Hoàng] G10: voucher / điểm ở shop local — kế toán kiểm + trừ lúc bán qua cầu nối (đóng góp)
     // [2026-12-25 Võ Hoàng] G8 — đơn QR chờ tiền của shop `local`: WP tự xác nhận khi khớp sao kê, xác nhận tay / huỷ / tạo mã mới (đóng góp)
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-qr.php';
     require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-local-returns.php'; // G8: hoàn / đổi ghi gốc WP (shop local)
