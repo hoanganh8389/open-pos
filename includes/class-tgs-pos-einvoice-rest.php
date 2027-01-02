@@ -19,6 +19,8 @@
  * (không đặt → 422), `data.details` = nguyên `data` của AJAX (message, step, need_confirm, under24_skus, requires_retry...).
  * Quyền: đã đăng nhập + được dùng máy bán (TGS_POS_Permission); lõi của plugin kiểm lại quyền của nó.
  * Plugin Viettel tắt → 503 `einvoice_unavailable`, không lỗi PHP. AJAX cũ vẫn mở cho POS cũ.
+ * [2027-01-02 Võ Hoàng] G9c: issue / retry của shop nguồn `local` bật hàng chờ hoá đơn mà lượt đó không tới được Viettel → 200
+ * { queued: true, status, queue_id, message } (TGS_POS_Einvoice_Queue). Công tắc tắt → như trên.
  */
 
 if (!defined('ABSPATH')) {
@@ -232,19 +234,34 @@ final class TGS_POS_Einvoice_Rest
     public static function issue($r)
     {
         $excluded = array_values(array_filter(array_map('intval', (array) $r['excludedItemIds'])));
+        self::queue_watch();
         if (self::service_ready('issue')) {
-            return self::call_service('issue', [(int) $r['saleLedgerId'], [
+            $res = self::call_service('issue', [(int) $r['saleLedgerId'], [
                 'customer_override' => self::customer_override($r['customer']),
                 'excluded_item_ids' => $excluded,
                 'force_under24' => (bool) $r['forceUnder24'],
             ]]);
+        } else {
+            $res = self::run('tgs_viettel_send_from_sale', [
+                'sale_ledger_id' => (int) $r['saleLedgerId'],
+                'customer_override' => self::customer_override($r['customer']),
+                'excluded_item_ids' => wp_json_encode($excluded),
+                'force_under24' => (bool) $r['forceUnder24'],
+            ]);
         }
-        return self::run('tgs_viettel_send_from_sale', [
-            'sale_ledger_id' => (int) $r['saleLedgerId'],
-            'customer_override' => self::customer_override($r['customer']),
-            'excluded_item_ids' => wp_json_encode($excluded),
-            'force_under24' => (bool) $r['forceUnder24'],
-        ]);
+        return self::queue_after((int) $r['saleLedgerId'], ['customer_override' => self::customer_override($r['customer']), 'excluded_item_ids' => $excluded], $res);
+    }
+
+    // [2027-01-02 Võ Hoàng] G9c — shop nguồn `local` bật hàng chờ hoá đơn: lượt phát hành không tới được Viettel → xếp hàng chờ, trả
+    // { queued: true } thay lỗi (TGS_POS_Einvoice_Queue::after_issue). Công tắc tắt / shop ketoan / Viettel có trả lời → nguyên kết quả cũ (đóng góp)
+    private static function queue_watch()
+    {
+        if (class_exists('TGS_POS_Einvoice_Queue')) TGS_POS_Einvoice_Queue::watch_start();
+    }
+
+    private static function queue_after($sale_ledger_id, array $options, $res)
+    {
+        return class_exists('TGS_POS_Einvoice_Queue') ? TGS_POS_Einvoice_Queue::after_issue($sale_ledger_id, $options, $res) : $res;
     }
 
     /** @param WP_REST_Request $r */
@@ -258,10 +275,11 @@ final class TGS_POS_Einvoice_Rest
             $options['excluded_item_ids'] = $excluded;
             $fields['excluded_item_ids'] = wp_json_encode($excluded);
         }
-        if (self::service_ready('retry')) {
-            return self::call_service('retry', [(int) $r['saleLedgerId'], $options]);
-        }
-        return self::run('tgs_viettel_pos_retry_invoice', $fields);
+        self::queue_watch();
+        $res = self::service_ready('retry')
+            ? self::call_service('retry', [(int) $r['saleLedgerId'], $options])
+            : self::run('tgs_viettel_pos_retry_invoice', $fields);
+        return self::queue_after((int) $r['saleLedgerId'], $options, $res);
     }
 }
 

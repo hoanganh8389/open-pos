@@ -3125,6 +3125,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tgs-pos/v1/einvoice/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** G9c — máy bán gửi hoá đơn ở hàng chờ trên máy về website khi có mạng lại (shop nguồn local bật hàng chờ) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WpEinvoiceQueueInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WpEinvoiceIssueResult"];
+                    };
+                };
+                default: components["responses"]["WpError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tgs-pos/v1/einvoice/{saleLedgerId}/retry": {
         parameters: {
             query?: never;
@@ -8154,12 +8195,27 @@ export interface components {
             excludedItemIds?: number[];
             forceUnder24?: boolean;
         };
+        WpEinvoiceQueueInput: {
+            orderId: string;
+            customer?: components["schemas"]["WpEinvoiceCustomerOverride"];
+            /** @description Có = dòng thu ngân đã bỏ; không có = website tính mặc định lúc phát hành */
+            excludedItemIds?: number[];
+            excludedSkus?: string[];
+        };
         WpEinvoiceIssueResult: {
             message?: string;
             invoice_no?: string;
             transaction_uuid?: string;
             already_sent?: boolean;
             nothing_to_send?: boolean;
+            /** @description G9c — shop nguồn local bật hàng chờ hoá đơn, không tới được nhà cung cấp: hoá đơn nằm ở hàng chờ (không phải lỗi) */
+            queued?: boolean;
+            /**
+             * @description G9c — trạng thái hàng chờ khi queued
+             * @enum {string}
+             */
+            status?: "auto" | "ketoan" | "issued";
+            queue_id?: number;
         };
         WpEinvoiceReviewItem: {
             item_id: number;
