@@ -53,6 +53,8 @@ export type ReceiptCtx = {
   test?: boolean
   /** Tên hình thức thanh toán theo mã (bootstrap.paymentMethods). */
   methodName?: (code: string) => string
+  /** [2027-01-02 Võ Hoàng] G9c: đơn bán khi mất mạng ở shop bật hàng chờ hoá đơn → chân bill báo hoá đơn phát hành sau + chỗ tra cứu (đóng góp) */
+  einvoiceLater?: { lookupUrl: string }
 }
 
 // [2026-12-26 Võ Hoàng] NGHIEM-THU — NT-BH-144 chốt 26/12: bill nhóm hàng theo bộ combo giá cố định — dòng tên bộ (chỉ tên, "× n" khi bộ lặp n > 1 lần),
@@ -223,6 +225,7 @@ export function buildReceipt(order: Order, ctx: ReceiptCtx): ReceiptModel {
       ['Giá trên đã bao gồm thuế GTGT', 'Phiếu bán hàng có giá trị xuất hóa đơn trong ngày.'],
       ['Quý khách vui lòng không đổi / trả.', 'Cảm ơn Quý khách và Hẹn gặp lại!'],
       [`Hotline: ${hotline}`, `Đặt hàng trực tuyến: ${website}`],
+      ...(ctx.einvoiceLater ? [['Hoá đơn điện tử sẽ được phát hành sau', `Tra cứu hoá đơn tại: ${ctx.einvoiceLater.lookupUrl || website}`]] : []),
     ],
     ...(ctx.test ? { testMark: 'BẢN THỬ — DỮ LIỆU GIẢ, KHÔNG CÓ GIÁ TRỊ' } : {}),
   }

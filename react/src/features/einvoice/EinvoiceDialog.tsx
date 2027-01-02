@@ -6,12 +6,13 @@ import {
   type BuyerField, type BuyerForm, type ItemClass,
 } from '@tgs/pos-core'
 import { ApiError } from '@/api/client'
-import { customerOverrideOf, einvoice, lookupTaxCode, notifySaleBillZalo, type EinvoiceItem, type EinvoiceReview, type EinvoiceSale, type TaxLookup } from '@/api/einvoice'
+import { customerOverrideOf, einvoice, einvoiceQueueOn, lookupTaxCode, notifySaleBillZalo, type EinvoiceItem, type EinvoiceReview, type EinvoiceSale, type TaxLookup } from '@/api/einvoice'
 import type { InvoiceBuyer, Order } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { queueOnDevice } from './deviceQueue'
 import { sendTaxInBackground } from './sendInBackground'
 
 // Màn "Khách xuất hoá đơn" (NT-BH-034 — làm y POS cũ: openItemReviewModal / proceedItemReview / _sendTaxAndPrintBills).
@@ -73,6 +74,7 @@ function Panel({ order, onClose, onPrint, message, onBuyerError }: Required<Pick
   const [sale, setSale] = useState<EinvoiceSale | null>(null)
   const [review, setReview] = useState<EinvoiceReview | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadOffline, setLoadOffline] = useState(false)
   const [tries, setTries] = useState(0)
   const [form, setForm] = useState<BuyerForm>(() => initialForm(order))
   const [lines, setLines] = useState<Line[]>([])
@@ -117,7 +119,9 @@ function Panel({ order, onClose, onPrint, message, onBuyerError }: Required<Pick
           return { ...it, ...k, excluded: k.excluded || (!k.lockedOff && !k.lockedOn && saved.has(it.sku)) }
         }))
       } catch (e) {
-        if (alive) setLoadError(e instanceof ApiError ? e.message : 'Không đọc được đơn')
+        if (!alive) return
+        setLoadError(e instanceof ApiError ? e.message : 'Không đọc được đơn')
+        setLoadOffline(e instanceof ApiError && e.status === 0)
       }
     })()
     return () => {
@@ -179,8 +183,27 @@ function Panel({ order, onClose, onPrint, message, onBuyerError }: Required<Pick
     onClose()
   }
 
+  // [2027-01-02 Võ Hoàng] G9c — hàng chờ hoá đơn khi mất mạng (chốt Q4): shop nguồn `local` bật hàng chờ, sau thanh toán máy KHÔNG tới
+  //   được website (hoặc đơn chưa về website) → vẫn điền người mua, Enter in bill ngay; người mua xếp hàng chờ trên máy, có mạng lại gửi về
+  //   website để tự phát hành trong ngày bán (dòng gửi thuế: website tính theo luật mặc định). Tắt hàng chờ → như cũ (nút lỗi kỹ thuật) (đóng góp)
+  const offline = afterPay && !order.einvoiceHold && einvoiceQueueOn() && (loadOffline || (!!sale && !sale.mirrored && tries >= MAX_WAIT))
+  function queueOffline() {
+    const req = taxBuyerRequirement(form)
+    if (req.field) {
+      setProblem(req)
+      inputs.current[req.field]?.focus()
+      return
+    }
+    setProblem({ field: '', message: '' })
+    printBill()
+    queueOnDevice({ orderId: order.id, code: order.code, customer: customerOverrideOf(form), excludedSkus: order.invoiceBuyer?.excludedSkus ?? [] })
+    toast.info(`Đơn ${order.code}: hoá đơn điện tử sẽ được phát hành sau (đang mất kết nối — máy tự gửi khi có mạng).`)
+    onClose()
+  }
+
   function send(e?: FormEvent) {
     e?.preventDefault()
+    if (offline && !looking) return queueOffline()
     if (!review || !sale?.saleLedgerId || looking) return
     const req = taxBuyerRequirement(form)
     if (req.field) {
@@ -259,7 +282,21 @@ function Panel({ order, onClose, onPrint, message, onBuyerError }: Required<Pick
       {problem.message && !problem.field && (
         <p role="alert" className="mb-2 rounded-md bg-destructive/10 p-2 text-sm text-destructive">{problem.message}</p>
       )}
-      {loadError ? (
+      {offline ? (
+        <div className="space-y-3">
+          <p role="status" className="rounded-md bg-amber-500/15 p-3 text-sm text-amber-700">
+            Đang mất kết nối tới website — hoá đơn điện tử sẽ được phát hành sau. Điền người mua (nếu khách lấy hoá đơn) rồi bấm In bill.
+          </p>
+          <section className="grid gap-3 sm:grid-cols-2">
+            {field('taxCode', 'Mã số thuế / CCCD', { className: 'sm:col-span-2' })}
+            {field('name', 'Tên khách hàng (người mua)')}
+            {field('companyName', 'Tên công ty')}
+            {field('address', 'Địa chỉ', { className: 'sm:col-span-2' })}
+            {field('phone', 'Số điện thoại', { type: 'tel' })}
+            {field('email', 'Email nhận hoá đơn', { type: 'email' })}
+          </section>
+        </div>
+      ) : loadError ? (
         <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{loadError}</p>
       ) : waiting ? (
         <div className="space-y-2 text-sm">
@@ -344,10 +381,10 @@ function Panel({ order, onClose, onPrint, message, onBuyerError }: Required<Pick
       <DialogFooter className="mt-3 gap-2">
         {!afterPay ? (
           <Button type="button" variant="outline" onClick={onClose}>Đóng</Button>
-        ) : techFail ? (
+        ) : techFail && !offline ? (
           <Button type="button" variant="outline" onClick={closeOnTechFail}>In bill &amp; đóng (lỗi kỹ thuật)</Button>
         ) : null}
-        <Button type="submit" disabled={!review || !sale?.saleLedgerId || looking}>
+        <Button type="submit" disabled={offline ? looking : !review || !sale?.saleLedgerId || looking}>
           {/* NT-BH-129: thu ngân chỉ thấy "In bill" — phát hành ngay hay lưu cho kế toán chạy ngầm theo cài đặt shop */}
           {afterPay ? 'In bill (Enter)' : 'Gửi thuế'}
         </Button>

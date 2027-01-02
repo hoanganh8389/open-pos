@@ -894,6 +894,8 @@ ol { padding-left: 20px; line-height: 1.6; }
             // [2026-12-24 Võ Hoàng] G5 — nguồn chứng từ của shop (tgs_pos_source_mode, mặc định ketoan): `local` thì máy bán gửi các đường
             // /pos/{bootstrap, catalog, stock, customers, orders, sequences/reserve, shifts} sang REST WP (react/src/api/client.ts) (đóng góp)
             'sourceMode' => class_exists('TGS_POS_Source_Mode') ? TGS_POS_Source_Mode::get() : 'ketoan',
+            // [2027-01-02 Võ Hoàng] G9c — hàng chờ hoá đơn khi mất mạng (shop local + công tắc theo shop): máy giữ hoá đơn trên máy khi không tới website (đóng góp)
+            'einvoiceQueue' => class_exists('TGS_POS_Einvoice_Queue') && TGS_POS_Einvoice_Queue::active(),
         ];
         // [2026-12-26 Võ Hoàng] G9a — mất mạng ở máy: chỉ shop nguồn `local` nhận service worker giữ vỏ + danh sách tệp bản dựng để tải sẵn.
         // Shop nguồn ketoan không có hai khoá này → React không đăng ký (gỡ nếu còn sót) (đóng góp)
@@ -1322,7 +1324,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     <?php // [2026-12-31 Võ Hoàng] cập nhật chữ chế độ local theo đã làm (G7, G8, G9a); voucher / điểm chờ G10, hàng chờ hoá đơn G9c (đóng góp) ?>
     <p>[24/12/2026] Cột <b>Nguồn ghi đơn</b> (mặc định Kế toán): Website (local) = website ghi gốc đơn bán, gửi kế toán qua hộp thư đi.
        Ở chế độ local đã bán được: tiền mặt, chuyển khoản QR, nhiều hình thức trong một đơn, khách hàng, hoàn / đổi hàng, khuyến mãi.
-       <b>Voucher và đổi điểm bị chặn tới G10</b>; hàng chờ hoá đơn (G9c) chưa làm. Chỉ đổi được khi cửa hàng không có ca đang mở;
+       <b>Voucher và đổi điểm bị chặn tới G10</b>; hàng chờ hoá đơn khi mất mạng (G9c) bật theo shop ở mục "Hàng chờ hoá đơn" bên dưới. Chỉ đổi được khi cửa hàng không có ca đang mở;
        mỗi lần đổi ghi nhật ký. Quản lý xem hộp thư và đối soát ở màn bán → Thiết lập → Hộp thư và đối soát.</p>
     <p>[01/01/2027] Cột <b>Kế toán</b> có ba trạng thái: <b>chưa cấu hình</b> (thiếu địa chỉ / khoá) · <b>đã cấu hình, chưa nối thật</b> (kèm lý do:
        thiếu mã chi nhánh, chưa kéo danh mục, bắt tay lỗi) · <b>đã nối</b> (cầu nối xác nhận: có mã chi nhánh, đã kéo danh mục thấy chi nhánh,
@@ -1368,6 +1370,7 @@ if (class_exists('TGS_POS_Shop_Theme')) TGS_POS_Shop_Theme::render();
     <?php if (class_exists('TGS_POS_Local_Manual')) TGS_POS_Local_Manual::render_network_section(); ?>
     <?php if (isset($_GET['tgs_return_approvers_error']) && class_exists('TGS_POS_Local_Return_Approvers')) : ?><div class="notice notice-error"><p><?php echo esc_html(TGS_POS_Local_Return_Approvers::error_text(sanitize_key(wp_unslash($_GET['tgs_return_approvers_error'])))); ?></p></div><?php endif; ?>
     <?php if (class_exists('TGS_POS_Local_Return_Approvers')) TGS_POS_Local_Return_Approvers::render_network_section(); // G8 ?>
+    <?php if (class_exists('TGS_POS_Einvoice_Queue')) TGS_POS_Einvoice_Queue::render_network_section(); // G9c ?>
 </div>
         <?php
     }

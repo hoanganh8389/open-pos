@@ -134,6 +134,15 @@ describe('bill: tiền ship thu hộ + hoá đơn chờ kế toán', () => {
     const r = buildReceipt({ ...order, einvoiceHold: { status: 'waiting' } }, { store: { name: 'Shop 1' }, cashier: 'A' })
     expect(r.footer.flat().join(' ')).not.toContain('phát hành sau')
   })
+
+  // [2027-01-02 Võ Hoàng] G9c: đơn bán khi mất mạng ở shop bật hàng chờ hoá đơn → chân bill báo phát hành sau + nơi tra cứu (đóng góp)
+  it('G9c: einvoiceLater → dòng "Hoá đơn điện tử sẽ được phát hành sau" + tra cứu; không có → không in', () => {
+    const later = buildReceipt(order, { store: { name: 'Shop 1', website: 'shop.vn' }, cashier: 'A', einvoiceLater: { lookupUrl: 'https://tracuu.example/hd' } })
+    expect(later.footer.flat()).toEqual(expect.arrayContaining(['Hoá đơn điện tử sẽ được phát hành sau', 'Tra cứu hoá đơn tại: https://tracuu.example/hd']))
+    const noUrl = buildReceipt(order, { store: { name: 'Shop 1', website: 'shop.vn' }, cashier: 'A', einvoiceLater: { lookupUrl: '' } })
+    expect(noUrl.footer.flat()).toContain('Tra cứu hoá đơn tại: shop.vn')
+    expect(buildReceipt(order, { store: { name: 'Shop 1' }, cashier: 'A' }).footer.flat().join(' ')).not.toContain('phát hành sau')
+  })
 })
 
 // [2026-12-14 10:50 AM Võ Hoàng] Tester 08/12: ghi chú hoá đơn thu ngân gõ phải in trên bill (đóng góp)

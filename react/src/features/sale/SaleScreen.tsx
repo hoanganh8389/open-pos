@@ -4,7 +4,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { LOCAL_SOURCE, api } from '@/api/client'
-import { hasEinvoice } from '@/api/einvoice'
+import { einvoiceQueueOn, hasEinvoice } from '@/api/einvoice'
+import { startDeviceQueue } from '@/features/einvoice/deviceQueue'
 import { useBootstrap, useFeatures } from '@/application/useBootstrap'
 import type { Order, Product, StockLevel } from '@/api/types'
 import { BOOT } from '@/infrastructure/posBoot'
@@ -92,6 +93,8 @@ export default function SaleScreen() {
   const locked = isLocked(tab)
   const nameOf = (sku: string) => tab.lines.find((l) => l.product.sku === sku)?.product.name ?? sku
   const checkout = useCheckout(nameOf)
+  // [2027-01-02 Võ Hoàng] G9c: hàng chờ hoá đơn trên máy — gửi về website khi có mạng (shop không bật hàng chờ → không chạy) (đóng góp)
+  useEffect(() => startDeviceQueue(), [])
   const [payOpen, setPayOpen] = useState<'cash' | 'split' | null>(null)
   // Hoá đơn VAT mở tay (nút ở màn kết quả) hoặc mở lại để sửa người mua khi Viettel từ chối (NT-BH-034).
   const [einvoiceOrder, setEinvoiceOrder] = useState<{ order: Order; message?: string } | null>(null)
@@ -320,6 +323,8 @@ export default function SaleScreen() {
     cashier: boot.data.user.name,
     test: ORDERS_ARE_FAKE,
     methodName: (code: string) => boot.data?.paymentMethods.find((m) => m.code === code)?.name ?? code,
+    // G9c: đơn bán khi mất mạng (shop nguồn local bật hàng chờ hoá đơn) → chân bill "Hoá đơn điện tử sẽ được phát hành sau"
+    ...(LOCAL_SOURCE && hasEinvoice() && einvoiceQueueOn() && checkout.result?.fallback ? { einvoiceLater: { lookupUrl: BOOT?.einvoiceLookupUrl ?? '' } } : {}),
   }
   const receipt = checkout.result && receiptCtx ? buildReceipt(checkout.result.order, receiptCtx) : null
   // Bill Z in liền sau bill chính, cùng một lượt in (POS cũ).
