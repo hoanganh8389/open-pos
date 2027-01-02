@@ -209,6 +209,8 @@ if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-rest-guard.php')) {
     // [2026-12-22] SEC-01/02/03/07: cổng quyền chung cho mọi REST tgs-pos/v1 và AJAX của plugin.
     TGS_POS_Rest_Guard::init();
 }
+// [2027-01-02 Võ Hoàng] G11 bước 2: token thiết bị cho app máy tính (ghép máy bằng mã một lần, thu hồi được) — đăng nhập thay thu ngân chỉ ở route bán.
+require_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-device-token.php';
 
 // Schema Guard: tự vá cột thiếu cho bảng theo-site khi NVBH mở POS
 // (migration của tgs_shop_management chỉ chạy ở wp-admin của từng shop).
